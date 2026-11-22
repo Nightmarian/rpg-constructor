@@ -57,7 +57,7 @@ def normalize_audio(path):
         '-y',
         '-i', str(path),
         '-c:v', 'copy',
-        '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11',
+        '-af', 'volume=18dB,loudnorm=I=-12:TP=-1.0:LRA=7',
         '-c:a', 'aac',
         '-b:a', '192k',
         str(temp)

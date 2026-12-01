@@ -46,7 +46,7 @@ class App:
         self.marks = tk.BooleanVar(value=True)
         self.collisions = tk.BooleanVar(value=False)
         self.tool = tk.StringVar(value='event')
-        self.status = tk.StringVar(value='Двойной щелчок по событию — страницы. Один щелчок — выбрать. Delete — удалить.')
+        self.status = tk.StringVar(value='Двойной щелчок по событию — страницы. Щелчок — выбрать, тянуть — переместить. Ctrl+C / Ctrl+V / Ctrl+D — копировать, вставить, дублировать. Delete — удалить.')
         self.playing = False
         self.recording = False
         self.dirty = False
@@ -63,6 +63,9 @@ class App:
         self.revision = 0
         self.cache = None
         self.selected = None
+        self.event_drag = None
+        self.event_clip = None
+        self.hover = None
         self.log_window = None
         (root / 'recordings').mkdir(exist_ok=True)
         build(self)
@@ -81,11 +84,14 @@ class App:
         self.item = self.canvas.create_image(0, 0, anchor='nw')
         self.canvas.bind('<Button-1>', lambda e: self.paint(e, False, False))
         self.canvas.bind('<B1-Motion>', lambda e: self.paint(e, False, True))
+        self.canvas.bind('<ButtonRelease-1>', self.release)
+        self.canvas.bind('<Motion>', self.motion)
         self.canvas.bind('<Button-3>', lambda e: self.paint(e, True, False))
         self.canvas.bind('<B3-Motion>', lambda e: self.paint(e, True, True))
         self.canvas.bind('<Double-1>', self.open_event)
         self.canvas.bind('<MouseWheel>', self.wheel)
         self.window.bind('<KeyPress>', self.key_down)
+        self.window.bind('<Control-KeyPress>', self.control_key)
         self.window.bind('<KeyRelease>', lambda e: self.keys.discard(normalize(e.keysym, e.keycode)))
         self.window.bind('<FocusOut>', lambda e: self.keys.clear())
         self.window.protocol('WM_DELETE_WINDOW', lambda: self.action('quit'))
@@ -167,6 +173,74 @@ class App:
                 self.log.exception('Interact map=%s', self.world.map_id)
                 self.show_log()
 
+    def control_key(self, e):
+        if e.widget != self.canvas or self.modal or self.job or self.playing or (self.tool.get() != 'event'):
+            return None
+        command = {67: 'copy', 86: 'paste', 68: 'duplicate'}.get(e.keycode)
+        if command is None:
+            return None
+        self.event_command(command)
+        return 'break'
+
+    def event_command(self, name):
+        if self.playing or self.job:
+            return
+        from editor import event_tools as tools
+        m = self.world.map
+        event = next((ev for ev in m['events'] if ev['id'] == self.selected), None)
+        try:
+            if name == 'copy':
+                if event is None:
+                    raise ValueError('Выберите событие одним щелчком инструментом «Событие / выбор».')
+                self.event_clip = tools.copy_event(event)
+                self.status.set('Скопировано: ' + event.get('name', event['id']) + '. Ctrl+V — вставить.')
+                return
+            if name == 'paste':
+                if self.event_clip is None:
+                    raise ValueError('Сначала скопируйте событие (Ctrl+C).')
+                x, y = self.hover or (int(m['spawn'][0] // m['tile_size']), int(m['spawn'][1] // m['tile_size']))
+                new = tools.paste(m, self.event_clip, x, y)
+            else:
+                if event is None:
+                    raise ValueError('Выберите событие одним щелчком инструментом «Событие / выбор».')
+                new = tools.duplicate(m, event)
+        except ValueError as exc:
+            messagebox.showinfo('Событие', str(exc), parent=self.window)
+            return
+        self.selected = new['id']
+        self.dirty = True
+        self.status.set('Создано событие «' + new.get('name', new['id']) + '» в клетке (' + str(new['x']) + ', ' + str(new['y']) + ').')
+        self.invalidate()
+
+    def motion(self, e):
+        t = self.world.map['tile_size']
+        self.hover = (math.floor((e.x / self.zoom + self.cx) / t), math.floor((e.y / self.zoom + self.cy) / t))
+
+    def release(self, e):
+        drag = self.event_drag
+        self.event_drag = None
+        if drag and drag['moved']:
+            self.status.set('Событие перемещено.')
+
+    def drag_event(self, x, y):
+        from editor import event_tools as tools
+        m = self.world.map
+        t = m['tile_size']
+        event = next((ev for ev in m['events'] if ev['id'] == self.event_drag['id']), None)
+        if event is None:
+            return
+        tx = math.floor(x / t) + self.event_drag['dx']
+        ty = math.floor(y / t) + self.event_drag['dy']
+        if (tx, ty) == (event['x'], event['y']):
+            return
+        try:
+            tools.move(m, event, tx, ty)
+        except ValueError:
+            return
+        self.event_drag['moved'] = True
+        self.dirty = True
+        self.invalidate()
+
     def fit(self):
         from editor.navigation import fit
         fit(self)
@@ -223,11 +297,19 @@ class App:
         cx = math.floor(x / t)
         cy = math.floor(y / t)
         if self.tool.get() == 'event':
-            if not drag and (not erase):
+            if erase:
+                return
+            if not drag:
+                raw = (cx, cy)
                 cx, cy = self.locate(e)
                 self.selected = next((ev['id'] for ev in m['events'] if (ev['x'], ev['y']) == (cx, cy)), None)
-                self.status.set('Выбрано: ' + (self.selected or 'пустая клетка') + '. Двойной щелчок — редактор.')
+                self.event_drag = None
+                if self.selected:
+                    self.event_drag = dict(id=self.selected, dx=cx - raw[0], dy=cy - raw[1], moved=False)
+                self.status.set('Выбрано: ' + (self.selected or 'пустая клетка') + '. Тяните — переместить, двойной щелчок — редактор.')
                 self.invalidate()
+            elif self.event_drag:
+                self.drag_event(x, y)
             return
         if self.tool.get() == 'object':
             from editor.object_tools import paint as paint_object

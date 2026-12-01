@@ -19,6 +19,10 @@ def build(a):
             sub.add_checkbutton(label='Разметка', variable=a.marks)
         if text == 'Сцена':
             sub.add_checkbutton(label='Проверять препятствия', variable=a.collisions)
+            sub.add_separator()
+            sub.add_command(label='Копировать событие (Ctrl+C)', command=lambda: a.event_command('copy'))
+            sub.add_command(label='Вставить событие (Ctrl+V)', command=lambda: a.event_command('paste'))
+            sub.add_command(label='Дублировать событие (Ctrl+D)', command=lambda: a.event_command('duplicate'))
         if text == 'Ресурсы':
             sub.add_command(label='Управление графикой и героем…', command=lambda: open_profiles(a))
     bar = ttk.Frame(a.window, padding=5)

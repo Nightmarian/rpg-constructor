@@ -1,3 +1,5 @@
+BRANCHING = ('if', 'choice')
+
 def wrap_text(text, width, measure):
     width = max(1, width)
     result = []
@@ -19,6 +21,14 @@ def wrap_text(text, width, measure):
         result.append(line)
     return result or ['']
 
+def branches(c):
+    if c['type'] == 'if':
+        return [('then', 'ТО — условие выполнено', c['then']), ('else', 'ИНАЧЕ — условие не выполнено', c['else'])]
+    result = [('o' + str(i), 'ВАРИАНТ ' + str(i + 1) + ': ' + o['label'], o['commands']) for i, o in enumerate(c['options'])]
+    if c.get('cancel') is not None:
+        result.append(('cancel', 'ОТМЕНА (Escape)', c['cancel']))
+    return result
+
 def describe(c, p):
 
     def switch(key):
@@ -33,7 +43,7 @@ def describe(c, p):
     if kind in ('switch', 'self_switch'):
         return ('Общий: ' + switch(c['flag']) if kind == 'switch' else 'Локальный: ' + c['flag']) + ' → ' + {'on': 'ВКЛ', 'off': 'ВЫКЛ', 'toggle': 'переключить'}[c['operation']]
     if kind == 'transfer':
-        return f'Переход: {c['target']} ({c['tx']}, {c['ty']})'
+        return f'Переход: {c["target"]} ({c["tx"]}, {c["ty"]})'
     if kind == 'sound':
         return 'Проиграть звук: ' + c.get('file', '')
     if kind == 'show_image':
@@ -44,6 +54,10 @@ def describe(c, p):
         return 'Скрыть картинку или видео'
     if kind == 'and':
         return 'Одновременно (И)'
+    if kind == 'choice':
+        labels = ' | '.join((o['label'] for o in c['options']))
+        head = c.get('name', '') + ' — ' if c.get('name') else ''
+        return 'Выбор: ' + head + c.get('text', '') + ' [' + labels + ']' + (' (Escape — отмена)' if c.get('cancel') is not None else '')
     condition = c['condition']
     parts = []
     if condition.get('switch'):
@@ -59,18 +73,19 @@ def build_rows(items, p, width, measure):
         for i, c in enumerate(commands):
             key = 'c' + path + str(i)
             kind = c['type']
-            tag = 'branch' if kind == 'if' else 'note' if kind in ('comment', 'separator') else 'even' if i % 2 == 0 else 'odd'
-            available = max(40, width - 44 - depth * 20 - (20 if kind == 'if' else 0) - measure('    '))
+            branching = kind in BRANCHING
+            tag = 'branch' if branching else 'note' if kind in ('comment', 'separator') else 'even' if i % 2 == 0 else 'odd'
+            available = max(40, width - 44 - depth * 20 - (20 if branching else 0) - measure('    '))
             lines = wrap_text(str(i + 1) + '. ' + describe(c, p), available, measure)
             for part, line in enumerate(lines):
-                rows.append(dict(key=key if part == 0 else key + '_line' + str(part), parent=parent if part == 0 or kind != 'if' else key, text=line if part == 0 else '    ' + line, items=commands, index=i, branch=False, command=c, tag=tag, owner=key))
-            if kind == 'if':
-                for branch, title in [('then', 'ТО — условие выполнено'), ('else', 'ИНАЧЕ — условие не выполнено')]:
+                rows.append(dict(key=key if part == 0 else key + '_line' + str(part), parent=parent if part == 0 or not branching else key, text=line if part == 0 else '    ' + line, items=commands, index=i, branch=False, command=c, tag=tag, owner=key))
+            if branching:
+                for branch, title, branch_items in branches(c):
                     branch_key = key + '_' + branch
-                    rows.append(dict(key=branch_key, parent=key, text=title, items=c[branch], index=None, branch=True, command=None, tag='branch', owner=branch_key))
-                    fill(branch_key, c[branch], path + str(i) + '_' + branch + '_', depth + 2)
+                    rows.append(dict(key=branch_key, parent=key, text=title, items=branch_items, index=None, branch=True, command=None, tag='branch', owner=branch_key))
+                    fill(branch_key, branch_items, path + str(i) + '_' + branch + '_', depth + 2)
     fill('', items, '', 0)
     return rows
 
 def max_depth(items):
-    return max((2 + max(max_depth(c['then']), max_depth(c['else'])) for c in items if c['type'] == 'if'), default=0)
+    return max((2 + max((max_depth(b[2]) for b in branches(c)), default=0) for c in items if c['type'] in BRANCHING), default=0)

@@ -6,7 +6,8 @@ from editor.modal import wait
 from editor.scroll_panel import ScrollPanel, fit_dialog
 from editor.conditions import Condition, options, get_key, label
 
-TYPES = {'Показать текст': 'text', 'Общий переключатель': 'switch', 'Локальный переключатель': 'self_switch', 'Перейти на локацию': 'transfer', 'Если / Иначе': 'if', 'Комментарий': 'comment', 'Разделитель': 'separator', 'Проиграть звук': 'sound', 'Показать картинку': 'show_image', 'Показать видео': 'show_video', 'Скрыть картинку': 'hide_image', 'Одновременно (И)': 'and'}
+MAX_CHOICES = 10
+TYPES = {'Показать текст': 'text', 'Выбор (варианты ответа)': 'choice', 'Общий переключатель': 'switch', 'Локальный переключатель': 'self_switch', 'Перейти на локацию': 'transfer', 'Если / Иначе': 'if', 'Комментарий': 'comment', 'Разделитель': 'separator', 'Проиграть звук': 'sound', 'Показать картинку': 'show_image', 'Показать видео': 'show_video', 'Скрыть картинку': 'hide_image', 'Одновременно (И)': 'and'}
 
 def edit(a, p, old=None):
     c = copy.deepcopy(old) if old else dict(type='text', name='', text='')
@@ -23,6 +24,10 @@ def edit(a, p, old=None):
     body = scroll.content
     values = {}
     extra = [None]
+    rows = [dict(var=tk.StringVar(value=o.get('label', '')), commands=copy.deepcopy(o.get('commands', []))) for o in c.get('options', [])]
+    if not rows:
+        rows = [dict(var=tk.StringVar(value='Да'), commands=[]), dict(var=tk.StringVar(value='Нет'), commands=[])]
+    cancel = dict(on=tk.BooleanVar(value=c.get('cancel') is not None), commands=copy.deepcopy(c.get('cancel') or []))
 
     def field(row, key, text, value, choices=None):
         ttk.Label(body, text=text).grid(row=row, column=0, sticky='w', pady=6)
@@ -43,6 +48,42 @@ def edit(a, p, old=None):
                 var.set(name)
         ttk.Button(body, text='Выбрать…', command=choose).grid(row=row, column=2, padx=4)
 
+    def draw_rows(holder, controls):
+        for child in holder.winfo_children():
+            child.destroy()
+        for child in controls.winfo_children():
+            child.destroy()
+        for i, row in enumerate(rows):
+            ttk.Label(holder, text=str(i + 1) + '.').grid(row=i, column=0, padx=4)
+            ttk.Entry(holder, textvariable=row['var'], width=40).grid(row=i, column=1, pady=2)
+            ttk.Button(holder, text='↑', width=3, command=lambda i=i: shift(i, -1, holder, controls)).grid(row=i, column=2, padx=2)
+            ttk.Button(holder, text='↓', width=3, command=lambda i=i: shift(i, 1, holder, controls)).grid(row=i, column=3, padx=2)
+            ttk.Button(holder, text='✕', width=3, command=lambda i=i: remove(i, holder, controls)).grid(row=i, column=4, padx=2)
+        add = ttk.Button(controls, text='Добавить вариант', command=lambda: add_row(holder, controls))
+        add.pack(side='left')
+        if len(rows) >= MAX_CHOICES:
+            add.state(['disabled'])
+
+    def shift(i, delta, holder, controls):
+        j = i + delta
+        if 0 <= j < len(rows):
+            rows[i], rows[j] = (rows[j], rows[i])
+            draw_rows(holder, controls)
+
+    def remove(i, holder, controls):
+        if len(rows) <= 2:
+            messagebox.showinfo('Выбор', 'Нужно минимум два варианта.', parent=w)
+            return
+        if rows[i]['commands'] and (not messagebox.askyesno('Выбор', 'У этого варианта есть команды. Удалить вариант вместе с ними?', parent=w)):
+            return
+        rows.pop(i)
+        draw_rows(holder, controls)
+
+    def add_row(holder, controls):
+        if len(rows) < MAX_CHOICES:
+            rows.append(dict(var=tk.StringVar(value=''), commands=[]))
+            draw_rows(holder, controls)
+
     def rebuild(*_):
         for child in body.winfo_children():
             child.destroy()
@@ -56,6 +97,21 @@ def edit(a, p, old=None):
             text.grid(row=1, column=0, columnspan=2)
             text.insert('1.0', c.get('text', ''))
             extra[0] = text
+        elif t == 'choice':
+            field(0, 'name', 'Имя', c.get('name', ''))
+            ttk.Label(body, text='Вопрос или реплика').grid(row=1, column=0, sticky='nw', pady=6)
+            text = tk.Text(body, width=50, height=5, wrap='word', font=('Segoe UI', 11))
+            text.grid(row=1, column=1, columnspan=2, pady=6)
+            text.insert('1.0', c.get('text', ''))
+            extra[0] = text
+            ttk.Label(body, text='Варианты ответа (от 2 до ' + str(MAX_CHOICES) + ')').grid(row=2, column=0, columnspan=3, sticky='w', pady=4)
+            holder = ttk.Frame(body)
+            holder.grid(row=3, column=0, columnspan=3, sticky='w')
+            controls = ttk.Frame(body)
+            controls.grid(row=4, column=0, columnspan=3, sticky='w', pady=6)
+            draw_rows(holder, controls)
+            ttk.Checkbutton(body, text='Можно отменить (Escape)', variable=cancel['on']).grid(row=5, column=0, columnspan=3, sticky='w', pady=4)
+            ttk.Label(body, text='Команды каждого варианта добавляются в списке команд под самим выбором: выберите строку «ВАРИАНТ …» и нажмите «Добавить». Чтобы запомнить выбор, включите в варианте локальный или общий переключатель.', wraplength=520, justify='left').grid(row=6, column=0, columnspan=3, sticky='w', pady=6)
         elif t == 'separator':
             ttk.Label(body, text='Визуальная разделительная строка. Ничего не выполняет.').pack(pady=12)
         elif t in ('switch', 'self_switch'):
@@ -97,6 +153,17 @@ def edit(a, p, old=None):
             n = dict(type=t)
             if t in ('text', 'comment'):
                 n.update(name=values['name'].get(), text=extra[0].get('1.0', 'end-1c'))
+            elif t == 'choice':
+                labels = [row['var'].get().strip() for row in rows]
+                if not 2 <= len(labels) <= MAX_CHOICES:
+                    raise ValueError('Нужно от 2 до ' + str(MAX_CHOICES) + ' вариантов')
+                if any((not text for text in labels)):
+                    raise ValueError('Заполните названия всех вариантов')
+                if any((len(text) > 60 for text in labels)):
+                    raise ValueError('Название варианта длиннее 60 символов')
+                n.update(name=values['name'].get(), text=extra[0].get('1.0', 'end-1c'), options=[dict(label=text, commands=row['commands']) for text, row in zip(labels, rows)])
+                if cancel['on'].get():
+                    n['cancel'] = cancel['commands']
             elif t == 'separator':
                 pass
             elif t in ('switch', 'self_switch'):

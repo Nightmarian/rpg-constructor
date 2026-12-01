@@ -139,13 +139,23 @@ class GameWindow:
             self.video.close()
             self.video = None
 
+    def sample_now(self):
+        if self.recording:
+            self.samples.append(self.a.world.snapshot(time.perf_counter() - self.record_start))
+
     def key_down(self, e):
         key = normalize(e.keysym, e.keycode)
         first = key not in self.keys
         self.keys.add(key)
+        world = self.a.world
         if key == 'f11':
             if first:
                 self.toggle_fullscreen()
+            return
+        if key == 'Escape' and world.choice_cancelable():
+            if first:
+                world.cancel_choice()
+                self.sample_now()
             return
         if key == 'Escape':
             if self.fullscreen:
@@ -153,15 +163,19 @@ class GameWindow:
                 return
             self.close()
             return
+        if world.choice is not None and key in ('Up', 'Down', 'w', 's'):
+            if first:
+                world.choice_step(-1 if key in ('Up', 'w') else 1)
+                self.sample_now()
+            return
         if self.video_active and key in ('space', 'Return'):
             if first:
                 self.close_video()
             return
         if first and key in ('space', 'Return'):
             try:
-                self.a.world.interact()
-                if self.recording:
-                    self.samples.append(self.a.world.snapshot(time.perf_counter() - self.record_start))
+                world.interact()
+                self.sample_now()
             except Exception:
                 self.a.log.exception('Game interact')
 

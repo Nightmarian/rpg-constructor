@@ -45,6 +45,22 @@ def validate(p):
                 check_condition(c['condition'])
                 commands(c['then'], depth + 1)
                 commands(c['else'], depth + 1)
+            elif kind == 'choice':
+                options = c.get('options')
+                if type(options) is not list or not 2 <= len(options) <= 10:
+                    raise ValueError('Invalid choice options')
+                if type(c.get('name', '')) is not str or type(c.get('text', '')) is not str:
+                    raise ValueError('Invalid choice text')
+                for option in options:
+                    label = option.get('label') if isinstance(option, dict) else None
+                    if type(label) is not str or not label.strip() or len(label) > 60 or type(option.get('commands')) is not list:
+                        raise ValueError('Invalid choice option')
+                    commands(option['commands'], depth + 1)
+                cancel = c.get('cancel')
+                if cancel is not None:
+                    if type(cancel) is not list:
+                        raise ValueError('Invalid choice cancel branch')
+                    commands(cancel, depth + 1)
             elif kind == 'switch':
                 if c['flag'] not in p['switches'] or c['operation'] not in ('on', 'off', 'toggle'):
                     raise ValueError('Invalid switch command')

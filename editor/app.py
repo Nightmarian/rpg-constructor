@@ -134,6 +134,7 @@ class App:
         self.world.map_id = self.map_var.get()
         self.world.player = Player(self.world.map['spawn'])
         self.world.dialogue = []
+        self.world.choice = None
         self.world.pending = []
         self.selected = None
         self.selected_object = None
@@ -157,21 +158,37 @@ class App:
             if self.running:
                 self.canvas.focus_set()
 
+    def record_sample(self):
+        if self.recording:
+            self.samples.append(self.world.snapshot(time.perf_counter() - self.record_start))
+
     def key_down(self, e):
         if e.widget != self.canvas or self.modal or self.job:
             return
         key = normalize(e.keysym, e.keycode)
         first = key not in self.keys
         self.keys.add(key)
+        world = self.world
+        if self.playing and world.choice is not None:
+            if key == 'Escape' and world.choice_cancelable():
+                if first:
+                    world.cancel_choice()
+                    self.record_sample()
+                self.keys.discard('Escape')
+                return
+            if key in ('Up', 'Down', 'w', 's'):
+                if first:
+                    world.choice_step(-1 if key in ('Up', 'w') else 1)
+                    self.record_sample()
+                return
         if first and key == 'Delete' and (not self.playing):
             self.action('delete_event')
         elif first and key in ('space', 'Return') and self.playing:
             try:
-                self.world.interact()
-                if self.recording:
-                    self.samples.append(self.world.snapshot(time.perf_counter() - self.record_start))
+                world.interact()
+                self.record_sample()
             except Exception:
-                self.log.exception('Interact map=%s', self.world.map_id)
+                self.log.exception('Interact map=%s', world.map_id)
                 self.show_log()
 
     def control_key(self, e):
@@ -405,6 +422,11 @@ class App:
         if self.tool.get() == 'lever':
             if not drag and (not erase):
                 lever(self, cx, cy)
+            return
+        if self.tool.get() == 'choice':
+            if not drag and (not erase):
+                from editor.templates import dialogue_choice
+                dialogue_choice(self, cx, cy)
             return
         if self.tool.get() == 'spawn' and (not erase):
             m['spawn'] = [x, y]

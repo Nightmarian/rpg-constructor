@@ -36,6 +36,6 @@ def build(a):
     a.map_box = ttk.Combobox(tools, textvariable=a.map_var, state='readonly', width=14)
     a.map_box.pack(side='left', padx=4)
     a.map_box.bind('<<ComboboxSelected>>', lambda e: a.choose_map())
-    for text, value in [('Событие / выбор', 'event'), ('Преграда', 'block'), ('Стереть', 'erase'), ('Старт героя', 'spawn'), ('Простой рычаг', 'lever')]:
+    for text, value in [('Событие / выбор', 'event'), ('Преграда', 'block'), ('Стереть', 'erase'), ('Старт героя', 'spawn'), ('Простой рычаг', 'lever'), ('Диалог с вариантами', 'choice')]:
         ttk.Radiobutton(tools, text=text, variable=a.tool, value=value).pack(side='left', padx=4)
     ttk.Button(tools, text='Удалить событие', command=lambda: a.action('delete_event')).pack(side='left', padx=6)

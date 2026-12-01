@@ -29,7 +29,10 @@ class NPCs:
             pg = active_page(e, w.flags, w.self_flags, key)
             if not pg:
                 continue
-            n = self.states.setdefault(key, dict(x=(e['x'] + 0.5) * t, y=(e['y'] + 0.85) * t, direction=pg['direction'], phase=0.0, moving=False, page=-1, target=None, wait=0.0, index=0))
+            home = (e['x'], e['y'])
+            n = self.states.setdefault(key, dict(x=(e['x'] + 0.5) * t, y=(e['y'] + 0.85) * t, direction=pg['direction'], phase=0.0, moving=False, page=-1, target=None, wait=0.0, index=0, home=home))
+            if n.get('home') != home:
+                n.update(x=(e['x'] + 0.5) * t, y=(e['y'] + 0.85) * t, home=home, target=None, wait=0.0, index=0, phase=0.0, moving=False)
             pi = e['pages'].index(pg)
             if n['page'] != pi:
                 n.update(page=pi, target=None, wait=0.0, index=0, direction=pg['direction'], phase=0.0, moving=False)

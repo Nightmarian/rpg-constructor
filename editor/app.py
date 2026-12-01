@@ -68,6 +68,8 @@ class App:
         build(self)
         from editor.passage_ui import toolbar
         toolbar(self)
+        from editor.objects_ui import add_toolbar
+        add_toolbar(self)
         ttk.Button(self.window, text='Играть', command=self.open_game).pack(side='bottom', anchor='e', padx=8, pady=4)
         ttk.Label(self.window, textvariable=self.status, anchor='w', padding=5).pack(side='bottom', fill='x')
         body = ttk.Frame(self.window)
@@ -88,6 +90,7 @@ class App:
         self.window.bind('<FocusOut>', lambda e: self.keys.clear())
         self.window.protocol('WM_DELETE_WINDOW', lambda: self.action('quit'))
         self.window.report_callback_exception = lambda k, v, t: self.log.error('Tk callback', exc_info=(k, v, t))
+        self.tool.trace_add('write', lambda *_: self.invalidate())
         self.refresh_maps()
         self.window.after(120, self.fit)
         from editor.theme import ThemeManager
@@ -112,6 +115,10 @@ class App:
     def refresh_maps(self):
         self.map_box['values'] = list(self.project['maps'])
         self.map_var.set(self.world.map_id)
+        if hasattr(self, 'object_box'):
+            from editor.objects_ui import refresh_toolbar
+            refresh_toolbar(self)
+            self.selected_object = None
 
     def choose_map(self):
         if self.playing or self.job:
@@ -122,6 +129,7 @@ class App:
         self.world.dialogue = []
         self.world.pending = []
         self.selected = None
+        self.selected_object = None
         self.fit()
         self.canvas.focus_set()
 
@@ -186,7 +194,18 @@ class App:
         return (cx, cy)
 
     def open_event(self, e):
-        if self.playing or self.job or self.tool.get() != 'event':
+        if self.playing or self.job:
+            return
+        if self.tool.get() == 'object':
+            from editor.object_tools import find
+            from editor.objects_ui import properties
+            o = find(self, e.x / self.zoom + self.cx, e.y / self.zoom + self.cy)
+            if o is not None:
+                self.selected_object = o['id']
+                properties(self, o)
+                self.invalidate()
+            return
+        if self.tool.get() != 'event':
             return
         cx, cy = self.locate(e)
         if 0 <= cx < self.world.map['width'] and 0 <= cy < self.world.map['height']:
@@ -209,6 +228,10 @@ class App:
                 self.selected = next((ev['id'] for ev in m['events'] if (ev['x'], ev['y']) == (cx, cy)), None)
                 self.status.set('Выбрано: ' + (self.selected or 'пустая клетка') + '. Двойной щелчок — редактор.')
                 self.invalidate()
+            return
+        if self.tool.get() == 'object':
+            from editor.object_tools import paint as paint_object
+            paint_object(self, x, y, erase, drag)
             return
         if not (0 <= cx < m['width'] and 0 <= cy < m['height']):
             return
@@ -244,6 +267,10 @@ class App:
 
     def delete_selected(self):
         if self.playing:
+            return
+        if self.tool.get() == 'object':
+            from editor.objects_ui import delete_selected
+            delete_selected(self)
             return
         event = next((e for e in self.world.map['events'] if e['id'] == self.selected), None)
         if not event:

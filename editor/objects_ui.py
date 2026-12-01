@@ -178,7 +178,7 @@ def manage(a):
         if selected() is None or not geo:
             return
         drag['start'] = (e.x, e.y)
-        drag['item'] = canvas.create_rectangle(e.x, e.y, e.x, e.y, outline='#ffffff', width=2, dash=(4, 3))
+        drag['item'] = canvas.create_rectangle(e.x, e.y, e.x, e.y, outline='#39ff14', width=4)
 
     def zone_move(e):
         if 'item' in drag:

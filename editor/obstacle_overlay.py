@@ -34,15 +34,16 @@ def draw_obstacles(a, image):
         side = t * z
         if x > image.width or y > image.height or x + side < 0 or (y + side < 0):
             return
-        color = (235, 65, 67, 110) if not solid else (242, 133, 45, 90)
-        d.rectangle((x, y, x + side, y + side), fill=color, outline=(255, 90, 85, 255) if not solid else (255, 174, 65, 255), width=4)
+        color = (235, 65, 67, 120) if not solid else (255, 90, 0, 150)
+        d.rectangle((x, y, x + side, y + side), fill=color, outline=(20, 8, 12, 255), width=8)
+        d.rectangle((x, y, x + side, y + side), fill=None, outline=(255, 70, 80, 255) if not solid else (255, 120, 0, 255), width=5)
         if not solid:
             pad = max(3, min(12, side * 0.18))
             d.line((x + pad, y + pad, x + side - pad, y + side - pad), fill=(255, 225, 215, 240), width=4)
             d.line((x + side - pad, y + pad, x + pad, y + side - pad), fill=(255, 225, 215, 240), width=4)
         else:
-            size = min(18, max(7, side * 0.25))
-            d.rectangle((x + 4, y + 4, x + 4 + size, y + 4 + size), fill=(255, 174, 65, 255), outline=(40, 28, 20, 255), width=2)
+            size = min(22, max(9, side * 0.28))
+            d.rectangle((x + 6, y + 6, x + 6 + size, y + 6 + size), fill=(255, 120, 0, 255), outline=(20, 8, 12, 255), width=3)
     for x, y in m['blocked']:
         cell(x, y)
     for event in m['events']:
@@ -64,10 +65,11 @@ def draw_obstacles(a, image):
             if boundary in visited:
                 continue
             visited.add(boundary)
-            d.line((*ends[0], *ends[1]), fill=(35, 20, 25, 255), width=10)
-            d.line((*ends[0], *ends[1]), fill=(255, 64, 91, 255), width=6)
+            d.line((*ends[0], *ends[1]), fill=(35, 20, 25, 255), width=12)
+            d.line((*ends[0], *ends[1]), fill=(255, 64, 91, 255), width=7)
         else:
-            d.line((*ends[0], *ends[1]), fill=(255, 194, 65, 255), width=5)
+            d.line((*ends[0], *ends[1]), fill=(35, 20, 25, 255), width=9)
+            d.line((*ends[0], *ends[1]), fill=(255, 150, 20, 255), width=6)
             arrow(d, point(ex + vx * t * 0.28, ey + vy * t * 0.28), point(ex - vx * t * 0.28, ey - vy * t * 0.28), (90, 255, 149, 255), max(3, min(6, round(z * 5))))
             bx, by = point(ex + vx * t * 0.36, ey + vy * t * 0.36)
             d.ellipse((bx - 5, by - 5, bx + 5, by + 5), fill=(255, 64, 91, 255))

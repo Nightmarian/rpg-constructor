@@ -226,14 +226,18 @@ class GameWindow:
             if self.recording:
                 self.samples.append(self.a.world.snapshot(started - self.record_start))
             target_w, target_h = self.a.project['output_size']
-            frame = self.a.scene.draw(self.a.project, self.a.world.view_state(), (target_w, target_h))
             scale = min(width / target_w, height / target_h)
-            draw_w = max(1, round(target_w * scale))
-            draw_h = max(1, round(target_h * scale))
-            if (frame.width, frame.height) != (draw_w, draw_h):
-                frame = frame.resize((draw_w, draw_h), Image.Resampling.LANCZOS)
-            display = Image.new('RGB', (width, height), (0, 0, 0))
-            display.paste(frame, ((width - draw_w) // 2, (height - draw_h) // 2))
+            draw_w = max(2, round(target_w * scale))
+            draw_h = max(2, round(target_h * scale))
+            render = (draw_w, draw_h) if draw_w <= target_w else (target_w, target_h)
+            frame = self.a.scene.draw(self.a.project, self.a.world.view_state(), render)
+            if frame.size != (draw_w, draw_h):
+                frame = frame.resize((draw_w, draw_h), Image.Resampling.BILINEAR)
+            if (draw_w, draw_h) == (width, height):
+                display = frame
+            else:
+                display = Image.new('RGB', (width, height), (0, 0, 0))
+                display.paste(frame, ((width - draw_w) // 2, (height - draw_h) // 2))
             self.photo = ImageTk.PhotoImage(display)
             self.canvas.itemconfig(self.item, image=self.photo)
             if self.recording:

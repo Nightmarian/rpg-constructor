@@ -1,6 +1,10 @@
 import tkinter as tk
 from tkinter import ttk
 
+def open_profiles(a):
+    from editor.profiles_ui import manage
+    manage(a)
+
 def build(a):
     menu = tk.Menu(a.window)
     a.window.config(menu=menu)
@@ -15,6 +19,8 @@ def build(a):
             sub.add_checkbutton(label='Разметка', variable=a.marks)
         if text == 'Сцена':
             sub.add_checkbutton(label='Проверять препятствия', variable=a.collisions)
+        if text == 'Ресурсы':
+            sub.add_command(label='Управление графикой и героем…', command=lambda: open_profiles(a))
     bar = ttk.Frame(a.window, padding=5)
     bar.pack(fill='x')
     for label, action in [('Открыть', 'open'), ('Сохранить', 'save'), ('Вписать', 'fit'), ('Настройки', 'settings'), ('Герой…', 'hero'), ('Просмотр', 'play'), ('Записать', 'record'), ('Стоп', 'stop'), ('MP4…', 'export')]:

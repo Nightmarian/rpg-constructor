@@ -7,6 +7,7 @@ from tkinter import ttk, filedialog, messagebox, simpledialog
 from PIL import Image, ImageTk
 from editor.modal import wait
 from editor.object_tools import definitions, current, remove, title
+from editor.scroll_panel import ScrollPanel, fit_dialog
 
 LAYERS = [('below', 'Под героем'), ('normal', 'Как герой (по высоте Y)'), ('above', 'Над героем')]
 SHORT = {'below': 'под героем', 'normal': 'как герой', 'above': 'над героем'}
@@ -81,19 +82,24 @@ def manage(a):
     defs = definitions(p)
     w = tk.Toplevel(a.window)
     w.title('Библиотека объектов')
-    w.geometry('940x720')
+    fit_dialog(w, 940, 720)
     keys = []
     gfx_keys = []
     state = {'loading': False}
     photos = []
     geo = {}
     drag = {}
+    footer = ttk.Frame(w, padding=8)
+    footer.pack(side='bottom', fill='x')
     left = ttk.Frame(w, padding=8)
     left.pack(side='left', fill='y')
-    box = tk.Listbox(left, width=32, height=24, exportselection=False)
-    box.pack(fill='y', expand=True)
-    form = ttk.Frame(w, padding=10)
-    form.pack(side='left', fill='both', expand=True)
+    buttons = ttk.Frame(left)
+    buttons.pack(side='bottom', fill='x', pady=6)
+    box = tk.Listbox(left, width=32, height=12, exportselection=False)
+    box.pack(fill='both', expand=True)
+    scroll = ScrollPanel(w)
+    scroll.pack(side='left', fill='both', expand=True)
+    form = scroll.content
     v_name = tk.StringVar()
     v_gfx = tk.StringVar()
     v_frame = tk.StringVar(value='0')
@@ -122,8 +128,8 @@ def manage(a):
     ttk.Label(opacity_row, textvariable=percent, width=7).pack(side='left', padx=6)
     ttk.Label(form, text='Смещение порядка (px)').grid(row=6, column=0, sticky='w', pady=4)
     ttk.Spinbox(form, from_=-5000, to=5000, increment=8, textvariable=v_sort, width=8).grid(row=6, column=1, sticky='w', pady=4)
-    ttk.Label(form, wraplength=560, justify='left', text='«Как герой»: герой проходит перед объектом, когда стоит ниже его основания, и за ним, когда выше. Смещение сдвигает эту границу: больше — объект чаще закрывает героя.').grid(row=7, column=0, columnspan=3, sticky='w', pady=4)
-    ttk.Label(form, wraplength=560, justify='left', text='Столкновение: тяните мышью по картинке, чтобы нарисовать красный прямоугольник — сюда герой и NPC не зайдут. Правая кнопка — удалить прямоугольник. Жёлтый крест — точка опоры (ноги). Без прямоугольников объект проходимый. В редакторе включите «Проверять препятствия», чтобы проверить.').grid(row=8, column=0, columnspan=3, sticky='w', pady=4)
+    ttk.Label(form, wraplength=520, justify='left', text='«Как герой»: герой проходит перед объектом, когда стоит ниже его основания, и за ним, когда выше. Смещение сдвигает эту границу: больше — объект чаще закрывает героя.').grid(row=7, column=0, columnspan=3, sticky='w', pady=4)
+    ttk.Label(form, wraplength=520, justify='left', text='Столкновение: тяните мышью по картинке, чтобы нарисовать красный прямоугольник — сюда герой и NPC не зайдут. Правая кнопка — удалить прямоугольник. Жёлтый крест — точка опоры (ноги). Без прямоугольников объект проходимый. В редакторе включите «Проверять препятствия», чтобы проверить.').grid(row=8, column=0, columnspan=3, sticky='w', pady=4)
     canvas = tk.Canvas(form, width=300, height=260, bg='#303643', highlightthickness=0)
     canvas.grid(row=9, column=0, columnspan=3, pady=4)
 
@@ -160,17 +166,19 @@ def manage(a):
         ay = spec['anchor'][1] * scale
         geo.update(ox=ox, oy=oy, z=zoom, ax=ax, ay=ay, scale=scale, fw=fw, fh=fh)
         for zx, zy, zw, zh in od.get('zones', []):
-            canvas.create_rectangle(ox + (ax + zx) * zoom, oy + (ay + zy) * zoom, ox + (ax + zx + zw) * zoom, oy + (ay + zy + zh) * zoom, outline='#ff5a5a', width=2)
+            canvas.create_rectangle(ox + (ax + zx) * zoom, oy + (ay + zy) * zoom, ox + (ax + zx + zw) * zoom, oy + (ay + zy + zh) * zoom, outline='#ff3070', fill='#ff3070', stipple='gray50', width=3)
         px = ox + ax * zoom
         py = oy + ay * zoom
-        canvas.create_line(px - 8, py, px + 8, py, fill='#ffcf55', width=2)
-        canvas.create_line(px, py - 8, px, py + 8, fill='#ffcf55', width=2)
+        canvas.create_line(px - 9, py, px + 9, py, fill='#ffffff', width=4)
+        canvas.create_line(px, py - 9, px, py + 9, fill='#ffffff', width=4)
+        canvas.create_line(px - 8, py, px + 8, py, fill='#ff2f6a', width=2)
+        canvas.create_line(px, py - 8, px, py + 8, fill='#ff2f6a', width=2)
 
     def zone_press(e):
         if selected() is None or not geo:
             return
         drag['start'] = (e.x, e.y)
-        drag['item'] = canvas.create_rectangle(e.x, e.y, e.x, e.y, outline='#ffcf55', dash=(4, 3))
+        drag['item'] = canvas.create_rectangle(e.x, e.y, e.x, e.y, outline='#ffffff', width=2, dash=(4, 3))
 
     def zone_move(e):
         if 'item' in drag:
@@ -355,8 +363,6 @@ def manage(a):
         a.tool.set('object')
         w.destroy()
 
-    buttons = ttk.Frame(left)
-    buttons.pack(fill='x', pady=6)
     ttk.Button(buttons, text='Новый из картинки…', command=new_from_picture).pack(fill='x', pady=2)
     ttk.Button(buttons, text='Копия', command=duplicate).pack(fill='x', pady=2)
     ttk.Button(buttons, text='Удалить', command=delete).pack(fill='x', pady=2)
@@ -365,10 +371,8 @@ def manage(a):
     zone_bar.grid(row=10, column=0, columnspan=3, pady=2)
     ttk.Button(zone_bar, text='Основание автоматически', command=zone_auto).pack(side='left', padx=6)
     ttk.Button(zone_bar, text='Очистить столкновения', command=zone_clear).pack(side='left', padx=6)
-    footer = ttk.Frame(form)
-    footer.grid(row=11, column=0, columnspan=3, sticky='e', pady=8)
-    ttk.Button(footer, text='Поставить на карту', command=place).pack(side='left', padx=6)
-    ttk.Button(footer, text='Закрыть', command=w.destroy).pack(side='left', padx=6)
+    ttk.Button(footer, text='Закрыть', command=w.destroy).pack(side='right', padx=6)
+    ttk.Button(footer, text='Поставить на карту', command=place).pack(side='right', padx=6)
     box.bind('<<ListboxSelect>>', load)
     canvas.bind('<Button-1>', zone_press)
     canvas.bind('<B1-Motion>', zone_move)

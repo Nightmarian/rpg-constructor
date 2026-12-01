@@ -157,12 +157,12 @@ class Scene:
                 actors.append((n.get('y', (e['y'] + 0.85) * t), n.get('x', (e['x'] + 0.5) * t), pg['profile'], n.get('direction', pg['direction']), n.get('phase', 0) if n.get('moving', False) else pg['frame']))
         if marks:
             for cx, cy in m['blocked']:
-                d.rectangle((round((cx * t - x) * sx), round((cy * t - y) * sy), round(((cx + 1) * t - x) * sx), round(((cx + 1) * t - y) * sy)), outline=(245, 70, 70), width=2)
+                d.rectangle((round((cx * t - x) * sx), round((cy * t - y) * sy), round(((cx + 1) * t - x) * sx), round(((cy + 1) * t - y) * sy)), outline=(245, 70, 70), width=2)
         if grid:
             for cx in range(max(0, int(x // t)), min(m['width'], int((x + vw) // t) + 1) + 1):
                 xx = round((cx * t - x) * sx)
                 d.line((xx, 0, xx, h), fill=(100, 130, 150))
-            for cy in range(max(0, int(y // t)), min(m['height'], int((y + vw) // t) + 1)):
+            for cy in range(max(0, int(y // t)), min(m['height'], int((y + vh) // t) + 1) + 1):
                 yy = round((cy * t - y) * sy)
                 d.line((0, yy, w, yy), fill=(100, 130, 150))
         actors.append((player['y'], player['x'], p['hero'], player['direction'], player['phase'] if player['moving'] else 0))

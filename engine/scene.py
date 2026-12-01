@@ -2,11 +2,14 @@ import threading
 import time
 from queue import Queue, Empty, Full
 import imageio.v2 as imageio
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 from engine.resources import Resources
 from engine.render_cache import RenderCache
 from engine.text import path
 from project.schema import active_page
+
+BIG_OBJECT = 4000000
+BLENDS = {'multiply': ImageChops.multiply, 'screen': ImageChops.screen, 'add': ImageChops.add}
 
 class VideoBuffer:
 
@@ -130,6 +133,47 @@ class Scene:
         py = (h - ph) // 2
         return pw, ph, px, py
 
+    def blit(self, out, sprite, x, y, opacity=1.0, blend='normal'):
+        w, h = sprite.size
+        l = max(0, x)
+        t = max(0, y)
+        r = min(out.width, x + w)
+        b = min(out.height, y + h)
+        if r <= l or b <= t:
+            return
+        if (l, t, r, b) != (x, y, x + w, y + h):
+            sprite = sprite.crop((l - x, t - y, r - x, b - y))
+        alpha = sprite.getchannel('A')
+        if opacity < 1.0:
+            alpha = alpha.point([round(v * opacity) for v in range(256)])
+        color = sprite.convert('RGB')
+        if blend in BLENDS:
+            color = BLENDS[blend](out.crop((l, t, r, b)), color)
+        out.paste(color, (l, t), alpha)
+
+    def object(self, out, o, od, x, y, sx, sy):
+        sprite, anchor = self.resources.sprite(od['profile'], 0, od.get('frame', 0))
+        if sprite is None:
+            return
+        dw = max(1, round(sprite.width * sx))
+        dh = max(1, round(sprite.height * sy))
+        left = round((o['x'] - x - anchor[0]) * sx)
+        top = round((o['y'] - y - anchor[1]) * sy)
+        l = max(0, left)
+        t = max(0, top)
+        r = min(out.width, left + dw)
+        b = min(out.height, top + dh)
+        if r <= l or b <= t:
+            return
+        if dw * dh <= BIG_OBJECT:
+            piece = self.cache.sprite(sprite, (dw, dh))
+            px, py = left, top
+        else:
+            box = ((l - left) * sprite.width / dw, (t - top) * sprite.height / dh, (r - left) * sprite.width / dw, (b - top) * sprite.height / dh)
+            piece = sprite.transform((r - l, b - t), Image.Transform.EXTENT, box, Image.Resampling.NEAREST)
+            px, py = l, t
+        self.blit(out, piece, px, py, od.get('opacity', 1.0), od.get('blend', 'normal'))
+
     def draw(self, p, state, size=(960, 540), origin=None, view=None, grid=False, marks=False, editor=False):
         size = tuple(size)
         w, h = size
@@ -147,6 +191,16 @@ class Scene:
         out = self.cache.background(im, mid, size, (x, y, x + vw, y + vh)) if im is not None else Image.new('RGB', size, (34, 38, 46))
         d = ImageDraw.Draw(out)
         t = m['tile_size']
+        layers = {'below': [], 'normal': [], 'above': []}
+        defs = p.get('object_defs', {})
+        for o in m.get('objects', []):
+            od = defs.get(o['def'])
+            if od is not None:
+                layers.get(od.get('layer', 'normal'), layers['normal']).append((o['y'] + od.get('sort_offset', 0), o, od))
+        for layer in layers.values():
+            layer.sort(key=lambda item: item[0])
+        for _, o, od in layers['below']:
+            self.object(out, o, od, x, y, sx, sy)
         actors = []
         for e in m['events']:
             pg = active_page(e, state['flags'], state['self_flags'], mid + ':' + e['id'])
@@ -154,7 +208,7 @@ class Scene:
                 pg = e['pages'][0] if e['pages'] else None
             if pg:
                 n = state.get('actors', {}).get(e['id'], {}) if not editor else {}
-                actors.append((n.get('y', (e['y'] + 0.85) * t), n.get('x', (e['x'] + 0.5) * t), pg['profile'], n.get('direction', pg['direction']), n.get('phase', 0) if n.get('moving', False) else pg['frame']))
+                actors.append((n.get('y', (e['y'] + 0.85) * t), n.get('x', (e['x'] + 0.5) * t), pg['profile'], n.get('direction', pg['direction']), n.get('phase', 0) if n.get('moving', False) else pg['frame'], None))
         if marks:
             for cx, cy in m['blocked']:
                 d.rectangle((round((cx * t - x) * sx), round((cy * t - y) * sy), round(((cx + 1) * t - x) * sx), round(((cy + 1) * t - y) * sy)), outline=(245, 70, 70), width=2)
@@ -165,14 +219,21 @@ class Scene:
             for cy in range(max(0, int(y // t)), min(m['height'], int((y + vh) // t) + 1) + 1):
                 yy = round((cy * t - y) * sy)
                 d.line((0, yy, w, yy), fill=(100, 130, 150))
-        actors.append((player['y'], player['x'], p['hero'], player['direction'], player['phase'] if player['moving'] else 0))
-        for ay, ax, key, direction, frame in sorted(actors, key=lambda a: a[0]):
+        for sort_y, o, od in layers['normal']:
+            actors.append((sort_y, o['x'], 'none', 0, 0, (o, od)))
+        actors.append((player['y'], player['x'], p['hero'], player['direction'], player['phase'] if player['moving'] else 0, None))
+        for ay, ax, key, direction, frame, obj in sorted(actors, key=lambda a: a[0]):
+            if obj is not None:
+                self.object(out, obj[0], obj[1], x, y, sx, sy)
+                continue
             sprite, anchor = self.resources.sprite(key, direction, frame)
             if sprite is None:
                 continue
             sw, sh = sprite.size
             sprite = self.cache.sprite(sprite, (max(1, round(sw * sx)), max(1, round(sh * sy))))
             out.paste(sprite, (round((ax - x - anchor[0]) * sx), round((ay - y - anchor[1]) * sy)), sprite)
+        for _, o, od in layers['above']:
+            self.object(out, o, od, x, y, sx, sy)
         for item in ([] if editor else state.get('images', [])):
             picture, entry = self.media(item, size)
             pw, ph, px, py = self.picture_geometry(item, picture, size)

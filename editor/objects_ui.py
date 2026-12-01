@@ -12,6 +12,7 @@ LAYERS = [('below', 'Под героем'), ('normal', 'Как герой (по 
 SHORT = {'below': 'под героем', 'normal': 'как герой', 'above': 'над героем'}
 BLENDS = [('normal', 'Обычное'), ('multiply', 'Умножение (тени, затемнение)'), ('screen', 'Экран (свет, осветление)'), ('add', 'Сложение (яркое свечение)')]
 MAX_PIXELS = 36000000
+MAX_ZONES = 32
 
 def object_profiles(p):
     return [(k, s) for k, s in p['profiles'].items() if s['kind'] == 'object']
@@ -80,11 +81,13 @@ def manage(a):
     defs = definitions(p)
     w = tk.Toplevel(a.window)
     w.title('Библиотека объектов')
-    w.geometry('940x640')
+    w.geometry('940x720')
     keys = []
     gfx_keys = []
     state = {'loading': False}
     photos = []
+    geo = {}
+    drag = {}
     left = ttk.Frame(w, padding=8)
     left.pack(side='left', fill='y')
     box = tk.Listbox(left, width=32, height=24, exportselection=False)
@@ -119,9 +122,10 @@ def manage(a):
     ttk.Label(opacity_row, textvariable=percent, width=7).pack(side='left', padx=6)
     ttk.Label(form, text='Смещение порядка (px)').grid(row=6, column=0, sticky='w', pady=4)
     ttk.Spinbox(form, from_=-5000, to=5000, increment=8, textvariable=v_sort, width=8).grid(row=6, column=1, sticky='w', pady=4)
-    ttk.Label(form, wraplength=520, justify='left', text='«Как герой»: герой проходит перед объектом, когда стоит ниже его основания, и за ним, когда выше. Смещение сдвигает эту границу: больше — объект чаще закрывает героя.').grid(row=7, column=0, columnspan=3, sticky='w', pady=6)
-    canvas = tk.Canvas(form, width=300, height=220, bg='#303643', highlightthickness=0)
-    canvas.grid(row=8, column=0, columnspan=3, pady=6)
+    ttk.Label(form, wraplength=560, justify='left', text='«Как герой»: герой проходит перед объектом, когда стоит ниже его основания, и за ним, когда выше. Смещение сдвигает эту границу: больше — объект чаще закрывает героя.').grid(row=7, column=0, columnspan=3, sticky='w', pady=4)
+    ttk.Label(form, wraplength=560, justify='left', text='Столкновение: тяните мышью по картинке, чтобы нарисовать красный прямоугольник — сюда герой и NPC не зайдут. Правая кнопка — удалить прямоугольник. Жёлтый крест — точка опоры (ноги). Без прямоугольников объект проходимый. В редакторе включите «Проверять препятствия», чтобы проверить.').grid(row=8, column=0, columnspan=3, sticky='w', pady=4)
+    canvas = tk.Canvas(form, width=300, height=260, bg='#303643', highlightthickness=0)
+    canvas.grid(row=9, column=0, columnspan=3, pady=4)
 
     def selected():
         picked = box.curselection()
@@ -133,20 +137,93 @@ def manage(a):
 
     def preview():
         canvas.delete('all')
+        geo.clear()
         key = selected()
         if key is None:
             return
-        spec = p['profiles'].get(defs[key].get('profile'))
+        od = defs[key]
+        spec = p['profiles'].get(od.get('profile'))
         if spec is None:
             return
         fw, fh = spec['frame_size']
-        frame = max(0, min(spec['counts'][0] - 1, defs[key].get('frame', 0)))
+        scale = spec.get('scale', 1.0)
+        frame = max(0, min(spec['counts'][0] - 1, od.get('frame', 0)))
         with Image.open(spec['file']) as sheet:
             image = sheet.crop((frame * fw, 0, (frame + 1) * fw, fh)).convert('RGBA')
-        zoom = min(4, 280 / fw, 200 / fh)
-        image = image.resize((max(1, round(fw * zoom)), max(1, round(fh * zoom))), Image.Resampling.NEAREST)
+        zoom = min(4, 280 / (fw * scale), 240 / (fh * scale))
+        image = image.resize((max(1, round(fw * scale * zoom)), max(1, round(fh * scale * zoom))), Image.Resampling.NEAREST)
         photos[:] = [ImageTk.PhotoImage(image)]
-        canvas.create_image(150, 110, image=photos[0])
+        ox = (300 - image.width) // 2
+        oy = (260 - image.height) // 2
+        canvas.create_image(ox, oy, anchor='nw', image=photos[0])
+        ax = spec['anchor'][0] * scale
+        ay = spec['anchor'][1] * scale
+        geo.update(ox=ox, oy=oy, z=zoom, ax=ax, ay=ay, scale=scale, fw=fw, fh=fh)
+        for zx, zy, zw, zh in od.get('zones', []):
+            canvas.create_rectangle(ox + (ax + zx) * zoom, oy + (ay + zy) * zoom, ox + (ax + zx + zw) * zoom, oy + (ay + zy + zh) * zoom, outline='#ff5a5a', width=2)
+        px = ox + ax * zoom
+        py = oy + ay * zoom
+        canvas.create_line(px - 8, py, px + 8, py, fill='#ffcf55', width=2)
+        canvas.create_line(px, py - 8, px, py + 8, fill='#ffcf55', width=2)
+
+    def zone_press(e):
+        if selected() is None or not geo:
+            return
+        drag['start'] = (e.x, e.y)
+        drag['item'] = canvas.create_rectangle(e.x, e.y, e.x, e.y, outline='#ffcf55', dash=(4, 3))
+
+    def zone_move(e):
+        if 'item' in drag:
+            canvas.coords(drag['item'], drag['start'][0], drag['start'][1], e.x, e.y)
+
+    def zone_release(e):
+        start = drag.pop('start', None)
+        drag.pop('item', None)
+        key = selected()
+        if start is None or key is None or not geo:
+            return
+        x0, x1 = sorted((start[0], e.x))
+        y0, y1 = sorted((start[1], e.y))
+        if x1 - x0 >= 4 and y1 - y0 >= 4:
+            z = geo['z']
+            zones = defs[key].setdefault('zones', [])
+            if len(zones) < MAX_ZONES:
+                zones.append([round((x0 - geo['ox']) / z - geo['ax'], 1), round((y0 - geo['oy']) / z - geo['ay'], 1), round((x1 - x0) / z, 1), round((y1 - y0) / z, 1)])
+                a.dirty = True
+        preview()
+
+    def zone_delete(e):
+        key = selected()
+        if key is None or not geo:
+            return
+        z = geo['z']
+        zones = defs[key].get('zones', [])
+        for zone in reversed(zones):
+            x0 = geo['ox'] + (geo['ax'] + zone[0]) * z
+            y0 = geo['oy'] + (geo['ay'] + zone[1]) * z
+            if x0 <= e.x <= x0 + zone[2] * z and y0 <= e.y <= y0 + zone[3] * z:
+                zones.remove(zone)
+                a.dirty = True
+                break
+        preview()
+
+    def zone_auto():
+        key = selected()
+        if key is None or not geo:
+            return
+        width = geo['fw'] * geo['scale']
+        height = geo['fh'] * geo['scale']
+        defs[key]['zones'] = [[round(width * 0.2 - geo['ax'], 1), round(height * 0.8 - geo['ay'], 1), round(width * 0.6, 1), round(height * 0.2, 1)]]
+        a.dirty = True
+        preview()
+
+    def zone_clear():
+        key = selected()
+        if key is None:
+            return
+        defs[key]['zones'] = []
+        a.dirty = True
+        preview()
 
     def load(*_):
         key = selected()
@@ -284,11 +361,19 @@ def manage(a):
     ttk.Button(buttons, text='Копия', command=duplicate).pack(fill='x', pady=2)
     ttk.Button(buttons, text='Удалить', command=delete).pack(fill='x', pady=2)
     ttk.Button(form, text='Размер и опора…', command=resize).grid(row=1, column=2, padx=6)
+    zone_bar = ttk.Frame(form)
+    zone_bar.grid(row=10, column=0, columnspan=3, pady=2)
+    ttk.Button(zone_bar, text='Основание автоматически', command=zone_auto).pack(side='left', padx=6)
+    ttk.Button(zone_bar, text='Очистить столкновения', command=zone_clear).pack(side='left', padx=6)
     footer = ttk.Frame(form)
-    footer.grid(row=9, column=0, columnspan=3, sticky='e', pady=8)
+    footer.grid(row=11, column=0, columnspan=3, sticky='e', pady=8)
     ttk.Button(footer, text='Поставить на карту', command=place).pack(side='left', padx=6)
     ttk.Button(footer, text='Закрыть', command=w.destroy).pack(side='left', padx=6)
     box.bind('<<ListboxSelect>>', load)
+    canvas.bind('<Button-1>', zone_press)
+    canvas.bind('<B1-Motion>', zone_move)
+    canvas.bind('<ButtonRelease-1>', zone_release)
+    canvas.bind('<Button-3>', zone_delete)
     v_name.trace_add('write', apply)
     v_frame.trace_add('write', apply)
     v_sort.trace_add('write', apply)

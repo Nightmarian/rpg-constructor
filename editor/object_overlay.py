@@ -1,11 +1,17 @@
 from PIL import ImageDraw
+from engine.zones import object_zones
 from editor.object_tools import definitions, draw_order, bounds
 
 def draw(a, image):
-    if a.tool.get() != 'object':
+    tool = a.tool.get() == 'object'
+    if not (tool or a.marks.get()):
         return image
     d = ImageDraw.Draw(image)
     z = a.zoom
+    for left, top, right, bottom in object_zones(a.project, a.world.map):
+        d.rectangle((round((left - a.cx) * z), round((top - a.cy) * z), round((right - a.cx) * z), round((bottom - a.cy) * z)), outline='#ff5a5a', width=2)
+    if not tool:
+        return image
     for _, _, o, od in draw_order(a.world.map, definitions(a.project)):
         box = bounds(a, o, od)
         if box is None:

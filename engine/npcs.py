@@ -124,7 +124,7 @@ class NPCs:
             n['direction'] = (2 if dx > 0 else 1) if abs(dx) > abs(dy) else 0 if dy > 0 else 3
             step = min(distance, speed * dt)
             count = max(1, math.ceil(step / max(1, t / 8)))
-            m = dict(w.map)
+            m = w.collision_map()
             m['_bodies'] = [(other['x'], other['y'], radius) for other_key, other, radius in solid if other_key != key] + [(w.player.x, w.player.y, t * 0.4)]
             for _ in range(count):
                 nx = n['x'] + dx / distance * step / count

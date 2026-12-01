@@ -8,6 +8,7 @@ from engine.player import Player
 from engine.npcs import NPCs
 from engine.transition import Transition
 from engine.text import pages
+from engine.zones import object_zones
 from project.schema import active_page, condition_ok
 
 class World:
@@ -36,6 +37,11 @@ class World:
     @property
     def map(self):
         return self.project['maps'][self.map_id]
+
+    def collision_map(self):
+        m = dict(self.map)
+        m['_zones'] = object_zones(self.project, self.map)
+        return m
 
     def snapshot(self, t):
         return dict(t=t, map_id=self.map_id, player=self.player.state(), flags=copy.deepcopy(self.flags), self_flags=copy.deepcopy(self.self_flags), dialogue=copy.deepcopy(self.dialogue), actors=self.npcs.snapshot(), fade=self.transition.alpha, images=copy.deepcopy(self.images))
@@ -224,7 +230,7 @@ class World:
             self.player.moving = False
             return
         self.npcs.update(dt, size)
-        m = dict(self.map)
+        m = self.collision_map()
         m['_bodies'] = self.npcs.bodies()
         self.player.step(keys, dt, size, m, self.project, collisions)
         t = m['tile_size']

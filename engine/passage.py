@@ -8,6 +8,9 @@ def allowed(m, x, y, nx, ny):
     b = (int(nx // t), int(ny // t))
     if [*b] in m['blocked']:
         return False
+    for left, top, right, bottom in m.get('_zones', ()):
+        if left <= nx < right and top <= ny < bottom and (not (left <= x < right and top <= y < bottom)):
+            return False
     if a != b:
         dirs = []
         if b[0] > a[0]:

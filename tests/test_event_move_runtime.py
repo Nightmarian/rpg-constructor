@@ -29,7 +29,7 @@ class MovedEventRuntime(unittest.TestCase):
         expected = ((cell[0] + 0.5) * self.t, (cell[1] + 0.85) * self.t)
         self.assertNotEqual(before, expected)
         self.assertEqual(self.npcs.position(self.ev), expected)
-        self.assertEqual(self.npcs.snapshot()[self.world.map_id + ':' + self.ev['id']]['x'], expected[0])
+        self.assertEqual(self.npcs.snapshot()[self.ev['id']]['x'], expected[0])
 
     def test_moving_event_drops_old_target(self):
         state = self.npcs.states[self.world.map_id + ':' + self.ev['id']]

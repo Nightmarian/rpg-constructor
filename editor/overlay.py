@@ -22,5 +22,6 @@ def draw(a, image):
         d.rectangle((bounds[0] - 2, bounds[1] - 2, bounds[2] + 3, bounds[3] + 2), fill='#18202b')
         d.text((x + 4, y + 3), text, font=font, fill=color)
         if chosen:
-            d.rectangle((x2 - 9, y2 - 9, x2 + 9, y2 + 9), fill='#55e5ff', outline='#18202b', width=3)
+            for hx, hy in ((x, y), (x2, y), (x, y2), (x2, y2)):
+                d.rectangle((hx - 9, hy - 9, hx + 9, hy + 9), fill='#55e5ff', outline='#18202b', width=3)
     return image

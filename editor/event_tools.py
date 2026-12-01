@@ -38,19 +38,24 @@ def move(m, event, x, y):
     event['x'] = x
     event['y'] = y
 
-def resize(m, event, w, h):
-    if type(w) is not int or type(h) is not int or w < 1 or h < 1 or (w > MAX_SIDE) or (h > MAX_SIDE):
+def reshape(m, event, x, y, w, h):
+    if any((type(v) is not int for v in (x, y, w, h))) or w < 1 or h < 1 or (w > MAX_SIDE) or (h > MAX_SIDE):
         raise ValueError('Размер — целые числа от 1 до ' + str(MAX_SIDE))
-    if event['x'] + w > m['width'] or event['y'] + h > m['height']:
+    if x < 0 or y < 0 or x + w > m['width'] or (y + h > m['height']):
         raise ValueError('Событие выходит за пределы карты')
-    if not rect_free(m, event['x'], event['y'], w, h, event):
+    if not rect_free(m, x, y, w, h, event):
         raise ValueError('Область пересекается с другим событием')
+    event['x'] = x
+    event['y'] = y
     if (w, h) == (1, 1):
         event.pop('w', None)
         event.pop('h', None)
     else:
         event['w'] = w
         event['h'] = h
+
+def resize(m, event, w, h):
+    reshape(m, event, event['x'], event['y'], w, h)
 
 def parse_size(text):
     parts = [p for p in re.split('[xх×*,;:\\s]+', text.strip().lower()) if p]

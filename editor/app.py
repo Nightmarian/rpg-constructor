@@ -47,7 +47,7 @@ class App:
         self.marks = tk.BooleanVar(value=True)
         self.collisions = tk.BooleanVar(value=False)
         self.tool = tk.StringVar(value='event')
-        self.status = tk.StringVar(value='Двойной щелчок по событию — страницы. Щелчок — выбрать, тянуть — переместить, голубой квадрат в углу — растянуть. Ctrl+C / Ctrl+V / Ctrl+D — копировать, вставить, дублировать. Delete — удалить.')
+        self.status = tk.StringVar(value='Двойной щелчок по событию — страницы. Щелчок — выбрать, тянуть — переместить, голубые квадраты по углам — растянуть. Ctrl+C / Ctrl+V / Ctrl+D — копировать, вставить, дублировать. Delete — удалить.')
         self.playing = False
         self.recording = False
         self.dirty = False
@@ -239,10 +239,13 @@ class App:
     def hit_handle(self, e):
         event = next((v for v in self.world.map['events'] if v['id'] == self.selected), None)
         if event is None:
-            return False
+            return None
         from editor.event_area import screen_box
-        box = screen_box(self, event)
-        return abs(e.x - box[2]) <= 12 and abs(e.y - box[3]) <= 12
+        left, top, right, bottom = screen_box(self, event)
+        for name, hx, hy in (('br', right, bottom), ('tr', right, top), ('bl', left, bottom), ('tl', left, top)):
+            if abs(e.x - hx) <= 12 and abs(e.y - hy) <= 12:
+                return name
+        return None
 
     def drag_event(self, x, y):
         from editor import event_tools as tools
@@ -270,19 +273,32 @@ class App:
         event = next((ev for ev in m['events'] if ev['id'] == self.event_drag['id']), None)
         if event is None:
             return
-        w = max(1, math.floor(x / t) - event['x'] + 1)
-        h = max(1, math.floor(y / t) - event['y'] + 1)
-        w = min(w, m['width'] - event['x'])
-        h = min(h, m['height'] - event['y'])
-        if (w, h) == tools.size(event):
+        corner = self.event_drag['corner']
+        cx = math.floor(x / t)
+        cy = math.floor(y / t)
+        w, h = tools.size(event)
+        left = event['x']
+        top = event['y']
+        right = left + w - 1
+        bottom = top + h - 1
+        if corner[1] == 'l':
+            left = min(max(cx, 0), right)
+        else:
+            right = max(min(cx, m['width'] - 1), left)
+        if corner[0] == 't':
+            top = min(max(cy, 0), bottom)
+        else:
+            bottom = max(min(cy, m['height'] - 1), top)
+        new = (left, top, right - left + 1, bottom - top + 1)
+        if new == (event['x'], event['y'], w, h):
             return
         try:
-            tools.resize(m, event, w, h)
+            tools.reshape(m, event, *new)
         except ValueError:
             return
         self.event_drag['moved'] = True
         self.dirty = True
-        self.status.set('Размер события: ' + str(w) + '×' + str(h) + ' клеток.')
+        self.status.set('Размер события: ' + str(new[2]) + '×' + str(new[3]) + ' клеток.')
         self.invalidate()
 
     def fit(self):
@@ -348,8 +364,9 @@ class App:
             if erase:
                 return
             if not drag:
-                if self.hit_handle(e):
-                    self.event_drag = dict(id=self.selected, mode='resize', moved=False)
+                corner = self.hit_handle(e)
+                if corner:
+                    self.event_drag = dict(id=self.selected, mode='resize', corner=corner, moved=False)
                     self.status.set('Тяните голубой квадрат, чтобы изменить размер события.')
                     return
                 raw = (cx, cy)
@@ -358,7 +375,7 @@ class App:
                 self.event_drag = None
                 if self.selected:
                     self.event_drag = dict(id=self.selected, dx=cx - raw[0], dy=cy - raw[1], moved=False)
-                self.status.set('Выбрано: ' + (self.selected or 'пустая клетка') + '. Тяните — переместить, голубой квадрат — размер, двойной щелчок — редактор.')
+                self.status.set('Выбрано: ' + (self.selected or 'пустая клетка') + '. Тяните — переместить, голубые квадраты — размер, двойной щелчок — редактор.')
                 self.invalidate()
             elif self.event_drag:
                 if self.event_drag.get('mode') == 'resize':

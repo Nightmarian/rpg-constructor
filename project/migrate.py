@@ -60,10 +60,15 @@ def convert(d):
         d['format_version'] = 6
     if d.get('format_version') == 6:
         d['format_version'] = 7
+    if d.get('format_version') == 7:
+        d['format_version'] = 8
     d.setdefault('hero', 'hero_blue')
     d.setdefault('switches', {})
     d.setdefault('font', '')
     d.setdefault('font_size', 22)
     d.setdefault('preview', 'native')
     d.setdefault('output_size', [1920, 1080])
+    d.setdefault('object_defs', {})
+    for m in d.get('maps', {}).values():
+        m.setdefault('objects', [])
     return d

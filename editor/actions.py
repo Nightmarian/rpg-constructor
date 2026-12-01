@@ -39,7 +39,7 @@ def perform(a, name):
         a.selected = None
         if name == 'open':
             a.path = Path(path)
-            if json.loads(Path(path).read_text(encoding='utf-8')).get('format_version', 0) < 7:
+            if json.loads(Path(path).read_text(encoding='utf-8')).get('format_version', 0) < 8:
                 stamp = datetime.now().strftime('%Y%m%d_%H%M%S_%f')
                 a.path = a.path.with_name(a.path.stem + '_090_' + stamp + '.json')
                 a.dirty = True
@@ -48,7 +48,7 @@ def perform(a, name):
             a.path = a.root / 'projects' / ('demo_' + datetime.now().strftime('%Y%m%d_%H%M%S_%f') + '.json')
         a.refresh_maps()
         a.fit()
-        a.log.info('Loaded %s format=7', path)
+        a.log.info('Loaded %s format=8', path)
     elif name in ('save', 'save_as'):
         path = a.path
         if name == 'save_as':
@@ -77,7 +77,7 @@ def perform(a, name):
             return
         im = Image.open(source).convert('RGB')
         w, h = im.size
-        a.project['maps'][key] = dict(width=math.ceil(w / tile), height=math.ceil(h / tile), tile_size=tile, image=str(Path(source).resolve()), image_size=[w, h], spawn=[w / 2, h / 2], blocked=[], events=[])
+        a.project['maps'][key] = dict(width=math.ceil(w / tile), height=math.ceil(h / tile), tile_size=tile, image=str(Path(source).resolve()), image_size=[w, h], spawn=[w / 2, h / 2], blocked=[], events=[], objects=[])
         a.reload_scene()
         a.world.map_id = key
         a.world.player = Player([w / 2, h / 2])

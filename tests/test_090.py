@@ -134,7 +134,7 @@ class NewFeatures(unittest.TestCase):
     def test_v6_migration(self):
         self.p['format_version'] = 6
         new = convert(self.p)
-        self.assertEqual(new['format_version'], 7)
+        self.assertEqual(new['format_version'], 8)
         self.assertEqual(self.p['format_version'], 6)
 
     def test_door_page_solid(self):

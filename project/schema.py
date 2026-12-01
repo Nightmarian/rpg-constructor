@@ -16,7 +16,7 @@ def active_page(event, flags, self_flags, event_key):
     return next((p for p in reversed(event['pages']) if condition_ok(p.get('condition', {}), flags, self_flags, event_key)), None)
 
 def validate(p):
-    if p.get('format_version') != 7:
+    if p.get('format_version') != 8:
         raise ValueError('Unsupported project format')
     if not p.get('maps') or p.get('start_map') not in p['maps']:
         raise ValueError('Invalid maps/start map')
@@ -76,6 +76,8 @@ def validate(p):
                 raise ValueError('Unknown command')
     from project.extra_validation import check
     check(p)
+    from project.objects_validation import check as check_objects
+    check_objects(p)
     for mid, m in p['maps'].items():
         for key in ('width', 'height', 'tile_size'):
             if type(m[key]) is not int or m[key] < 1:

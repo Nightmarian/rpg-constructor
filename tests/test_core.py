@@ -82,7 +82,7 @@ class Tests(unittest.TestCase):
         old['maps']['room']['events'] = [dict(id='lever', x=2, y=2, profile='lever_red', visual_flag='kitchen_open', direction=0, trigger='action', commands=[dict(type='switch', flag='kitchen_open', operation='toggle')])]
         new = convert(old)
         self.assertEqual(len(new['maps']['room']['events'][0]['pages']), 2)
-        self.assertEqual(new['format_version'], 7)
+        self.assertEqual(new['format_version'], 8)
 
     def test_migration_condition(self):
         old = copy.deepcopy(self.p)

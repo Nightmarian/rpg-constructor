@@ -1,6 +1,7 @@
 import math
 from PIL import Image, ImageDraw
 from engine.passage import VECTORS, OPPOSITE
+from engine.areas import size
 from project.schema import active_page
 
 def arrow(draw, start, end, color, width=4):
@@ -42,14 +43,17 @@ def draw_obstacles(a, image):
             d.line((x + pad, y + pad, x + side - pad, y + side - pad), fill=(255, 225, 215, 240), width=4)
             d.line((x + side - pad, y + pad, x + pad, y + side - pad), fill=(255, 225, 215, 240), width=4)
         else:
-            size = min(22, max(9, side * 0.28))
-            d.rectangle((x + 6, y + 6, x + 6 + size, y + 6 + size), fill=(255, 120, 0, 255), outline=(20, 8, 12, 255), width=3)
+            marker = min(22, max(9, side * 0.28))
+            d.rectangle((x + 6, y + 6, x + 6 + marker, y + 6 + marker), fill=(255, 120, 0, 255), outline=(20, 8, 12, 255), width=3)
     for x, y in m['blocked']:
         cell(x, y)
     for event in m['events']:
         pg = active_page(event, a.world.flags, a.world.self_flags, a.world.map_id + ':' + event['id'])
         if pg and pg.get('solid', False):
-            cell(event['x'], event['y'], True)
+            ew, eh = size(event)
+            for ix in range(ew):
+                for iy in range(eh):
+                    cell(event['x'] + ix, event['y'] + iy, True)
     edges = {tuple(edge) for edge in m.get('edges', [])}
     visited = set()
     for x, y, direction in edges:

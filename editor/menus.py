@@ -20,6 +20,7 @@ def build(a):
         if text == 'Сцена':
             sub.add_checkbutton(label='Проверять препятствия', variable=a.collisions)
             sub.add_separator()
+            sub.add_command(label='Размер события… (или тянуть за угол)', command=lambda: a.event_command('size'))
             sub.add_command(label='Копировать событие (Ctrl+C)', command=lambda: a.event_command('copy'))
             sub.add_command(label='Вставить событие (Ctrl+V)', command=lambda: a.event_command('paste'))
             sub.add_command(label='Дублировать событие (Ctrl+D)', command=lambda: a.event_command('duplicate'))

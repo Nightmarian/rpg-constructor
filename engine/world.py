@@ -9,6 +9,7 @@ from engine.npcs import NPCs
 from engine.transition import Transition
 from engine.text import pages
 from engine.zones import object_zones
+from engine.areas import is_area, covers, rect, offset
 from project.schema import active_page, condition_ok
 
 class World:
@@ -24,6 +25,7 @@ class World:
         self.pending = []
         self.event_key = ''
         self.touch_lock = None
+        self.touching = set()
         self.images = []
         self.dialogue_images = []
         self.pending_hide = False
@@ -38,9 +40,29 @@ class World:
     def map(self):
         return self.project['maps'][self.map_id]
 
+    def origin(self, e):
+        t = self.map['tile_size']
+        x, y = self.npcs.position(e)
+        return (int(x // t), int(y // t))
+
+    def touch_cover(self, cx, cy):
+        keys = set()
+        for e in self.map['events']:
+            pg = active_page(e, self.flags, self.self_flags, self.map_id + ':' + e['id'])
+            if pg and pg['trigger'] == 'touch' and covers(e, *self.origin(e), cx, cy):
+                keys.add(e['id'])
+        return keys
+
     def collision_map(self):
         m = dict(self.map)
-        m['_zones'] = object_zones(self.project, self.map)
+        t = m['tile_size']
+        zones = list(object_zones(self.project, self.map))
+        for e in m['events']:
+            if is_area(e):
+                pg = active_page(e, self.flags, self.self_flags, self.map_id + ':' + e['id'])
+                if pg and pg.get('solid', False):
+                    zones.append(rect(e, *self.origin(e), t))
+        m['_zones'] = zones
         return m
 
     def snapshot(self, t):
@@ -55,6 +77,7 @@ class World:
         self.player = Player([(c['tx'] + 0.5) * t, (c['ty'] + 0.85) * t])
         self.player.direction = c.get('direction', 0)
         self.touch_lock = (self.map_id, int(self.player.x // t), int(self.player.y // t))
+        self.touching = self.touch_cover(self.touch_lock[1], self.touch_lock[2])
 
     def start(self, event):
         if self.transition.active:
@@ -201,10 +224,15 @@ class World:
             if not pg or pg['trigger'] != 'action':
                 continue
             ex, ey = self.npcs.position(e)
-            dx = ex - p.x
-            dy = ey - p.y
+            if is_area(e):
+                dx, dy = offset(e, int(ex // t), int(ey // t), t, p.x, p.y)
+                reach = t * 1.15
+            else:
+                dx = ex - p.x
+                dy = ey - p.y
+                reach = t * 1.65
             distance = math.hypot(dx, dy)
-            if distance <= t * 1.65 and dx * vx + dy * vy >= -t * 0.3:
+            if distance <= reach and dx * vx + dy * vy >= -t * 0.3:
                 candidates.append((distance, e))
         if candidates:
             event = min(candidates, key=lambda pair: pair[0])[1]
@@ -235,13 +263,16 @@ class World:
         self.player.step(keys, dt, size, m, self.project, collisions)
         t = m['tile_size']
         location = (self.map_id, int(self.player.x // t), int(self.player.y // t))
+        cover = self.touch_cover(location[1], location[2])
+        self.touching &= cover
         if location != self.touch_lock:
             self.touch_lock = None
             for e in m['events']:
                 pg = active_page(e, self.flags, self.self_flags, self.map_id + ':' + e['id'])
-                if pg and pg['trigger'] == 'touch' and (tuple((int(v // t) for v in self.npcs.position(e))) == location[1:]):
+                if pg and pg['trigger'] == 'touch' and (e['id'] in cover) and (e['id'] not in self.touching):
                     if time.monotonic() < self.event_cooldown.get(self.map_id + ':' + e['id'], 0.0):
                         continue
                     self.touch_lock = location
+                    self.touching.add(e['id'])
                     self.start(e)
                     break

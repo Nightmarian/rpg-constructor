@@ -91,6 +91,10 @@ def validate(p):
             seen.add(e['id'])
             if type(e['x']) is not int or type(e['y']) is not int or (not (0 <= e['x'] < m['width'] and 0 <= e['y'] < m['height'])):
                 raise ValueError('Event outside map')
+            ew = e.get('w', 1)
+            eh = e.get('h', 1)
+            if type(ew) is not int or type(eh) is not int or ew < 1 or eh < 1 or (e['x'] + ew > m['width']) or (e['y'] + eh > m['height']):
+                raise ValueError('Invalid event size')
             for pg in e['pages']:
                 check_condition(pg.get('condition', {}))
                 key = pg['profile']

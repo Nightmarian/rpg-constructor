@@ -1,5 +1,6 @@
 from PIL import ImageDraw, ImageFont
 from engine.passage import VECTORS
+from editor.event_area import screen_box
 
 def draw(a, image):
     from editor.obstacle_overlay import draw_obstacles
@@ -7,20 +8,19 @@ def draw(a, image):
     image = draw_obstacles(a, image)
     image = draw_objects(a, image)
     d = ImageDraw.Draw(image)
-    t = a.world.map['tile_size']
-    z = a.zoom
     font = ImageFont.truetype(str(a.root / 'assets' / 'DejaVuSans.ttf'), 13)
     for i, e in enumerate(a.world.map['events'], 1):
-        x = round((e['x'] * t - a.cx) * z)
-        y = round((e['y'] * t - a.cy) * z)
-        side = max(8, round(t * z))
-        box = (x, y, x + side, y + side)
-        color = '#55e5ff' if a.selected == e['id'] else '#ffce50'
-        width = 5 if a.selected == e['id'] else 3
-        d.rectangle((x - 2, y - 2, x + side + 2, y + side + 2), outline='#18202b', width=width + 2)
-        d.rectangle(box, outline=color, width=width)
-        text = f'{i}: {e.get('name', e['id'])}'
+        x, y, x2, y2 = screen_box(a, e)
+        chosen = a.selected == e['id']
+        color = '#55e5ff' if chosen else '#ffce50'
+        width = 5 if chosen else 3
+        d.rectangle((x - 2, y - 2, x2 + 2, y2 + 2), outline='#18202b', width=width + 2)
+        d.rectangle((x, y, x2, y2), outline=color, width=width)
+        name = e.get('name', e['id'])
+        text = f'{i}: {name}'
         bounds = d.textbbox((x + 4, y + 3), text, font=font)
         d.rectangle((bounds[0] - 2, bounds[1] - 2, bounds[2] + 3, bounds[3] + 2), fill='#18202b')
         d.text((x + 4, y + 3), text, font=font, fill=color)
+        if chosen:
+            d.rectangle((x2 - 9, y2 - 9, x2 + 9, y2 + 9), fill='#55e5ff', outline='#18202b', width=3)
     return image

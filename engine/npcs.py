@@ -1,4 +1,5 @@
 from engine.random_movement import resolve_command
+from engine.areas import is_area
 import copy
 import random
 import math
@@ -46,7 +47,7 @@ class NPCs:
 
     def bodies(self, exclude=None):
         t = self.world.map['tile_size']
-        return [(n['x'], n['y'], t * 0.4) for key, (_, pg, n) in self.sync().items() if key != exclude and pg.get('solid', False)]
+        return [(n['x'], n['y'], t * 0.4) for key, (e, pg, n) in self.sync().items() if key != exclude and pg.get('solid', False) and (not is_area(e))]
 
     def position(self, event):
         item = self.sync().get(event['id'])
@@ -67,7 +68,7 @@ class NPCs:
         w = self.world
         t = w.map['tile_size']
         active = self.sync()
-        solid = [(key, n, t * 0.4) for key, (_, pg, n) in active.items() if pg.get('solid', False)]
+        solid = [(key, n, t * 0.4) for key, (e, pg, n) in active.items() if pg.get('solid', False) and (not is_area(e))]
         for key, (e, pg, n) in active.items():
             cfg = pg.get('movement', {})
             mode = cfg.get('mode', 'fixed')

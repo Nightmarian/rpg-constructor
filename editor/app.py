@@ -3,13 +3,14 @@ import time
 import math
 import tkinter as tk
 from pathlib import Path
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, simpledialog
 from PIL import Image, ImageTk
 from project import storage
 from project.schema import active_page
 from engine.world import World
 from engine.scene import Scene
 from engine.player import Player
+from engine.areas import size as area_size
 from support.keys import normalize
 from editor.menus import build
 from editor.actions import perform
@@ -46,7 +47,7 @@ class App:
         self.marks = tk.BooleanVar(value=True)
         self.collisions = tk.BooleanVar(value=False)
         self.tool = tk.StringVar(value='event')
-        self.status = tk.StringVar(value='Двойной щелчок по событию — страницы. Щелчок — выбрать, тянуть — переместить. Ctrl+C / Ctrl+V / Ctrl+D — копировать, вставить, дублировать. Delete — удалить.')
+        self.status = tk.StringVar(value='Двойной щелчок по событию — страницы. Щелчок — выбрать, тянуть — переместить, голубой квадрат в углу — растянуть. Ctrl+C / Ctrl+V / Ctrl+D — копировать, вставить, дублировать. Delete — удалить.')
         self.playing = False
         self.recording = False
         self.dirty = False
@@ -189,6 +190,19 @@ class App:
         m = self.world.map
         event = next((ev for ev in m['events'] if ev['id'] == self.selected), None)
         try:
+            if name == 'size':
+                if event is None:
+                    raise ValueError('Выберите событие одним щелчком инструментом «Событие / выбор».')
+                w, h = tools.size(event)
+                text = simpledialog.askstring('Размер события', 'Ширина и высота в клетках, например 3x2:', initialvalue=str(w) + 'x' + str(h), parent=self.window)
+                if text is None:
+                    return
+                new_w, new_h = tools.parse_size(text)
+                tools.resize(m, event, new_w, new_h)
+                self.dirty = True
+                self.status.set('Размер события: ' + str(new_w) + '×' + str(new_h) + ' клеток.')
+                self.invalidate()
+                return
             if name == 'copy':
                 if event is None:
                     raise ValueError('Выберите событие одним щелчком инструментом «Событие / выбор».')
@@ -220,7 +234,15 @@ class App:
         drag = self.event_drag
         self.event_drag = None
         if drag and drag['moved']:
-            self.status.set('Событие перемещено.')
+            self.status.set('Размер события изменён.' if drag.get('mode') == 'resize' else 'Событие перемещено.')
+
+    def hit_handle(self, e):
+        event = next((v for v in self.world.map['events'] if v['id'] == self.selected), None)
+        if event is None:
+            return False
+        from editor.event_area import screen_box
+        box = screen_box(self, event)
+        return abs(e.x - box[2]) <= 12 and abs(e.y - box[3]) <= 12
 
     def drag_event(self, x, y):
         from editor import event_tools as tools
@@ -239,6 +261,28 @@ class App:
             return
         self.event_drag['moved'] = True
         self.dirty = True
+        self.invalidate()
+
+    def resize_event(self, x, y):
+        from editor import event_tools as tools
+        m = self.world.map
+        t = m['tile_size']
+        event = next((ev for ev in m['events'] if ev['id'] == self.event_drag['id']), None)
+        if event is None:
+            return
+        w = max(1, math.floor(x / t) - event['x'] + 1)
+        h = max(1, math.floor(y / t) - event['y'] + 1)
+        w = min(w, m['width'] - event['x'])
+        h = min(h, m['height'] - event['y'])
+        if (w, h) == tools.size(event):
+            return
+        try:
+            tools.resize(m, event, w, h)
+        except ValueError:
+            return
+        self.event_drag['moved'] = True
+        self.dirty = True
+        self.status.set('Размер события: ' + str(w) + '×' + str(h) + ' клеток.')
         self.invalidate()
 
     def fit(self):
@@ -265,6 +309,10 @@ class App:
                 ey = (event['y'] + 0.85) * t - anchor[1]
                 if ex <= x < ex + sprite.width and ey <= y < ey + sprite.height:
                     return (event['x'], event['y'])
+        for event in self.world.map['events']:
+            ew, eh = area_size(event)
+            if (ew > 1 or eh > 1) and event['x'] <= cx < event['x'] + ew and (event['y'] <= cy < event['y'] + eh):
+                return (event['x'], event['y'])
         return (cx, cy)
 
     def open_event(self, e):
@@ -300,16 +348,23 @@ class App:
             if erase:
                 return
             if not drag:
+                if self.hit_handle(e):
+                    self.event_drag = dict(id=self.selected, mode='resize', moved=False)
+                    self.status.set('Тяните голубой квадрат, чтобы изменить размер события.')
+                    return
                 raw = (cx, cy)
                 cx, cy = self.locate(e)
                 self.selected = next((ev['id'] for ev in m['events'] if (ev['x'], ev['y']) == (cx, cy)), None)
                 self.event_drag = None
                 if self.selected:
                     self.event_drag = dict(id=self.selected, dx=cx - raw[0], dy=cy - raw[1], moved=False)
-                self.status.set('Выбрано: ' + (self.selected or 'пустая клетка') + '. Тяните — переместить, двойной щелчок — редактор.')
+                self.status.set('Выбрано: ' + (self.selected or 'пустая клетка') + '. Тяните — переместить, голубой квадрат — размер, двойной щелчок — редактор.')
                 self.invalidate()
             elif self.event_drag:
-                self.drag_event(x, y)
+                if self.event_drag.get('mode') == 'resize':
+                    self.resize_event(x, y)
+                else:
+                    self.drag_event(x, y)
             return
         if self.tool.get() == 'object':
             from editor.object_tools import paint as paint_object

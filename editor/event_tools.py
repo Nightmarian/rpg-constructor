@@ -1,7 +1,7 @@
 import copy
 import re
 import uuid
-from engine.areas import size
+from engine.areas import size, shift, bounds
 
 SUFFIX = ' (копия)'
 MAX_SIDE = 64
@@ -15,8 +15,8 @@ def rect_free(m, x, y, w, h, ignore=None):
     for e in m['events']:
         if e is ignore:
             continue
-        ew, eh = size(e)
-        if e['x'] < x + w and x < e['x'] + ew and (e['y'] < y + h) and (y < e['y'] + eh):
+        ex, ey, ew, eh = bounds(e)
+        if ex < x + w and x < ex + ew and (ey < y + h) and (y < ey + eh):
             return False
     return True
 
@@ -24,16 +24,19 @@ def occupied(m, x, y, ignore=None):
     for e in m['events']:
         if e is ignore:
             continue
-        ew, eh = size(e)
-        if e['x'] <= x < e['x'] + ew and e['y'] <= y < e['y'] + eh:
+        ex, ey, ew, eh = bounds(e)
+        if ex <= x < ex + ew and ey <= y < ey + eh:
             return True
     return False
 
 def move(m, event, x, y):
     w, h = size(event)
-    if x < 0 or y < 0 or (x + w > m['width']) or (y + h > m['height']):
+    ox, oy = shift(event)
+    left = x - ox
+    top = y - oy
+    if left < 0 or top < 0 or (left + w > m['width']) or (top + h > m['height']):
         raise ValueError('Клетка за пределами карты')
-    if not rect_free(m, x, y, w, h, event):
+    if not rect_free(m, left, top, w, h, event):
         raise ValueError('Клетка занята другим событием')
     event['x'] = x
     event['y'] = y
@@ -43,19 +46,31 @@ def reshape(m, event, x, y, w, h):
         raise ValueError('Размер — целые числа от 1 до ' + str(MAX_SIDE))
     if x < 0 or y < 0 or x + w > m['width'] or (y + h > m['height']):
         raise ValueError('Событие выходит за пределы карты')
+    ax = event['x']
+    ay = event['y']
+    if not (x <= ax < x + w and y <= ay < y + h):
+        raise ValueError('Клетка с картинкой должна остаться внутри области')
     if not rect_free(m, x, y, w, h, event):
         raise ValueError('Область пересекается с другим событием')
-    event['x'] = x
-    event['y'] = y
+    ox = ax - x
+    oy = ay - y
     if (w, h) == (1, 1):
         event.pop('w', None)
         event.pop('h', None)
     else:
         event['w'] = w
         event['h'] = h
+    for key, value in (('ox', ox), ('oy', oy)):
+        if value:
+            event[key] = value
+        else:
+            event.pop(key, None)
 
 def resize(m, event, w, h):
-    reshape(m, event, event['x'], event['y'], w, h)
+    ox, oy = shift(event)
+    left = event['x'] - ox if ox < w else event['x']
+    top = event['y'] - oy if oy < h else event['y']
+    reshape(m, event, left, top, w, h)
 
 def parse_size(text):
     parts = [p for p in re.split('[xх×*,;:\\s]+', text.strip().lower()) if p]
@@ -84,14 +99,16 @@ def nearest_free(m, x, y, w=1, h=1):
 
 def paste(m, clip, x, y):
     w, h = size(clip)
+    ox, oy = shift(clip)
     cell = nearest_free(m, x, y, w, h)
     if cell is None:
         raise ValueError('На карте нет свободных клеток')
     new = copy_event(clip)
-    new['x'], new['y'] = cell
+    new['x'] = cell[0] + ox
+    new['y'] = cell[1] + oy
     m['events'].append(new)
     return new
 
 def duplicate(m, event):
-    w, h = size(event)
-    return paste(m, event, event['x'] + w, event['y'])
+    left, top, w, h = bounds(event)
+    return paste(m, event, left + w, top)

@@ -10,7 +10,7 @@ from project.schema import active_page
 from engine.world import World
 from engine.scene import Scene
 from engine.player import Player
-from engine.areas import size as area_size
+from engine.areas import size as area_size, bounds as area_bounds
 from support.keys import normalize
 from editor.menus import build
 from editor.actions import perform
@@ -293,21 +293,21 @@ class App:
         corner = self.event_drag['corner']
         cx = math.floor(x / t)
         cy = math.floor(y / t)
-        w, h = tools.size(event)
-        left = event['x']
-        top = event['y']
-        right = left + w - 1
-        bottom = top + h - 1
+        old_left, old_top, w, h = area_bounds(event)
+        left = old_left
+        top = old_top
+        right = old_left + w - 1
+        bottom = old_top + h - 1
         if corner[1] == 'l':
-            left = min(max(cx, 0), right)
+            left = min(max(cx, 0), event['x'])
         else:
-            right = max(min(cx, m['width'] - 1), left)
+            right = max(min(cx, m['width'] - 1), event['x'])
         if corner[0] == 't':
-            top = min(max(cy, 0), bottom)
+            top = min(max(cy, 0), event['y'])
         else:
-            bottom = max(min(cy, m['height'] - 1), top)
+            bottom = max(min(cy, m['height'] - 1), event['y'])
         new = (left, top, right - left + 1, bottom - top + 1)
-        if new == (event['x'], event['y'], w, h):
+        if new == (old_left, old_top, w, h):
             return
         try:
             tools.reshape(m, event, *new)
@@ -343,8 +343,8 @@ class App:
                 if ex <= x < ex + sprite.width and ey <= y < ey + sprite.height:
                     return (event['x'], event['y'])
         for event in self.world.map['events']:
-            ew, eh = area_size(event)
-            if (ew > 1 or eh > 1) and event['x'] <= cx < event['x'] + ew and (event['y'] <= cy < event['y'] + eh):
+            left, top, ew, eh = area_bounds(event)
+            if (ew > 1 or eh > 1) and left <= cx < left + ew and (top <= cy < top + eh):
                 return (event['x'], event['y'])
         return (cx, cy)
 

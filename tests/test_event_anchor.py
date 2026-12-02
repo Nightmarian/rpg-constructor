@@ -35,9 +35,12 @@ class Anchor(unittest.TestCase):
         tools.reshape(self.m, self.a, 2, 2, 2, 2)
         tools.move(self.m, self.a, 4, 4)
         self.assertEqual(areas.bounds(self.a), (3, 3, 2, 2))
-        for cell in [(1, 4), (4, 1), (7, 4)]:
+        tools.move(self.m, self.a, 1, 4)
+        self.assertEqual(areas.bounds(self.a), (0, 3, 2, 2))
+        for cell in [(0, 4), (4, 0), (10, 4), (7, 4)]:
             with self.assertRaises(ValueError):
                 tools.move(self.m, self.a, *cell)
+        self.assertEqual(areas.bounds(self.a), (0, 3, 2, 2))
 
     def test_duplicate_keeps_the_offsets(self):
         tools.reshape(self.m, self.a, 2, 2, 2, 2)

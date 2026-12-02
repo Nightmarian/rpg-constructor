@@ -35,6 +35,10 @@ def load(path, root):
             m['image'] = str((path.parent / m['image']).resolve())
     if p.get('font'):
         p['font'] = str((path.parent / p['font']).resolve())
+    for face in (p.get('faces') or {}).values():
+        for emotion in face.get('emotions', []):
+            if emotion.get('file'):
+                emotion['file'] = str((path.parent / emotion['file']).resolve())
     if 'profiles' in p:
         p['profiles'] = resolve_profiles(p['profiles'], path.parent, root)
     else:
@@ -74,6 +78,9 @@ def save(path, project):
         spec['file'] = rel(spec['file'])
     if p.get('font'):
         p['font'] = rel(p['font'])
+    for face in (p.get('faces') or {}).values():
+        for emotion in face.get('emotions', []):
+            emotion['file'] = rel(emotion['file'])
     tmp = path.with_suffix('.tmp')
     tmp.write_text(json.dumps(p, ensure_ascii=False, indent=2), encoding='utf-8')
     tmp.replace(path)

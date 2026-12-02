@@ -17,6 +17,7 @@ def active_page(event, flags, self_flags, event_key):
 
 def validate(p):
     from engine.dialogue_style import check as check_style
+    from engine.faces import check as check_faces, check_ref
     if p.get('format_version') != 8:
         raise ValueError('Unsupported project format')
     if not p.get('maps') or p.get('start_map') not in p['maps']:
@@ -27,6 +28,8 @@ def validate(p):
             raise ValueError('Invalid ' + key)
     if 'dialogue_style' in p:
         check_style(p['dialogue_style'])
+    if 'faces' in p:
+        check_faces(p['faces'])
     w, h = p['output_size']
     if type(w) is not int or type(h) is not int or (not (320 <= w <= 3840 and 180 <= h <= 2160)) or w % 2 or h % 2 or (w * 9 != h * 16):
         raise ValueError('Invalid video dimensions')
@@ -56,6 +59,8 @@ def validate(p):
                     raise ValueError('Invalid choice text')
                 if 'style' in c:
                     check_style(c['style'], True)
+                if c.get('face') is not None:
+                    check_ref(p, c['face'])
                 for option in options:
                     label = option.get('label') if isinstance(option, dict) else None
                     if type(label) is not str or not label.strip() or len(label) > 60 or type(option.get('commands')) is not list:
@@ -69,6 +74,8 @@ def validate(p):
             elif kind == 'text':
                 if 'style' in c:
                     check_style(c['style'], True)
+                if c.get('face') is not None:
+                    check_ref(p, c['face'])
             elif kind == 'switch':
                 if c['flag'] not in p['switches'] or c['operation'] not in ('on', 'off', 'toggle'):
                     raise ValueError('Invalid switch command')

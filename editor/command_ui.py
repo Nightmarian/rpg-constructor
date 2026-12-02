@@ -9,6 +9,7 @@ from engine.dialogue_style import check as check_style
 
 MAX_CHOICES = 10
 POS_NAMES = {'bottom': 'Снизу', 'center': 'По центру', 'top': 'Сверху'}
+SIDE_NAMES = {'left': 'Слева', 'right': 'Справа'}
 TYPES = {'Показать текст': 'text', 'Выбор (варианты ответа)': 'choice', 'Общий переключатель': 'switch', 'Локальный переключатель': 'self_switch', 'Перейти на локацию': 'transfer', 'Если / Иначе': 'if', 'Комментарий': 'comment', 'Разделитель': 'separator', 'Проиграть звук': 'sound', 'Показать картинку': 'show_image', 'Показать видео': 'show_video', 'Скрыть картинку': 'hide_image', 'Одновременно (И)': 'and'}
 
 def edit(a, p, old=None):
@@ -39,19 +40,51 @@ def edit(a, p, old=None):
         widget.grid(row=row, column=1, pady=6)
         return widget
 
+    def face_fields(row):
+        faces = p.get('faces', {})
+        ref = c.get('face') or {}
+        current = faces.get(ref.get('id'))
+        field(row, 'face_id', 'Аватарка', current['name'] if current else 'Нет', ['Нет'] + [f['name'] for f in faces.values()])
+        names = [e['name'] for e in current['emotions']] if current else []
+        chosen = next((e['name'] for e in (current or {}).get('emotions', []) if e['id'] == ref.get('emotion')), names[0] if names else '')
+        emotion_widget = field(row + 1, 'face_emotion', 'Эмоция', chosen, names)
+        ttk.Label(body, text='Аватарки и эмоции создаются в меню Ресурсы → Аватарки и эмоции…').grid(row=row + 2, column=0, columnspan=3, sticky='w')
+
+        def update(*_):
+            face = next((f for f in faces.values() if f['name'] == values['face_id'].get()), None)
+            listing = [e['name'] for e in face['emotions']] if face else []
+            emotion_widget['values'] = listing
+            values['face_emotion'].set(listing[0] if listing else '')
+        values['face_id'].trace_add('write', update)
+
+    def read_face():
+        faces = p.get('faces', {})
+        name = values['face_id'].get()
+        fid, face = next(((k, f) for k, f in faces.items() if f['name'] == name), (None, None))
+        if face is None:
+            return None
+        eid = next((e['id'] for e in face['emotions'] if e['name'] == values['face_emotion'].get()), None)
+        if eid is None:
+            raise ValueError('Выберите эмоцию аватарки (добавьте её в Ресурсы → Аватарки и эмоции…)')
+        return dict(id=fid, emotion=eid)
+
     def style_fields(row):
         s = c.get('style', {})
         ttk.Label(body, text='Окно этой реплики (пусто — как в настройках проекта)').grid(row=row, column=0, columnspan=3, sticky='w', pady=(12, 2))
         field(row + 1, 'st_position', 'Положение окна', POS_NAMES.get(s.get('position'), 'Как в проекте'), ['Как в проекте'] + list(POS_NAMES.values()))
-        field(row + 2, 'st_text_color', 'Цвет текста, #rrggbb', s.get('text_color', ''))
-        field(row + 3, 'st_name_color', 'Цвет имени, #rrggbb', s.get('name_color', ''))
-        field(row + 4, 'st_speed', 'Печать, символов/с', s.get('speed', ''))
+        field(row + 2, 'st_face_side', 'Сторона аватарки', SIDE_NAMES.get(s.get('face_side'), 'Как в проекте'), ['Как в проекте'] + list(SIDE_NAMES.values()))
+        field(row + 3, 'st_text_color', 'Цвет текста, #rrggbb', s.get('text_color', ''))
+        field(row + 4, 'st_name_color', 'Цвет имени, #rrggbb', s.get('name_color', ''))
+        field(row + 5, 'st_speed', 'Печать, символов/с', s.get('speed', ''))
 
     def read_style():
         style = {}
         position = {name: key for key, name in POS_NAMES.items()}.get(values['st_position'].get())
         if position:
             style['position'] = position
+        side = {name: key for key, name in SIDE_NAMES.items()}.get(values['st_face_side'].get())
+        if side:
+            style['face_side'] = side
         for key in ('text_color', 'name_color'):
             text = values['st_' + key].get().strip()
             if text:
@@ -123,7 +156,8 @@ def edit(a, p, old=None):
             text.insert('1.0', c.get('text', ''))
             extra[0] = text
             if t == 'text':
-                style_fields(2)
+                face_fields(2)
+                style_fields(5)
         elif t == 'choice':
             field(0, 'name', 'Имя', c.get('name', ''))
             ttk.Label(body, text='Вопрос или реплика').grid(row=1, column=0, sticky='nw', pady=6)
@@ -139,7 +173,8 @@ def edit(a, p, old=None):
             draw_rows(holder, controls)
             ttk.Checkbutton(body, text='Можно отменить (Escape)', variable=cancel['on']).grid(row=5, column=0, columnspan=3, sticky='w', pady=4)
             ttk.Label(body, text='Команды каждого варианта добавляются в списке команд под самим выбором: выберите строку «ВАРИАНТ …» и нажмите «Добавить». Чтобы запомнить выбор, включите в варианте локальный или общий переключатель.', wraplength=520, justify='left').grid(row=6, column=0, columnspan=3, sticky='w', pady=6)
-            style_fields(7)
+            face_fields(7)
+            style_fields(10)
         elif t == 'separator':
             ttk.Label(body, text='Визуальная разделительная строка. Ничего не выполняет.').pack(pady=12)
         elif t in ('switch', 'self_switch'):
@@ -182,6 +217,9 @@ def edit(a, p, old=None):
             if t in ('text', 'comment'):
                 n.update(name=values['name'].get(), text=extra[0].get('1.0', 'end-1c'))
                 if t == 'text':
+                    face = read_face()
+                    if face:
+                        n['face'] = face
                     style = read_style()
                     if style:
                         n['style'] = style
@@ -196,6 +234,9 @@ def edit(a, p, old=None):
                 n.update(name=values['name'].get(), text=extra[0].get('1.0', 'end-1c'), options=[dict(label=text, commands=row['commands']) for text, row in zip(labels, rows)])
                 if cancel['on'].get():
                     n['cancel'] = cancel['commands']
+                face = read_face()
+                if face:
+                    n['face'] = face
                 style = read_style()
                 if style:
                     n['style'] = style

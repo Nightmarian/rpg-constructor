@@ -1,9 +1,10 @@
 import re
 
-DEFAULTS = dict(position='bottom', height=156, margin=24, text_color='#f0f3fa', name_color='#ebcc7d', box_color='#131927', border_color='#c1cfe6', border_width=2, radius=10, opacity=100, speed=0)
+DEFAULTS = dict(position='bottom', height=156, margin=24, text_color='#f0f3fa', name_color='#ebcc7d', box_color='#131927', border_color='#c1cfe6', border_width=2, radius=10, opacity=100, speed=0, face_size=120, face_side='left')
 POSITIONS = ('bottom', 'center', 'top')
-LIMITS = dict(height=(60, 400), margin=(0, 120), border_width=(0, 12), radius=(0, 60), opacity=(0, 100), speed=(0, 200))
-OVERRIDES = ('position', 'text_color', 'name_color', 'speed')
+SIDES = ('left', 'right')
+LIMITS = dict(height=(60, 400), margin=(0, 120), border_width=(0, 12), radius=(0, 60), opacity=(0, 100), speed=(0, 200), face_size=(32, 400))
+OVERRIDES = ('position', 'text_color', 'name_color', 'speed', 'face_side')
 COLOR = re.compile('^#[0-9a-fA-F]{6}$')
 
 def resolve(project, override=None):
@@ -25,6 +26,9 @@ def check(style, override=False):
         if key == 'position':
             if value not in POSITIONS:
                 raise ValueError('Invalid dialogue position')
+        elif key == 'face_side':
+            if value not in SIDES:
+                raise ValueError('Invalid avatar side')
         elif key.endswith('_color'):
             if type(value) is not str or not COLOR.match(value):
                 raise ValueError('Invalid dialogue color: ' + str(key))

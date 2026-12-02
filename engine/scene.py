@@ -7,6 +7,7 @@ from engine.resources import Resources
 from engine.render_cache import RenderCache
 from engine.text import path
 from engine.dialogue_style import resolve, rgb
+from engine.faces import cell
 from project.schema import active_page
 
 BIG_OBJECT = 4000000
@@ -55,6 +56,7 @@ class Scene:
         self.resources = Resources(p['profiles'])
         self.backgrounds = {}
         self.fonts = {}
+        self.face_cache = {}
         self.cache = RenderCache()
         self.image_cache = {}
         self.video_cache = {}
@@ -295,6 +297,17 @@ class Scene:
         ImageDraw.Draw(layer).rounded_rectangle(box, radius=radius, fill=fill + (alpha,), outline=outline + (255,) if outline else None, width=max(1, border))
         image.paste(Image.alpha_composite(image.convert('RGBA'), layer).convert('RGB'))
 
+    def face(self, face, size):
+        key = (face['file'], face['cols'], face['rows'], face['index'], size)
+        if key not in self.face_cache:
+            try:
+                cut = cell(face['file'], face['cols'], face['rows'], face['index'])
+                ratio = min(size / cut.width, size / cut.height)
+                self.face_cache[key] = cut.resize((max(1, round(cut.width * ratio)), max(1, round(cut.height * ratio))), Image.Resampling.LANCZOS)
+            except Exception:
+                self.face_cache[key] = None
+        return self.face_cache[key]
+
     def dialogue(self, image, p, page, choice=None, typed=None):
         style = page.get('style') or resolve(p)
         w, h = image.size
@@ -321,6 +334,19 @@ class Scene:
         self.panel(image, (margin, top, w - margin, top + box_h), radius, fill, edge, border, style['opacity'])
         d = ImageDraw.Draw(image)
         text_x = margin + round(24 * factor)
+        face = page.get('face')
+        if face:
+            scale = h / 540
+            size = max(8, round(min(style.get('face_size', 120), style['height'] - 24) * scale))
+            picture = self.face(face, size)
+            face_top = top + round(12 * scale)
+            if style.get('face_side', 'left') == 'right':
+                face_left = w - margin - round(12 * factor) - size
+            else:
+                face_left = margin + round(12 * factor)
+                text_x = face_left + size + round(16 * factor)
+            if picture is not None:
+                image.paste(picture, (face_left + (size - picture.width) // 2, face_top + (size - picture.height) // 2), picture)
         y = top + round(12 * factor)
         if page['name']:
             d.text((text_x, y), page['name'], font=font, fill=rgb(style['name_color']))

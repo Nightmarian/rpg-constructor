@@ -1,13 +1,16 @@
 from PIL import ImageFont
 from engine.dialogue_style import resolve
+from engine.faces import resolve as resolve_face
 
 def path(root, p):
     return p.get('font') or str(root / 'assets' / 'DejaVuSans.ttf')
 
-def pages(root, p, name, text, override=None):
+def pages(root, p, name, text, override=None, face=None):
     style = resolve(p, override)
+    picture = resolve_face(p, face)
     font = ImageFont.truetype(path(root, p), int(p['font_size']))
-    limit = 960 - 4 * style['margin'] - 14
+    narrow = min(style['face_size'], style['height'] - 24) + 16 if picture else 0
+    limit = 960 - 4 * style['margin'] - 14 - narrow
     lines = []
     for paragraph in text.replace('\r', '').split('\n'):
         line = ''
@@ -26,4 +29,4 @@ def pages(root, p, name, text, override=None):
                 line += ch
         lines.append(line)
     count = max(1, int((style['height'] - 56) / (p['font_size'] * 1.3)))
-    return [dict(name=name, lines=lines[i:i + count], style=dict(style)) for i in range(0, len(lines), count)]
+    return [dict(name=name, lines=lines[i:i + count], style=dict(style), face=dict(picture) if picture else None) for i in range(0, len(lines), count)]

@@ -95,7 +95,7 @@ class World:
 
     def begin_choice(self, c):
         options = c['options']
-        self.dialogue = pages(self.root, self.project, c.get('name', ''), c.get('text', ''), c.get('style'))
+        self.dialogue = pages(self.root, self.project, c.get('name', ''), c.get('text', ''), c.get('style'), c.get('face'))
         self.page_started = time.monotonic()
         cancel = c.get('cancel')
         self.choice = dict(labels=[o['label'] for o in options], branches=[copy.deepcopy(o['commands']) for o in options], cancel=copy.deepcopy(cancel) if cancel is not None else None, index=0)
@@ -158,7 +158,7 @@ class World:
                 c = self.pending.pop(0)
             kind = c['type']
             if kind == 'text':
-                self.dialogue = pages(self.root, self.project, c.get('name', ''), c.get('text', ''), c.get('style'))
+                self.dialogue = pages(self.root, self.project, c.get('name', ''), c.get('text', ''), c.get('style'), c.get('face'))
                 self.page_started = time.monotonic()
             elif kind == 'choice':
                 self.begin_choice(c)

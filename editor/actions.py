@@ -92,6 +92,9 @@ def perform(a, name):
         a.fit()
     elif name == 'settings':
         settings.show(a)
+    elif name == 'dialogue_style':
+        from editor import dialogue_ui
+        dialogue_ui.show(a)
     elif name == 'switches':
         conditions.manage(a, a.project)
         a.dirty = True

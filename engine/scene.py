@@ -6,6 +6,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont
 from engine.resources import Resources
 from engine.render_cache import RenderCache
 from engine.text import path
+from engine.dialogue_style import resolve, rgb
 from project.schema import active_page
 
 BIG_OBJECT = 4000000
@@ -278,13 +279,24 @@ class Scene:
             else:
                 out.paste(picture, (px, py))
         if state['dialogue'] and (not editor):
-            self.dialogue(out, p, state['dialogue'][0], state.get('choice'))
+            self.dialogue(out, p, state['dialogue'][0], state.get('choice'), state.get('typed'))
         fade = min(1.0, max(0.0, state.get('fade', 0.0))) if not editor else 0.0
         if fade:
             out = out.point([round(v * (1 - fade)) for v in range(256)] * 3)
         return out
 
-    def dialogue(self, image, p, page, choice=None):
+    def panel(self, image, box, radius, fill, edge, border, opacity):
+        alpha = round(255 * opacity / 100)
+        outline = edge if border else None
+        if alpha >= 255:
+            ImageDraw.Draw(image).rounded_rectangle(box, radius=radius, fill=fill, outline=outline, width=max(1, border))
+            return
+        layer = Image.new('RGBA', image.size, (0, 0, 0, 0))
+        ImageDraw.Draw(layer).rounded_rectangle(box, radius=radius, fill=fill + (alpha,), outline=outline + (255,) if outline else None, width=max(1, border))
+        image.paste(Image.alpha_composite(image.convert('RGBA'), layer).convert('RGB'))
+
+    def dialogue(self, image, p, page, choice=None, typed=None):
+        style = page.get('style') or resolve(p)
         w, h = image.size
         factor = w / 960
         fs = max(8, round(p['font_size'] * factor))
@@ -292,16 +304,33 @@ class Scene:
         if key not in self.fonts:
             self.fonts[key] = ImageFont.truetype(*key)
         font = self.fonts[key]
+        margin = round(style['margin'] * factor)
+        box_h = round(style['height'] * h / 540)
+        if style['position'] == 'top':
+            top = margin
+        elif style['position'] == 'center':
+            top = (h - box_h) // 2
+        else:
+            top = h - margin - box_h
+        radius = max(0, round(style['radius'] * factor))
+        border = round(style['border_width'] * factor)
+        if style['border_width'] > 0:
+            border = max(1, border)
+        fill = rgb(style['box_color'])
+        edge = rgb(style['border_color'])
+        self.panel(image, (margin, top, w - margin, top + box_h), radius, fill, edge, border, style['opacity'])
         d = ImageDraw.Draw(image)
-        pad = round(24 * factor)
-        top = h - round(180 * h / 540)
-        d.rounded_rectangle((pad, top, w - pad, h - pad), radius=max(3, round(10 * factor)), fill=(19, 25, 39), outline=(193, 207, 230), width=max(1, round(2 * factor)))
+        text_x = margin + round(24 * factor)
         y = top + round(12 * factor)
         if page['name']:
-            d.text((pad * 2, y), page['name'], font=font, fill=(235, 204, 125))
+            d.text((text_x, y), page['name'], font=font, fill=rgb(style['name_color']))
         y += round(p['font_size'] * 1.5 * factor)
+        remaining = typed
         for line in page['lines']:
-            d.text((pad * 2, y), line, font=font, fill=(240, 243, 250))
+            shown = line if remaining is None else line[:max(0, remaining)]
+            d.text((text_x, y), shown, font=font, fill=rgb(style['text_color']))
+            if remaining is not None:
+                remaining -= len(line)
             y += round(p['font_size'] * 1.3 * factor)
         if choice and choice.get('labels'):
             labels = choice['labels']
@@ -309,18 +338,25 @@ class Scene:
             line = max(1, round(p['font_size'] * 1.5 * factor))
             inner = round(10 * factor)
             gap = round(8 * factor)
-            room = top - 2 * gap
+            above = style['position'] != 'top'
+            room = top - 2 * gap if above else h - (top + box_h) - 2 * gap
             visible = max(1, min(len(labels), (room - 2 * inner) // line))
             start = max(0, min(index - visible // 2, len(labels) - visible))
-            shown = labels[start:start + visible]
-            widest = max((font.getlength(label) for label in shown))
-            box_w = min(w - 2 * pad, round(widest) + inner * 4)
-            x1 = w - pad
+            shown_labels = labels[start:start + visible]
+            widest = max((font.getlength(label) for label in shown_labels))
+            box_w = min(w - 2 * margin, round(widest) + inner * 4)
+            x1 = w - margin
             x0 = x1 - box_w
-            y1 = top - gap
-            y0 = y1 - (len(shown) * line + 2 * inner)
-            d.rounded_rectangle((x0, y0, x1, y1), radius=max(3, round(10 * factor)), fill=(19, 25, 39), outline=(193, 207, 230), width=max(1, round(2 * factor)))
-            for k, label in enumerate(shown):
+            total = len(shown_labels) * line + 2 * inner
+            if above:
+                y1 = top - gap
+                y0 = y1 - total
+            else:
+                y0 = top + box_h + gap
+                y1 = y0 + total
+            self.panel(image, (x0, y0, x1, y1), radius, fill, edge, border, style['opacity'])
+            d = ImageDraw.Draw(image)
+            for k, label in enumerate(shown_labels):
                 yy = y0 + inner + k * line
                 chosen = start + k == index
                 if chosen:

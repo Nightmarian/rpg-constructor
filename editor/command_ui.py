@@ -5,8 +5,10 @@ from tkinter import ttk, messagebox, filedialog
 from editor.modal import wait
 from editor.scroll_panel import ScrollPanel, fit_dialog
 from editor.conditions import Condition, options, get_key, label
+from engine.dialogue_style import check as check_style
 
 MAX_CHOICES = 10
+POS_NAMES = {'bottom': 'Снизу', 'center': 'По центру', 'top': 'Сверху'}
 TYPES = {'Показать текст': 'text', 'Выбор (варианты ответа)': 'choice', 'Общий переключатель': 'switch', 'Локальный переключатель': 'self_switch', 'Перейти на локацию': 'transfer', 'Если / Иначе': 'if', 'Комментарий': 'comment', 'Разделитель': 'separator', 'Проиграть звук': 'sound', 'Показать картинку': 'show_image', 'Показать видео': 'show_video', 'Скрыть картинку': 'hide_image', 'Одновременно (И)': 'and'}
 
 def edit(a, p, old=None):
@@ -36,6 +38,29 @@ def edit(a, p, old=None):
         widget = ttk.Combobox(body, textvariable=var, values=choices, state='readonly', width=38) if choices is not None else ttk.Entry(body, textvariable=var, width=41)
         widget.grid(row=row, column=1, pady=6)
         return widget
+
+    def style_fields(row):
+        s = c.get('style', {})
+        ttk.Label(body, text='Окно этой реплики (пусто — как в настройках проекта)').grid(row=row, column=0, columnspan=3, sticky='w', pady=(12, 2))
+        field(row + 1, 'st_position', 'Положение окна', POS_NAMES.get(s.get('position'), 'Как в проекте'), ['Как в проекте'] + list(POS_NAMES.values()))
+        field(row + 2, 'st_text_color', 'Цвет текста, #rrggbb', s.get('text_color', ''))
+        field(row + 3, 'st_name_color', 'Цвет имени, #rrggbb', s.get('name_color', ''))
+        field(row + 4, 'st_speed', 'Печать, символов/с', s.get('speed', ''))
+
+    def read_style():
+        style = {}
+        position = {name: key for key, name in POS_NAMES.items()}.get(values['st_position'].get())
+        if position:
+            style['position'] = position
+        for key in ('text_color', 'name_color'):
+            text = values['st_' + key].get().strip()
+            if text:
+                style[key] = text
+        speed = values['st_speed'].get().strip()
+        if speed:
+            style['speed'] = int(speed)
+        check_style(style, True)
+        return style
 
     def file_field(row, key, text, value, patterns):
         ttk.Label(body, text=text).grid(row=row, column=0, sticky='w', pady=6)
@@ -97,6 +122,8 @@ def edit(a, p, old=None):
             text.grid(row=1, column=0, columnspan=2)
             text.insert('1.0', c.get('text', ''))
             extra[0] = text
+            if t == 'text':
+                style_fields(2)
         elif t == 'choice':
             field(0, 'name', 'Имя', c.get('name', ''))
             ttk.Label(body, text='Вопрос или реплика').grid(row=1, column=0, sticky='nw', pady=6)
@@ -112,6 +139,7 @@ def edit(a, p, old=None):
             draw_rows(holder, controls)
             ttk.Checkbutton(body, text='Можно отменить (Escape)', variable=cancel['on']).grid(row=5, column=0, columnspan=3, sticky='w', pady=4)
             ttk.Label(body, text='Команды каждого варианта добавляются в списке команд под самим выбором: выберите строку «ВАРИАНТ …» и нажмите «Добавить». Чтобы запомнить выбор, включите в варианте локальный или общий переключатель.', wraplength=520, justify='left').grid(row=6, column=0, columnspan=3, sticky='w', pady=6)
+            style_fields(7)
         elif t == 'separator':
             ttk.Label(body, text='Визуальная разделительная строка. Ничего не выполняет.').pack(pady=12)
         elif t in ('switch', 'self_switch'):
@@ -153,6 +181,10 @@ def edit(a, p, old=None):
             n = dict(type=t)
             if t in ('text', 'comment'):
                 n.update(name=values['name'].get(), text=extra[0].get('1.0', 'end-1c'))
+                if t == 'text':
+                    style = read_style()
+                    if style:
+                        n['style'] = style
             elif t == 'choice':
                 labels = [row['var'].get().strip() for row in rows]
                 if not 2 <= len(labels) <= MAX_CHOICES:
@@ -164,6 +196,9 @@ def edit(a, p, old=None):
                 n.update(name=values['name'].get(), text=extra[0].get('1.0', 'end-1c'), options=[dict(label=text, commands=row['commands']) for text, row in zip(labels, rows)])
                 if cancel['on'].get():
                     n['cancel'] = cancel['commands']
+                style = read_style()
+                if style:
+                    n['style'] = style
             elif t == 'separator':
                 pass
             elif t in ('switch', 'self_switch'):

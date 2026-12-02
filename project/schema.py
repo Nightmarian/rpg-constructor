@@ -16,6 +16,7 @@ def active_page(event, flags, self_flags, event_key):
     return next((p for p in reversed(event['pages']) if condition_ok(p.get('condition', {}), flags, self_flags, event_key)), None)
 
 def validate(p):
+    from engine.dialogue_style import check as check_style
     if p.get('format_version') != 8:
         raise ValueError('Unsupported project format')
     if not p.get('maps') or p.get('start_map') not in p['maps']:
@@ -24,6 +25,8 @@ def validate(p):
         v = p[key]
         if type(v) not in (int, float) or not math.isfinite(v) or (not lo <= v <= hi):
             raise ValueError('Invalid ' + key)
+    if 'dialogue_style' in p:
+        check_style(p['dialogue_style'])
     w, h = p['output_size']
     if type(w) is not int or type(h) is not int or (not (320 <= w <= 3840 and 180 <= h <= 2160)) or w % 2 or h % 2 or (w * 9 != h * 16):
         raise ValueError('Invalid video dimensions')
@@ -51,6 +54,8 @@ def validate(p):
                     raise ValueError('Invalid choice options')
                 if type(c.get('name', '')) is not str or type(c.get('text', '')) is not str:
                     raise ValueError('Invalid choice text')
+                if 'style' in c:
+                    check_style(c['style'], True)
                 for option in options:
                     label = option.get('label') if isinstance(option, dict) else None
                     if type(label) is not str or not label.strip() or len(label) > 60 or type(option.get('commands')) is not list:
@@ -61,6 +66,9 @@ def validate(p):
                     if type(cancel) is not list:
                         raise ValueError('Invalid choice cancel branch')
                     commands(cancel, depth + 1)
+            elif kind == 'text':
+                if 'style' in c:
+                    check_style(c['style'], True)
             elif kind == 'switch':
                 if c['flag'] not in p['switches'] or c['operation'] not in ('on', 'off', 'toggle'):
                     raise ValueError('Invalid switch command')
@@ -88,7 +96,7 @@ def validate(p):
                     raise ValueError('Invalid media duration')
             elif kind in ('hide_image', 'and'):
                 pass
-            elif kind not in ('text', 'comment', 'separator'):
+            elif kind not in ('comment', 'separator'):
                 raise ValueError('Unknown command')
     from project.extra_validation import check
     check(p)

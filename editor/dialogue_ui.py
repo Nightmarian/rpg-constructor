@@ -1,0 +1,93 @@
+import copy
+import tkinter as tk
+from tkinter import ttk, colorchooser, messagebox
+from PIL import Image, ImageTk
+from engine.dialogue_style import DEFAULTS, resolve, check
+from project.schema import validate
+from editor.modal import wait
+
+NAMES = {'bottom': 'Снизу', 'center': 'По центру', 'top': 'Сверху'}
+NUMBERS = [('height', 'Высота окна (из 540)'), ('margin', 'Отступ от края'), ('border_width', 'Толщина рамки'), ('radius', 'Скругление углов'), ('opacity', 'Непрозрачность окна, %'), ('speed', 'Печать, символов/с (0 — сразу)')]
+COLORS = [('box_color', 'Цвет окна'), ('border_color', 'Цвет рамки'), ('text_color', 'Цвет текста'), ('name_color', 'Цвет имени')]
+
+def show(a):
+    style = resolve(a.project)
+    w = tk.Toplevel(a.window)
+    w.title('Окно диалога')
+    form = ttk.Frame(w, padding=10)
+    form.grid(row=0, column=0, sticky='n')
+    side = ttk.Frame(w, padding=10)
+    side.grid(row=0, column=1, sticky='n')
+    values = {}
+    ttk.Label(form, text='Положение').grid(row=0, column=0, sticky='w', pady=4)
+    values['position'] = tk.StringVar(value=NAMES[style['position']])
+    ttk.Combobox(form, textvariable=values['position'], values=list(NAMES.values()), state='readonly', width=18).grid(row=0, column=1, columnspan=2, sticky='w', pady=4)
+    row = 1
+    for key, text in NUMBERS:
+        ttk.Label(form, text=text).grid(row=row, column=0, sticky='w', pady=4)
+        values[key] = tk.StringVar(value=str(style[key]))
+        ttk.Entry(form, textvariable=values[key], width=10).grid(row=row, column=1, sticky='w', pady=4)
+        row += 1
+    for key, text in COLORS:
+        ttk.Label(form, text=text).grid(row=row, column=0, sticky='w', pady=4)
+        values[key] = tk.StringVar(value=style[key])
+        ttk.Entry(form, textvariable=values[key], width=10).grid(row=row, column=1, sticky='w', pady=4)
+
+        def pick(var=values[key]):
+            chosen = colorchooser.askcolor(color=var.get(), parent=w)
+            if chosen and chosen[1]:
+                var.set(chosen[1])
+        ttk.Button(form, text='Выбрать…', command=pick).grid(row=row, column=2, padx=4, pady=4)
+        row += 1
+    preview = tk.Label(side)
+    preview.pack()
+    ttk.Label(side, text='Так будет выглядеть окно (пример с вариантами ответа).', wraplength=480).pack(pady=6)
+    names = {name: key for key, name in NAMES.items()}
+
+    def collect():
+        result = dict(position=names[values['position'].get()])
+        for key, _ in NUMBERS:
+            result[key] = int(values[key].get())
+        for key, _ in COLORS:
+            result[key] = values[key].get().strip()
+        check(result)
+        return result
+
+    def refresh(*_):
+        try:
+            current = collect()
+            image = Image.new('RGB', (480, 270), (52, 70, 92))
+            page = dict(name='Имя', lines=['Пример текста диалога.', 'Вторая строка.'], style=dict(DEFAULTS, **current))
+            a.scene.dialogue(image, a.project, page, dict(labels=['Да', 'Нет', 'Позже'], index=0))
+            photo = ImageTk.PhotoImage(image)
+            preview.configure(image=photo)
+            preview.image = photo
+        except Exception:
+            pass
+    for var in values.values():
+        var.trace_add('write', refresh)
+
+    def reset():
+        values['position'].set(NAMES[DEFAULTS['position']])
+        for key, _ in NUMBERS + COLORS:
+            values[key].set(str(DEFAULTS[key]))
+
+    def save():
+        try:
+            current = collect()
+            p = copy.deepcopy(a.project)
+            p['dialogue_style'] = current
+            validate(p)
+            a.project['dialogue_style'] = current
+            a.dirty = True
+            a.invalidate()
+            w.destroy()
+        except Exception as exc:
+            messagebox.showerror('Окно диалога', str(exc), parent=w)
+    buttons = ttk.Frame(w, padding=8)
+    buttons.grid(row=1, column=0, columnspan=2, sticky='ew')
+    ttk.Button(buttons, text='Применить', command=save).pack(side='left', padx=4)
+    ttk.Button(buttons, text='Как было по умолчанию', command=reset).pack(side='left', padx=4)
+    ttk.Button(buttons, text='Отмена', command=w.destroy).pack(side='right', padx=4)
+    refresh()
+    wait(a, w)

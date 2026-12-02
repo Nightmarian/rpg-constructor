@@ -22,6 +22,7 @@ class World:
         self.flags = {}
         self.self_flags = {}
         self.dialogue = []
+        self.page_started = 0.0
         self.choice = None
         self.pending = []
         self.event_key = ''
@@ -66,16 +67,26 @@ class World:
         m['_zones'] = zones
         return m
 
+    def typed_chars(self):
+        if not self.dialogue:
+            return None
+        speed = self.dialogue[0].get('style', {}).get('speed', 0)
+        if speed <= 0:
+            return None
+        total = sum((len(line) for line in self.dialogue[0]['lines']))
+        count = int((time.monotonic() - self.page_started) * speed)
+        return None if count >= total else max(0, count)
+
     def choice_view(self):
-        if self.choice is None or len(self.dialogue) != 1:
+        if self.choice is None or len(self.dialogue) != 1 or self.typed_chars() is not None:
             return None
         return dict(labels=list(self.choice['labels']), index=self.choice['index'])
 
     def choice_cancelable(self):
-        return self.choice is not None and len(self.dialogue) == 1 and (self.choice['cancel'] is not None)
+        return self.choice is not None and len(self.dialogue) == 1 and (self.typed_chars() is None) and (self.choice['cancel'] is not None)
 
     def choice_step(self, delta):
-        if self.choice is not None and len(self.dialogue) == 1:
+        if self.choice is not None and len(self.dialogue) == 1 and (self.typed_chars() is None):
             self.choice['index'] = (self.choice['index'] + delta) % len(self.choice['labels'])
 
     def cancel_choice(self):
@@ -84,7 +95,8 @@ class World:
 
     def begin_choice(self, c):
         options = c['options']
-        self.dialogue = pages(self.root, self.project, c.get('name', ''), c.get('text', ''))
+        self.dialogue = pages(self.root, self.project, c.get('name', ''), c.get('text', ''), c.get('style'))
+        self.page_started = time.monotonic()
         cancel = c.get('cancel')
         self.choice = dict(labels=[o['label'] for o in options], branches=[copy.deepcopy(o['commands']) for o in options], cancel=copy.deepcopy(cancel) if cancel is not None else None, index=0)
 
@@ -101,10 +113,10 @@ class World:
         self.advance()
 
     def snapshot(self, t):
-        return dict(t=t, map_id=self.map_id, player=self.player.state(), flags=copy.deepcopy(self.flags), self_flags=copy.deepcopy(self.self_flags), dialogue=copy.deepcopy(self.dialogue), choice=self.choice_view(), actors=self.npcs.snapshot(), fade=self.transition.alpha, images=copy.deepcopy(self.images))
+        return dict(t=t, map_id=self.map_id, player=self.player.state(), flags=copy.deepcopy(self.flags), self_flags=copy.deepcopy(self.self_flags), dialogue=copy.deepcopy(self.dialogue), choice=self.choice_view(), typed=self.typed_chars(), actors=self.npcs.snapshot(), fade=self.transition.alpha, images=copy.deepcopy(self.images))
 
     def view_state(self):
-        return dict(map_id=self.map_id, player=self.player.state(), flags=self.flags, self_flags=self.self_flags, dialogue=self.dialogue, choice=self.choice_view(), actors=self.npcs.snapshot(), fade=self.transition.alpha, images=self.images)
+        return dict(map_id=self.map_id, player=self.player.state(), flags=self.flags, self_flags=self.self_flags, dialogue=self.dialogue, choice=self.choice_view(), typed=self.typed_chars(), actors=self.npcs.snapshot(), fade=self.transition.alpha, images=self.images)
 
     def _transfer(self, c):
         self.map_id = c['target']
@@ -146,7 +158,8 @@ class World:
                 c = self.pending.pop(0)
             kind = c['type']
             if kind == 'text':
-                self.dialogue = pages(self.root, self.project, c.get('name', ''), c.get('text', ''))
+                self.dialogue = pages(self.root, self.project, c.get('name', ''), c.get('text', ''), c.get('style'))
+                self.page_started = time.monotonic()
             elif kind == 'choice':
                 self.begin_choice(c)
             elif kind in ('switch', 'self_switch'):
@@ -240,10 +253,15 @@ class World:
         if self.transition.active:
             return
         if self.dialogue:
+            if self.typed_chars() is not None:
+                self.page_started = -1000000000.0
+                return
             if self.choice is not None and len(self.dialogue) == 1:
                 self.finish_choice(self.choice['branches'][self.choice['index']])
                 return
             self.dialogue.pop(0)
+            if self.dialogue:
+                self.page_started = time.monotonic()
             if not self.dialogue:
                 for index in reversed(self.dialogue_images):
                     if 0 <= index < len(self.images):

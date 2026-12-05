@@ -16,6 +16,7 @@ from editor.menus import build
 from editor.actions import perform
 from editor.event_ui import show as edit_event
 from editor.templates import lever
+from editor.project_picker import choose_project
 
 
 class App:
@@ -39,10 +40,17 @@ class App:
             except Exception:
                 log.exception('Window icon failed')
         ttk.Style().configure('TButton', padding=(6, 6))
-        self.project = storage.load(root / 'assets' / 'demo_project.json', root)
+
+        chosen = choose_project(root, self.window)
+        if chosen is None:
+            self.window.destroy()
+            raise SystemExit
+
+        self.project = storage.load(chosen, root)
         self.scene = Scene(root, self.project)
         self.world = World(root, self.project)
-        self.path = root / 'projects' / 'project.json'
+        self.path = Path(chosen)
+
         self.grid = tk.BooleanVar(value=True)
         self.marks = tk.BooleanVar(value=True)
         self.obstacles = tk.BooleanVar(value=True)

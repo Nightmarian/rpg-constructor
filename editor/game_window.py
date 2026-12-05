@@ -80,6 +80,7 @@ class GameWindow:
         self.window.resizable(False, False)
         apply_icon(self.window)
         apply_icon(self.a.window)
+        self.window.configure(bg='black')
         self.canvas = tk.Canvas(self.window, bg='black', highlightthickness=0)
         self.canvas.pack(fill='both', expand=True)
         self.item = self.canvas.create_image(0, 0, anchor='nw')

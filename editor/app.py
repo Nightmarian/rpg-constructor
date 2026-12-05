@@ -45,6 +45,7 @@ class App:
         self.path = root / 'projects' / 'project.json'
         self.grid = tk.BooleanVar(value=True)
         self.marks = tk.BooleanVar(value=True)
+        self.obstacles = tk.BooleanVar(value=True)
         self.collisions = tk.BooleanVar(value=False)
         self.tool = tk.StringVar(value='event')
         self.status = tk.StringVar(value='Двойной щелчок по событию — страницы. Щелчок — выбрать, тянуть — переместить, голубые квадраты по углам — растянуть. Ctrl+C / Ctrl+V / Ctrl+D — копировать, вставить, дублировать. Delete — удалить.')

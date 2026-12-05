@@ -29,6 +29,10 @@ def branches(c):
         result.append(('cancel', 'ОТМЕНА (Escape)', c['cancel']))
     return result
 
+def seconds_text(c):
+    value = c.get('seconds', 0.5)
+    return 'мгновенно' if value == 0 else str(value).replace('.', ',') + ' с'
+
 def describe(c, p):
 
     def switch(key):
@@ -40,6 +44,8 @@ def describe(c, p):
         return 'Комментарий: ' + c.get('text', '')
     if kind == 'separator':
         return '────────────────────'
+    if kind == 'wait':
+        return 'Ожидание: ' + seconds_text(c)
     if kind in ('switch', 'self_switch'):
         return ('Общий: ' + switch(c['flag']) if kind == 'switch' else 'Локальный: ' + c['flag']) + ' → ' + {'on': 'ВКЛ', 'off': 'ВЫКЛ', 'toggle': 'переключить'}[c['operation']]
     if kind == 'transfer':
@@ -52,6 +58,14 @@ def describe(c, p):
         return 'Показать видео: ' + c.get('file', '')
     if kind == 'hide_image':
         return 'Скрыть картинку или видео'
+    if kind == 'hide_hero':
+        return 'Скрыть героя'
+    if kind == 'show_hero':
+        return 'Показать героя'
+    if kind == 'fade_out':
+        return 'Затемнить экран: ' + seconds_text(c)
+    if kind == 'fade_in':
+        return 'Осветлить экран / вспышка: ' + seconds_text(c)
     if kind == 'and':
         return 'Одновременно (И)'
     if kind == 'choice':

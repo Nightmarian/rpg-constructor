@@ -20,7 +20,8 @@ def build(a):
             sub.add_command(label=label, command=lambda name=action: a.action(name))
         if text == 'Вид':
             sub.add_checkbutton(label='Сетка', variable=a.grid)
-            sub.add_checkbutton(label='Разметка', variable=a.marks)
+            sub.add_checkbutton(label='Разметка (рамки событий)', variable=a.marks)
+            sub.add_checkbutton(label='Препятствия', variable=a.obstacles)
         if text == 'Сцена':
             sub.add_checkbutton(label='Проверять препятствия', variable=a.collisions)
             sub.add_separator()

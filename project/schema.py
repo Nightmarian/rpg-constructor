@@ -42,6 +42,9 @@ def validate(p):
         if c.get('self') and c['self'] not in ('A', 'B', 'C', 'D'):
             raise ValueError('Invalid local switch')
 
+    def seconds_ok(value):
+        return type(value) in (int, float) and math.isfinite(value) and 0 <= value <= 10
+
     def commands(items, depth=0):
         if depth > 20:
             raise ValueError('Condition nesting exceeds 20')
@@ -101,8 +104,14 @@ def validate(p):
                 duration = c.get('duration', 0.5)
                 if type(duration) not in (int, float) or not math.isfinite(duration) or not 0.05 <= duration <= 5:
                     raise ValueError('Invalid media duration')
-            elif kind in ('hide_image', 'and'):
+            elif kind in ('hide_image', 'and', 'hide_hero', 'show_hero'):
                 pass
+            elif kind == 'wait':
+                if not seconds_ok(c.get('seconds', 1.0)):
+                    raise ValueError('Invalid wait duration')
+            elif kind in ('fade_out', 'fade_in'):
+                if not seconds_ok(c.get('seconds', 0.5)):
+                    raise ValueError('Invalid fade duration')
             elif kind not in ('comment', 'separator'):
                 raise ValueError('Unknown command')
     from project.extra_validation import check

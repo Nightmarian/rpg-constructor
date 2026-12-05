@@ -35,11 +35,11 @@ def tick(a):
         else:
             a.cx += (int('Right' in a.keys) - int('Left' in a.keys)) * 500 * dt / a.zoom
             a.cy += (int('Down' in a.keys) - int('Up' in a.keys)) * 500 * dt / a.zoom
-            key = (vw, vh, a.cx, a.cy, a.zoom, a.world.map_id, a.grid.get(), a.marks.get(), a.revision)
+            key = (vw, vh, a.cx, a.cy, a.zoom, a.world.map_id, a.grid.get(), a.marks.get(), a.obstacles.get(), a.revision)
             if key == a.cache:
                 a.window.after(33, a.tick)
                 return
-            display = a.scene.draw(a.project, a.world.view_state(), (vw, vh), (a.cx, a.cy), (vw / a.zoom, vh / a.zoom), a.grid.get(), a.marks.get(), True)
+            display = a.scene.draw(a.project, a.world.view_state(), (vw, vh), (a.cx, a.cy), (vw / a.zoom, vh / a.zoom), a.grid.get(), a.obstacles.get(), True)
             a.cache = key
         if not a.playing:
             from editor.overlay import draw

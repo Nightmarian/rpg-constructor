@@ -66,19 +66,54 @@ def describe(c, p):
         parts.append('Локальный ' + condition['self'] + (' = ВКЛ' if condition.get('self_value', True) else ' = ВЫКЛ'))
     return 'Если ' + (' и '.join(parts) or 'всегда')
 
+def short(c, p):
+    return describe(c, p).split(':')[0]
+
+def and_label(commands, i, p):
+    before = short(commands[i - 1], p) if i > 0 else '— нет команды'
+    after = short(commands[i + 1], p) if i + 1 < len(commands) else '— НЕТ СЛЕДУЮЩЕЙ КОМАНДЫ'
+    return 'ОДНОВРЕМЕННО (И): [' + before + '] + [' + after + ']'
+
+def bracket_roles(commands):
+    roles = {}
+    count = len(commands)
+    groups = []
+    for j, c in enumerate(commands):
+        if c['type'] != 'and':
+            continue
+        if groups and groups[-1][-1] + 2 == j:
+            groups[-1].append(j)
+        else:
+            groups.append([j])
+    for group in groups:
+        start = max(0, group[0] - 1)
+        end = min(count - 1, group[-1] + 1)
+        for k in range(start, end + 1):
+            roles[k] = '┌─ ' if k == start else '└─ ' if k == end else '├─ '
+    return roles
+
 def build_rows(items, p, width, measure):
     rows = []
 
     def fill(parent, commands, path, depth):
+        roles = bracket_roles(commands)
         for i, c in enumerate(commands):
             key = 'c' + path + str(i)
             kind = c['type']
             branching = kind in BRANCHING
-            tag = 'branch' if branching else 'note' if kind in ('comment', 'separator') else 'even' if i % 2 == 0 else 'odd'
-            available = max(40, width - 44 - depth * 20 - (20 if branching else 0) - measure('    '))
-            lines = wrap_text(str(i + 1) + '. ' + describe(c, p), available, measure)
+            if kind == 'and':
+                tag = 'and'
+            elif i in roles and (not branching):
+                tag = 'linked'
+            else:
+                tag = 'branch' if branching else 'note' if kind in ('comment', 'separator') else 'even' if i % 2 == 0 else 'odd'
+            prefix = roles.get(i, '') if not branching else ''
+            available = max(40, width - 44 - depth * 20 - (20 if branching else 0) - measure('    ') - measure('├─ '))
+            label = and_label(commands, i, p) if kind == 'and' else describe(c, p)
+            lines = wrap_text(str(i + 1) + '. ' + label, available, measure)
             for part, line in enumerate(lines):
-                rows.append(dict(key=key if part == 0 else key + '_line' + str(part), parent=parent if part == 0 or not branching else key, text=line if part == 0 else '    ' + line, items=commands, index=i, branch=False, command=c, tag=tag, owner=key))
+                text = prefix + line if part == 0 else '    ' + ('│  ' if prefix else '') + line
+                rows.append(dict(key=key if part == 0 else key + '_line' + str(part), parent=parent if part == 0 or not branching else key, text=text, items=commands, index=i, branch=False, command=c, tag=tag, owner=key))
             if branching:
                 for branch, title, branch_items in branches(c):
                     branch_key = key + '_' + branch

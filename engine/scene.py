@@ -211,7 +211,7 @@ class Scene:
                 pg = e['pages'][0] if e['pages'] else None
             if pg:
                 n = state.get('actors', {}).get(e['id'], {}) if not editor else {}
-                actors.append((n.get('y', (e['y'] + 0.85) * t), n.get('x', (e['x'] + 0.5) * t), pg['profile'], n.get('direction', pg['direction']), n.get('phase', 0) if n.get('moving', False) else pg['frame'], None))
+                actors.append((n.get('y', (e['y'] + 0.85) * t), n.get('x', (e['x'] + 0.5) * t), pg['profile'], n.get('direction', pg['direction']), n.get('phase', 0) if n.get('moving', False) else pg['frame'], None, 1.0))
         if marks:
             for cx, cy in m['blocked']:
                 d.rectangle((round((cx * t - x) * sx), round((cy * t - y) * sy), round(((cx + 1) * t - x) * sx), round(((cy + 1) * t - y) * sy)), outline=(245, 70, 70), width=2)
@@ -223,9 +223,16 @@ class Scene:
                 yy = round((cy * t - y) * sy)
                 d.line((0, yy, w, yy), fill=(100, 130, 150))
         for sort_y, o, od in layers['normal']:
-            actors.append((sort_y, o['x'], 'none', 0, 0, (o, od)))
-        actors.append((player['y'], player['x'], p['hero'], player['direction'], player['phase'] if player['moving'] else 0, None))
-        for ay, ax, key, direction, frame, obj in sorted(actors, key=lambda a: a[0]):
+            actors.append((sort_y, o['x'], 'none', 0, 0, (o, od), 1.0))
+        if editor:
+            hero_alpha = 1.0
+        elif state.get('hero_hidden', False):
+            hero_alpha = 0.0
+        else:
+            hero_alpha = min(1.0, max(0.0, state.get('hero_alpha', 1.0)))
+        if hero_alpha > 0:
+            actors.append((player['y'], player['x'], p['hero'], player['direction'], player['phase'] if player['moving'] else 0, None, hero_alpha))
+        for ay, ax, key, direction, frame, obj, alpha in sorted(actors, key=lambda a: a[0]):
             if obj is not None:
                 self.object(out, obj[0], obj[1], x, y, sx, sy)
                 continue
@@ -234,9 +241,21 @@ class Scene:
                 continue
             sw, sh = sprite.size
             sprite = self.cache.sprite(sprite, (max(1, round(sw * sx)), max(1, round(sh * sy))))
-            out.paste(sprite, (round((ax - x - anchor[0]) * sx), round((ay - y - anchor[1]) * sy)), sprite)
+            left = round((ax - x - anchor[0]) * sx)
+            top = round((ay - y - anchor[1]) * sy)
+            if alpha >= 0.999:
+                out.paste(sprite, (left, top), sprite)
+            else:
+                self.blit(out, sprite, left, top, alpha)
         for _, o, od in layers['above']:
             self.object(out, o, od, x, y, sx, sy)
+        fade = min(1.0, max(0.0, state.get('fade', 0.0))) if not editor else 0.0
+        if fade:
+            out = out.point([round(v * (1 - fade)) for v in range(256)] * 3)
+        flash = min(1.0, max(0.0, state.get('flash', 0.0))) if not editor else 0.0
+        if flash:
+            white = Image.new('RGB', out.size, (255, 255, 255))
+            out = Image.blend(out, white, flash)
         for item in ([] if editor else state.get('images', [])):
             picture, entry = self.media(item, size)
             pw, ph, px, py = self.picture_geometry(item, picture, size)
@@ -256,7 +275,7 @@ class Scene:
                         cached = picture.resize((pw, ph), Image.BILINEAR)
                     else:
                         cached = picture
-                    self.picture_cache[key] = cached
+                self.picture_cache[key] = cached
                 picture = cached
             if item.get('fit', 'fit') == 'cover' and (pw > w or ph > h):
                 left = max(0, (pw - w) // 2)
@@ -282,9 +301,6 @@ class Scene:
                 out.paste(picture, (px, py))
         if state['dialogue'] and (not editor):
             self.dialogue(out, p, state['dialogue'][0], state.get('choice'), state.get('typed'))
-        fade = min(1.0, max(0.0, state.get('fade', 0.0))) if not editor else 0.0
-        if fade:
-            out = out.point([round(v * (1 - fade)) for v in range(256)] * 3)
         return out
 
     def panel(self, image, box, radius, fill, edge, border, opacity):

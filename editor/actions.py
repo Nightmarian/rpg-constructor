@@ -8,10 +8,30 @@ from datetime import datetime
 from tkinter import filedialog, simpledialog, messagebox
 from PIL import Image
 from project import storage
+from project.schema import validate
 from engine.scene import Scene
 from engine.world import World
 from engine.player import Player
-from editor import assets_ui, conditions, settings, export_ui
+from editor import assets_ui, conditions, settings, export_ui, map_tools
+
+def map_from_image(source, tile):
+    im = Image.open(source).convert('RGB')
+    w, h = im.size
+    return dict(width=math.ceil(w / tile), height=math.ceil(h / tile), tile_size=tile, image=str(Path(source).resolve()), image_size=[w, h], spawn=[w / 2, h / 2], blocked=[], events=[], objects=[])
+
+def show_map(a, status=None):
+    a.scene = Scene(a.root, a.project)
+    a.world = World(a.root, a.project)
+    a.world.player = Player(a.world.map['spawn'])
+    a.playing = False
+    a.take = None
+    a.selected = None
+    a.selected_object = None
+    a.dirty = True
+    a.refresh_maps()
+    a.fit()
+    if status:
+        a.status.set(status)
 
 def perform(a, name):
     if a.job:
@@ -49,6 +69,27 @@ def perform(a, name):
         a.refresh_maps()
         a.fit()
         a.log.info('Loaded %s format=8', path)
+    elif name == 'new_project':
+        if a.dirty and (not messagebox.askyesno('Изменения', 'Отбросить несохранённые изменения?', parent=a.window)):
+            return
+        key = simpledialog.askstring('Новый проект', 'Имя первой локации:', initialvalue='Локация 1', parent=a.window)
+        if not key or not key.strip():
+            return
+        key = key.strip()
+        source = filedialog.askopenfilename(parent=a.window, title='Фон первой локации', filetypes=[('Фон', '*.png *.jpg *.jpeg *.webp')])
+        if not source:
+            return
+        tile = simpledialog.askinteger('Клетка', 'Размер клетки:', initialvalue=128, minvalue=1, parent=a.window)
+        if tile is None:
+            return
+        template = storage.load(str(a.root / 'assets' / 'demo_project.json'), a.root)
+        p = map_tools.empty_project(template, key, map_from_image(source, tile))
+        validate(p)
+        a.project = p
+        a.event_clip = None
+        a.path = a.root / 'projects' / ('project_' + datetime.now().strftime('%Y%m%d_%H%M%S_%f') + '.json')
+        show_map(a, 'Создан пустой проект. Добавьте события и сохраните его.')
+        a.log.info('New empty project %s', a.path)
     elif name in ('save', 'save_as'):
         path = a.path
         if name == 'save_as':
@@ -88,6 +129,35 @@ def perform(a, name):
         a.dirty = True
         a.refresh_maps()
         a.fit()
+    elif name == 'rename_map':
+        old = a.world.map_id
+        new = simpledialog.askstring('Переименовать локацию', 'Новое имя локации «' + old + '»:', initialvalue=old, parent=a.window)
+        if new is None or new.strip() == old:
+            return
+        try:
+            changed = map_tools.rename_map(a.project, old, new)
+        except ValueError as exc:
+            messagebox.showerror('Локация', str(exc), parent=a.window)
+            return
+        new = new.strip()
+        show_map(a, 'Локация «' + old + '» переименована в «' + new + '»' + ('; обновлено переходов: ' + str(changed) if changed else ''))
+        a.world.map_id = new
+        a.world.player = Player(a.world.map['spawn'])
+        a.refresh_maps()
+        a.fit()
+    elif name == 'delete_map':
+        key = a.world.map_id
+        if len(a.project['maps']) <= 1:
+            messagebox.showinfo('Локация', 'Нужна хотя бы одна локация. Последнюю удалить нельзя.', parent=a.window)
+            return
+        total, where = map_tools.links_to(a.project, key)
+        text = 'Удалить локацию «' + key + '» вместе со всеми её событиями?'
+        if total:
+            text += '\n\nНа неё ссылаются команды перехода (' + str(total) + ') в локациях: ' + ', '.join(where) + '.\nЭти команды перехода тоже будут удалены.'
+        if not messagebox.askyesno('Удалить локацию', text, parent=a.window):
+            return
+        removed = map_tools.delete_map(a.project, key, drop_links=True)
+        show_map(a, 'Локация «' + key + '» удалена' + ('; убрано переходов: ' + str(removed) if removed else ''))
     elif name == 'fit':
         a.fit()
     elif name == 'settings':

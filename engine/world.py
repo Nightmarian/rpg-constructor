@@ -12,6 +12,14 @@ from engine.zones import object_zones
 from engine.areas import is_area, covers, rect, offset
 from project.schema import active_page, condition_ok
 
+# Дистанция дотягивания до события при нажатии Enter/Space (в долях клетки).
+AREA_REACH = 1.15
+OBJECT_REACH = 1.65
+
+# Что можно соединить командой «Одновременно (И)» со стоящей перед ней командой.
+AND_TARGETS = ('sound', 'show_image', 'show_video', 'hide_image', 'text', 'choice')
+MEDIA_KINDS = ('show_image', 'show_video')
+
 class World:
 
     def __init__(self, root, project):
@@ -31,6 +39,7 @@ class World:
         self.images = []
         self.dialogue_images = []
         self.pending_hide = False
+        self.last_kind = ''
         self.video_callback = None
         self.video_audio = None
         self.interact_cooldown = 0.0
@@ -102,12 +111,7 @@ class World:
 
     def finish_choice(self, branch):
         self.choice = None
-        for index in reversed(self.dialogue_images):
-            if 0 <= index < len(self.images):
-                self.images.pop(index)
-        self.dialogue_images.clear()
         self.dialogue = []
-        self._stop_video_audio()
         self.interact_cooldown = time.monotonic() + 0.35
         self.pending = list(branch) + self.pending
         self.advance()
@@ -133,19 +137,44 @@ class World:
         if time.monotonic() < self.event_cooldown.get(key, 0.0):
             return
         self.event_key = key
+        self.last_kind = ''
         pg = active_page(event, self.flags, self.self_flags, self.event_key)
         if pg:
             self.npcs.face(event)
             self.pending = copy.deepcopy(pg['commands'])
             self.advance()
 
+    def _replace_event_images(self):
+        kept = [i for i, image in enumerate(self.images) if image.get('event') != self.event_key]
+        remap = {old: new for new, old in enumerate(kept)}
+        self.images = [self.images[i] for i in kept]
+        self.dialogue_images = [remap[i] for i in self.dialogue_images if i in remap]
+
+    def _hide_last_image(self):
+        if not self.images:
+            return
+        index = len(self.images) - 1
+        item = self.images.pop()
+        self.dialogue_images = [i for i in self.dialogue_images if i != index]
+        if item.get('type') == 'show_video':
+            self._stop_video_audio()
+
+    def _release_linked_images(self):
+        # Картинки, показанные вместе с текстом, живут до команды «Скрыть картинку»
+        # или до конца события, но не исчезают при закрытии окна с текстом.
+        if self.pending or self.dialogue or self.transition.active or not self.dialogue_images:
+            return
+        had_video = False
+        for index in sorted(set(self.dialogue_images), reverse=True):
+            if 0 <= index < len(self.images):
+                if self.images[index].get('type') == 'show_video':
+                    had_video = True
+                self.images.pop(index)
+        self.dialogue_images.clear()
+        if had_video:
+            self._stop_video_audio()
+
     def advance(self):
-        if self.pending_hide:
-            self.pending_hide = False
-            if self.images:
-                self.images.pop()
-            if self.dialogue_images and self.dialogue_images[-1] >= len(self.images):
-                self.dialogue_images.pop()
         processed = 0
         while self.pending and (not self.dialogue or (self.pending[0].get('type') == 'and' and len(self.pending) > 1 and self.pending[1].get('type') != 'hide_image')) and (not self.transition.active):
             processed += 1
@@ -153,8 +182,16 @@ class World:
                 raise RuntimeError('Too many event commands in one interaction')
             c = self.pending.pop(0)
             if c.get('type') == 'and':
-                if not self.pending or self.pending[0].get('type') not in ('sound', 'show_image', 'show_video', 'hide_image'):
-                    raise ValueError('После И используйте звук, картинку, видео или скрытие')
+                if not self.pending:
+                    raise ValueError('После «Одновременно (И)» должна идти ещё одна команда')
+                following = self.pending[0].get('type')
+                if following not in AND_TARGETS:
+                    raise ValueError('После «Одновременно (И)» используйте текст, выбор, звук, картинку, видео или скрытие')
+                if following in ('text', 'choice'):
+                    if self.dialogue:
+                        raise ValueError('Нельзя показывать два текста одновременно')
+                    if self.last_kind in MEDIA_KINDS and self.images:
+                        self.dialogue_images.append(len(self.images) - 1)
                 c = self.pending.pop(0)
             kind = c['type']
             if kind == 'text':
@@ -190,7 +227,7 @@ class World:
                         self.dialogue_images.append(len(self.images) - 1)
                     self._play_video_audio(c['file'])
             elif kind == 'show_image':
-                self.images = [image for image in self.images if image.get('event') != self.event_key]
+                self._replace_event_images()
                 item = dict(c)
                 item['shown_at'] = time.monotonic()
                 item['event'] = self.event_key
@@ -199,12 +236,15 @@ class World:
                     self.dialogue_images.append(len(self.images) - 1)
                 self.event_cooldown[self.event_key] = time.monotonic() + 2.0
             elif kind == 'hide_image':
-                self.pending_hide = True
+                self._hide_last_image()
+            self.last_kind = kind
+        self._release_linked_images()
 
     def video_finished(self):
         for index in range(len(self.images) - 1, -1, -1):
             if self.images[index].get('type') == 'show_video':
                 self.images.pop(index)
+                self.dialogue_images = [i for i in self.dialogue_images if i != index]
                 break
         self._stop_video_audio()
         self.advance()
@@ -263,11 +303,6 @@ class World:
             if self.dialogue:
                 self.page_started = time.monotonic()
             if not self.dialogue:
-                for index in reversed(self.dialogue_images):
-                    if 0 <= index < len(self.images):
-                        self.images.pop(index)
-                self.dialogue_images.clear()
-                self._stop_video_audio()
                 self.interact_cooldown = time.monotonic() + 0.35
                 self.advance()
             return
@@ -284,11 +319,11 @@ class World:
             ex, ey = self.npcs.position(e)
             if is_area(e):
                 dx, dy = offset(e, int(ex // t), int(ey // t), t, p.x, p.y)
-                reach = t * 0.7
+                reach = t * AREA_REACH
             else:
                 dx = ex - p.x
                 dy = ey - p.y
-                reach = t * 1.2
+                reach = t * OBJECT_REACH
             distance = math.hypot(dx, dy)
             if distance <= reach and dx * vx + dy * vy >= -t * 0.3:
                 candidates.append((distance, e))
@@ -299,6 +334,7 @@ class World:
                 for index in range(len(self.images) - 1, -1, -1):
                     if self.images[index].get('event') == key:
                         self.images.pop(index)
+                        self.dialogue_images = [i for i in self.dialogue_images if i != index]
                         break
                 self.event_cooldown[key] = time.monotonic() + 2.0
                 return

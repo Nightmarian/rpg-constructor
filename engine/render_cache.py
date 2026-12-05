@@ -41,12 +41,12 @@ class RenderCache:
         sw = max(1, math.ceil(image.width * sx))
         sh = max(1, math.ceil(image.height * sy))
         if sw * sh * 3 <= self.scaled.budget:
-            scaled = self.scaled.get((mid, sx, sy), lambda: image.transform((sw, sh), Image.Transform.EXTENT, (0, 0, sw / sx, sh / sy), Image.Resampling.BILINEAR, fillcolor=(34, 38, 46)))
+            scaled = self.scaled.get((mid, sx, sy), lambda: image.transform((sw, sh), Image.Transform.EXTENT, (0, 0, sw / sx, sh / sy), Image.Resampling.BILINEAR, fillcolor=(0, 0, 0)))
             left = round(box[0] * sx)
             top = round(box[1] * sy)
             if left >= 0 and top >= 0 and (left + size[0] <= sw) and (top + size[1] <= sh):
                 return scaled.crop((left, top, left + size[0], top + size[1]))
-            result = Image.new('RGB', size, (34, 38, 46))
+            result = Image.new('RGB', size, (0, 0, 0))
             l = max(0, left)
             t = max(0, top)
             r = min(sw, left + size[0])
@@ -54,7 +54,7 @@ class RenderCache:
             if r > l and b > t:
                 result.paste(scaled.crop((l, t, r, b)), (l - left, t - top))
             return result
-        return self.backgrounds.get((mid, size, box), lambda: image.transform(size, Image.Transform.EXTENT, box, Image.Resampling.BILINEAR, fillcolor=(34, 38, 46))).copy()
+        return self.backgrounds.get((mid, size, box), lambda: image.transform(size, Image.Transform.EXTENT, box, Image.Resampling.BILINEAR, fillcolor=(0, 0, 0))).copy()
 
     def sprite(self, image, size):
         if image.size == size:

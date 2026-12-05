@@ -5,13 +5,16 @@ from editor.event_area import screen_box
 def draw(a, image):
     from editor.obstacle_overlay import draw_obstacles
     from editor.object_overlay import draw as draw_objects
-    image = draw_obstacles(a, image)
+    if a.obstacles.get():
+        image = draw_obstacles(a, image)
     image = draw_objects(a, image)
     d = ImageDraw.Draw(image)
     font = ImageFont.truetype(str(a.root / 'assets' / 'DejaVuSans.ttf'), 13)
     for i, e in enumerate(a.world.map['events'], 1):
-        x, y, x2, y2 = screen_box(a, e)
         chosen = a.selected == e['id']
+        if not chosen and (not a.marks.get()):
+            continue
+        x, y, x2, y2 = screen_box(a, e)
         color = '#55e5ff' if chosen else '#ffce50'
         width = 5 if chosen else 3
         d.rectangle((x - 2, y - 2, x2 + 2, y2 + 2), outline='#18202b', width=width + 2)

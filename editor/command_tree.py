@@ -30,7 +30,7 @@ class CommandTree:
         ybar.pack(side='right', fill='y')
         self.tree.configure(xscrollcommand=xbar.set, yscrollcommand=ybar.set)
         self.tree.pack(fill='both', expand=True)
-        for tag, opts in [('even', dict(background='#f1f4f8')), ('odd', dict(background='#ffffff')), ('branch', dict(background='#dce8f5', foreground='#193755')), ('note', dict(foreground='#657450'))]:
+        for tag, opts in [('even', dict(background='#f1f4f8')), ('odd', dict(background='#ffffff')), ('branch', dict(background='#dce8f5', foreground='#193755')), ('note', dict(foreground='#657450')), ('and', dict(background='#ffcf8a', foreground='#5a2d00')), ('linked', dict(background='#fff0d2', foreground='#3a2a10'))]:
             self.tree.tag_configure(tag, **opts)
         self.tree.bind('<Double-1>', lambda e: self.change())
         self.tree.bind('<Configure>', self.resize)

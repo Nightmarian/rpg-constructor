@@ -12,13 +12,11 @@ from engine.zones import object_zones
 from engine.areas import is_area, covers, rect, offset
 from project.schema import active_page, condition_ok
 
-# Дистанция дотягивания до события при нажатии Enter/Space (в долях клетки).
 AREA_REACH = 1.15
 OBJECT_REACH = 1.65
-
-# Что можно соединить командой «Одновременно (И)» со стоящей перед ней командой.
-AND_TARGETS = ('sound', 'show_image', 'show_video', 'hide_image', 'text', 'choice')
+AND_TARGETS = ('sound', 'show_image', 'show_video', 'hide_image', 'text', 'choice', 'hide_hero', 'show_hero', 'fade_out', 'fade_in')
 MEDIA_KINDS = ('show_image', 'show_video')
+AUTO_FADE_IN = 0.5
 
 class World:
 
@@ -39,11 +37,15 @@ class World:
         self.images = []
         self.dialogue_images = []
         self.pending_hide = False
+        self.hero_hidden = False
+        self.hero_alpha = 1.0
+        self.hero_fade = None
         self.last_kind = ''
         self.video_callback = None
         self.video_audio = None
         self.interact_cooldown = 0.0
         self.event_cooldown = {}
+        self.wait_until = 0.0
         self.npcs = NPCs(self)
         self.transition = Transition()
 
@@ -117,10 +119,10 @@ class World:
         self.advance()
 
     def snapshot(self, t):
-        return dict(t=t, map_id=self.map_id, player=self.player.state(), flags=copy.deepcopy(self.flags), self_flags=copy.deepcopy(self.self_flags), dialogue=copy.deepcopy(self.dialogue), choice=self.choice_view(), typed=self.typed_chars(), actors=self.npcs.snapshot(), fade=self.transition.alpha, images=copy.deepcopy(self.images))
+        return dict(t=t, map_id=self.map_id, player=self.player.state(), hero_hidden=self.hero_hidden, hero_alpha=self.hero_alpha, flags=copy.deepcopy(self.flags), self_flags=copy.deepcopy(self.self_flags), dialogue=copy.deepcopy(self.dialogue), choice=self.choice_view(), typed=self.typed_chars(), actors=self.npcs.snapshot(), fade=self.transition.alpha, flash=self.transition.flash_alpha, images=copy.deepcopy(self.images))
 
     def view_state(self):
-        return dict(map_id=self.map_id, player=self.player.state(), flags=self.flags, self_flags=self.self_flags, dialogue=self.dialogue, choice=self.choice_view(), typed=self.typed_chars(), actors=self.npcs.snapshot(), fade=self.transition.alpha, images=self.images)
+        return dict(map_id=self.map_id, player=self.player.state(), hero_hidden=self.hero_hidden, hero_alpha=self.hero_alpha, flags=self.flags, self_flags=self.self_flags, dialogue=self.dialogue, choice=self.choice_view(), typed=self.typed_chars(), actors=self.npcs.snapshot(), fade=self.transition.alpha, flash=self.transition.flash_alpha, images=self.images)
 
     def _transfer(self, c):
         self.map_id = c['target']
@@ -160,8 +162,6 @@ class World:
             self._stop_video_audio()
 
     def _release_linked_images(self):
-        # Картинки, показанные вместе с текстом, живут до команды «Скрыть картинку»
-        # или до конца события, но не исчезают при закрытии окна с текстом.
         if self.pending or self.dialogue or self.transition.active or not self.dialogue_images:
             return
         had_video = False
@@ -174,9 +174,53 @@ class World:
         if had_video:
             self._stop_video_audio()
 
+    def _release_black(self):
+        if self.pending or self.dialogue or not self.transition.holding:
+            return
+        self.transition.fade_in(AUTO_FADE_IN)
+
+    def _hero_fade(self, seconds, target):
+        if seconds <= 0 or abs(self.hero_alpha - target) < 1e-09:
+            self.hero_alpha = target
+            self.hero_hidden = target <= 0
+            self.hero_fade = None
+            return
+        if target > 0:
+            self.hero_hidden = False
+        self.hero_fade = [0.0, seconds, self.hero_alpha, target]
+        self.player.moving = False
+
+    def _update_hero_fade(self, dt):
+        # Плавное исчезновение/появление героя. True — только что закончилось.
+        if not self.hero_fade:
+            return False
+        elapsed, duration, start, target = self.hero_fade
+        elapsed += max(0.0, dt)
+        ratio = min(1.0, elapsed / duration)
+        self.hero_alpha = start + (target - start) * ratio
+        if ratio >= 1.0 - 1e-09:
+            self.hero_alpha = target
+            self.hero_hidden = target <= 0
+            self.hero_fade = None
+            return True
+        self.hero_fade[0] = elapsed
+        return False
+
+    def _linked(self):
+        if len(self.pending) < 2 or self.pending[0].get('type') != 'and':
+            return False
+        if time.monotonic() < self.wait_until:
+            return False
+        return not (self.dialogue and self.pending[1].get('type') == 'hide_image')
+
+    def _busy(self):
+        return bool(self.dialogue or self.transition.active or self.hero_fade or time.monotonic() < self.wait_until)
+
     def advance(self):
+        if self.wait_until and time.monotonic() >= self.wait_until:
+            self.wait_until = 0.0
         processed = 0
-        while self.pending and (not self.dialogue or (self.pending[0].get('type') == 'and' and len(self.pending) > 1 and self.pending[1].get('type') != 'hide_image')) and (not self.transition.active):
+        while self.pending and (self._linked() or not self._busy()):
             processed += 1
             if processed > 10000:
                 raise RuntimeError('Too many event commands in one interaction')
@@ -186,7 +230,7 @@ class World:
                     raise ValueError('После «Одновременно (И)» должна идти ещё одна команда')
                 following = self.pending[0].get('type')
                 if following not in AND_TARGETS:
-                    raise ValueError('После «Одновременно (И)» используйте текст, выбор, звук, картинку, видео или скрытие')
+                    raise ValueError('После «Одновременно (И)» используйте текст, выбор, звук, картинку, видео, героя или затемнение/осветление')
                 if following in ('text', 'choice'):
                     if self.dialogue:
                         raise ValueError('Нельзя показывать два текста одновременно')
@@ -208,11 +252,23 @@ class World:
                 self.pending = copy.deepcopy(c[branch]) + self.pending
             elif kind == 'transfer':
                 duration = self.project.get('transition_seconds', 0.25)
-                if c.get('fade', True) and duration > 0:
+                if c.get('fade', True) and duration > 0 and (not self.transition.holding):
                     self.player.moving = False
                     self.transition.start(c, duration)
                 else:
                     self._transfer(c)
+            elif kind == 'hide_hero':
+                self._hero_fade(float(c.get('seconds', 0)), 0.0)
+            elif kind == 'show_hero':
+                self._hero_fade(float(c.get('seconds', 0)), 1.0)
+            elif kind == 'fade_out':
+                if self.transition.fade_out(float(c.get('seconds', 0.5))):
+                    self.player.moving = False
+            elif kind == 'fade_in':
+                self.transition.fade_in(float(c.get('seconds', 0.5)))
+            elif kind == 'wait':
+                self.wait_until = time.monotonic() + float(c.get('seconds', 1.0))
+                self.player.moving = False
             elif kind == 'sound':
                 self._play_sound(c)
             elif kind == 'show_video':
@@ -239,6 +295,7 @@ class World:
                 self._hide_last_image()
             self.last_kind = kind
         self._release_linked_images()
+        self._release_black()
 
     def video_finished(self):
         for index in range(len(self.images) - 1, -1, -1):
@@ -290,7 +347,7 @@ class World:
         self.video_audio = None
 
     def interact(self):
-        if self.transition.active:
+        if self.transition.active or self.wait_until:
             return
         if self.dialogue:
             if self.typed_chars() is not None:
@@ -305,6 +362,8 @@ class World:
             if not self.dialogue:
                 self.interact_cooldown = time.monotonic() + 0.35
                 self.advance()
+            return
+        if self.transition.holding:
             return
         if time.monotonic() < self.interact_cooldown:
             return
@@ -341,6 +400,15 @@ class World:
             self.start(event)
 
     def update(self, keys, dt, size, collisions):
+        if self._update_hero_fade(dt) and not self.transition.active and (not self.wait_until) and (not self.dialogue):
+            self.advance()
+        if self.wait_until:
+            if time.monotonic() < self.wait_until:
+                self.npcs.update(dt, size)
+                return
+            self.advance()
+            if self.wait_until:
+                return
         if self.transition.active:
             if self.transition.update(dt, self._transfer):
                 self.advance()
@@ -352,6 +420,9 @@ class World:
             self.player.moving = False
             return
         self.npcs.update(dt, size)
+        if self.hero_hidden or self.hero_fade or self.transition.holding:
+            self.player.moving = False
+            return
         m = self.collision_map()
         m['_bodies'] = self.npcs.bodies()
         self.player.step(keys, dt, size, m, self.project, collisions)

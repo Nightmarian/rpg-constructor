@@ -202,7 +202,8 @@ def edit(a, p, old=None):
         elif t == 'hide_image':
             ttk.Label(body, text='Убирает последнюю показанную картинку или видео.').pack(pady=12)
         elif t in ('hide_hero', 'show_hero'):
-            ttk.Label(body, text='Герой станет невидимым и перестанет двигаться.' if t == 'hide_hero' else 'Герой снова станет видимым.', wraplength=500).pack(pady=12)
+            field(0, 'seconds', 'Длительность, сек (0 — мгновенно)', c.get('seconds', 1.0))
+            ttk.Label(body, text='Герой плавно исчезнет за указанное время и перестанет двигаться.' if t == 'hide_hero' else 'Герой плавно появится за указанное время.', wraplength=500).grid(row=1, column=0, columnspan=2, sticky='w', pady=8)
         elif t == 'wait':
             field(0, 'seconds', 'Длительность, сек', c.get('seconds', 1.0))
             ttk.Label(body, text='Пауза перед следующей командой. Например: «Скрыть героя» → «Ожидание 1 с» → «Показать героя».', wraplength=500).grid(row=1, column=0, columnspan=2, sticky='w', pady=8)
@@ -210,7 +211,7 @@ def edit(a, p, old=None):
             field(0, 'seconds', 'Длительность, сек (0 — мгновенно)', c.get('seconds', 0.5))
             ttk.Label(body, text='Затемнение держится, пока вы не добавите «Осветлить экран / вспышка» или не закончится событие.' if t == 'fade_out' else 'Если экран уже затемнён — плавно возвращает картинку. Если нет — делает белую вспышку.', wraplength=500).grid(row=1, column=0, columnspan=2, sticky='w', pady=8)
         elif t == 'and':
-            ttk.Label(body, text='«Одновременно (И)» связывает команду НАД ней с командой ПОД ней: они выполняются в один момент.\n\nПримеры:\nПоказать текст → И → Показать картинку\nПоказать картинку → И → Показать текст\nПоказать текст → И → Проиграть звук\n\nКартинка, показанная вместе с текстом, остаётся на следующих репликах до команды «Скрыть картинку» или до конца события.', wraplength=560, justify='left').pack(pady=12)
+            ttk.Label(body, text='«Одновременно (И)» связывает команду НАД ней с командой ПОД ней: они выполняются в один момент.\n\nПримеры:\nПоказать текст → И → Показать картинку\nПоказать картинку → И → Показать текст\nПоказать текст → И → Проиграть звук\nЗатемнить экран → И → Скрыть героя\nОсветлить экран → И → Показать героя\n\nКартинка, показанная вместе с текстом, остаётся на следующих репликах до команды «Скрыть картинку» или до конца события.', wraplength=560, justify='left').pack(pady=12)
         else:
             cond = Condition(body, p, c.get('condition', {}))
             cond.frame.pack()
@@ -277,9 +278,7 @@ def edit(a, p, old=None):
                 if not 0.05 <= duration <= 5:
                     raise ValueError('Длительность перехода должна быть от 0,05 до 5 секунд')
                 n.update(file=file, transition='fade' if values['transition'].get() == 'Плавно' else 'none', duration=duration)
-            elif t in ('hide_hero', 'show_hero'):
-                pass
-            elif t in ('wait', 'fade_out', 'fade_in'):
+            elif t in ('hide_hero', 'show_hero', 'wait', 'fade_out', 'fade_in'):
                 seconds = float(values['seconds'].get().replace(',', '.'))
                 if not 0 <= seconds <= 10:
                     raise ValueError('Длительность должна быть от 0 до 10 секунд')

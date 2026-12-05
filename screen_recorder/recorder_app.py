@@ -215,19 +215,18 @@ class RecorderApp:
             )
 
     def recap_command(self):
-        local = ROOT / '.venv' / 'Scripts' / 'recap.exe'
-        if local.exists():
-            return [str(local)]
-
-        exe = shutil.which('recap')
-        if exe:
-            return [exe]
-
-        raise RuntimeError(
-            'Не найдена программа recap.exe.\n'
-            'Ожидаемый путь:\n'
-            + str(local)
-        )
+        python_exe = ROOT / '.venv' / 'Scripts' / 'python.exe'
+        if not python_exe.exists():
+            raise RuntimeError(
+                'Не найден Python виртуального окружения.\n'
+                'Ожидаемый путь:\n'
+                + str(python_exe)
+            )
+        return [
+            str(python_exe),
+            '-c',
+            'import sys; from recap.cli import main; sys.exit(main())'
+        ]
 
     def show_log(self):
         try:
@@ -356,6 +355,10 @@ class RecorderApp:
             self.window.after(100, self.finish_success)
         else:
             message = (stderr or stdout or 'Неизвестная ошибка.').strip()
+            message += (
+                '\n\nКод завершения: ' + str(code)
+                + '\nЛог: ' + str(LOG_FILE)
+            )
             self.status.set('Ошибка записи. Открой лог.')
             self.window.deiconify()
             messagebox.showerror('Ошибка записи', message, parent=self.window)

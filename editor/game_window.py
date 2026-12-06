@@ -105,11 +105,12 @@ class GameWindow:
         self.window.after(30, self.tick)
 
     def open_screen_recorder(self):
-        root = Path(self.a.root)
-        script = root / 'screen_recorder' / 'recorder_app.py'
-        python = Path(sys.executable)
         try:
-            subprocess.Popen([str(python), str(script)], cwd=str(root), creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            subprocess.Popen(
+                [sys.executable, '--recorder'],
+                cwd=str(Path(self.a.root)),
+                creationflags=getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0)
+            )
         except Exception:
             self.a.log.exception('Screen recorder')
             messagebox.showerror('Запись экрана', 'Не удалось открыть запись экрана. Смотри журнал.', parent=self.window)

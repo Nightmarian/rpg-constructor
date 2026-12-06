@@ -1,4 +1,5 @@
 import sys
+APP_VERSION = '1.2.0'
 
 if len(sys.argv) > 1 and sys.argv[1] == '--recap':
     sys.argv.pop(1)
@@ -8,6 +9,7 @@ if len(sys.argv) > 1 and sys.argv[1] == '--recap':
 if len(sys.argv) > 1 and sys.argv[1] == '--recorder':
     from screen_recorder.recorder_app import RecorderApp
     RecorderApp().run()
+    sys.exit(0)
 
 import logging
 import platform
@@ -33,7 +35,7 @@ def main():
         h.setFormatter(fmt)
         log.addHandler(h)
     try:
-        log.info('RPG Constructor 0.9.5 | %s', platform.platform())
+        log.info('RPG Constructor %s | %s', APP_VERSION, platform.platform())
         from support.dpi import configure
         configure(log)
         from editor.app import App

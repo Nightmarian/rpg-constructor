@@ -19,7 +19,11 @@ try:
 except Exception:
     pass
 
-ROOT = Path(__file__).resolve().parent.parent
+if getattr(sys, 'frozen', False):
+    ROOT = Path(sys.executable).resolve().parent
+else:
+    ROOT = Path(__file__).resolve().parent.parent
+
 RECORDINGS = ROOT / 'recordings'
 LOG_FILE = RECORDINGS / 'recorder.log'
 
@@ -68,7 +72,7 @@ def normalize_audio(path):
     try:
         result = subprocess.run(
             command,
-            cwd=ROOT,
+            cwd=str(ROOT),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
@@ -215,6 +219,9 @@ class RecorderApp:
             )
 
     def recap_command(self):
+        if getattr(sys, 'frozen', False):
+            return [sys.executable, '--recap']
+
         python_exe = ROOT / '.venv' / 'Scripts' / 'python.exe'
         if not python_exe.exists():
             raise RuntimeError(
@@ -315,7 +322,7 @@ class RecorderApp:
         try:
             self.process = subprocess.Popen(
                 full,
-                cwd=ROOT,
+                cwd=str(ROOT),
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,

@@ -1,3 +1,14 @@
+import sys
+
+if len(sys.argv) > 1 and sys.argv[1] == '--recap':
+    sys.argv.pop(1)
+    from recap.cli import main
+    sys.exit(main())
+
+if len(sys.argv) > 1 and sys.argv[1] == '--recorder':
+    from screen_recorder.recorder_app import RecorderApp
+    RecorderApp().run()
+
 import logging
 import platform
 from pathlib import Path

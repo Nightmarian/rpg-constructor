@@ -1,0 +1,416 @@
+{
+  "format_version": 8,
+  "start_map": "Комната Софки",
+  "maps": {
+    "Комната Софки": {
+      "width": 9,
+      "height": 15,
+      "tile_size": 128,
+      "image": "D:\\Фотошопные дела\\Мини модельки\\Roomka 2.png",
+      "image_size": [
+        1152,
+        1920
+      ],
+      "spawn": [
+        691.5741933277382,
+        1062.037302900915
+      ],
+      "blocked": [
+        [
+          1,
+          4
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          4
+        ],
+        [
+          5,
+          4
+        ],
+        [
+          6,
+          4
+        ],
+        [
+          7,
+          4
+        ],
+        [
+          0,
+          5
+        ],
+        [
+          0,
+          6
+        ],
+        [
+          0,
+          7
+        ],
+        [
+          0,
+          8
+        ],
+        [
+          0,
+          9
+        ],
+        [
+          0,
+          10
+        ],
+        [
+          0,
+          11
+        ],
+        [
+          0,
+          12
+        ],
+        [
+          1,
+          13
+        ],
+        [
+          0,
+          13
+        ],
+        [
+          2,
+          13
+        ],
+        [
+          3,
+          13
+        ],
+        [
+          5,
+          13
+        ],
+        [
+          4,
+          14
+        ],
+        [
+          5,
+          14
+        ],
+        [
+          3,
+          14
+        ],
+        [
+          6,
+          13
+        ],
+        [
+          8,
+          13
+        ],
+        [
+          7,
+          13
+        ],
+        [
+          8,
+          12
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          5
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          6
+        ],
+        [
+          8,
+          7
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          0,
+          4
+        ]
+      ],
+      "events": [
+        {
+          "id": "event_86a6f43dde",
+          "name": "Новое событие",
+          "x": 7,
+          "y": 9,
+          "pages": [
+            {
+              "name": "Основное",
+              "profile": "floor_button",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "show_video",
+                  "file": "D:/Записи Обски/2026-12-06 03-16-17.mp4",
+                  "transition": "fade",
+                  "duration": 0.5
+                }
+              ],
+              "solid": false
+            }
+          ]
+        },
+        {
+          "id": "event_6063485122",
+          "name": "Новое событие",
+          "x": 7,
+          "y": 11,
+          "pages": [
+            {
+              "name": "Основное",
+              "profile": "lever_brass",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "hide_hero",
+                  "seconds": 1.0
+                },
+                {
+                  "type": "and"
+                },
+                {
+                  "type": "fade_out",
+                  "seconds": 1.0
+                },
+                {
+                  "type": "wait",
+                  "seconds": 1.0
+                },
+                {
+                  "type": "show_hero",
+                  "seconds": 1.0
+                }
+              ],
+              "solid": false
+            }
+          ]
+        }
+      ],
+      "objects": []
+    }
+  },
+  "profiles": {
+    "hero_blue": {
+      "name": "Алекс — синий",
+      "kind": "character",
+      "file": "..\\assets\\hero_blue.png",
+      "frame_size": [
+        80,
+        112
+      ],
+      "counts": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "anchor": [
+        40,
+        108
+      ]
+    },
+    "hero_red": {
+      "name": "Мира — красный",
+      "kind": "character",
+      "file": "..\\assets\\hero_red.png",
+      "frame_size": [
+        80,
+        112
+      ],
+      "counts": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "anchor": [
+        40,
+        108
+      ]
+    },
+    "npc_green": {
+      "name": "Сосед — зелёный",
+      "kind": "character",
+      "file": "..\\assets\\npc_green.png",
+      "frame_size": [
+        80,
+        112
+      ],
+      "counts": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "anchor": [
+        40,
+        108
+      ]
+    },
+    "npc_purple": {
+      "name": "Мастер — фиолетовый",
+      "kind": "character",
+      "file": "..\\assets\\npc_purple.png",
+      "frame_size": [
+        80,
+        112
+      ],
+      "counts": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "anchor": [
+        40,
+        108
+      ]
+    },
+    "lever_red": {
+      "name": "Рычаг красный",
+      "kind": "object",
+      "file": "..\\assets\\lever_red.png",
+      "frame_size": [
+        96,
+        112
+      ],
+      "counts": [
+        2
+      ],
+      "anchor": [
+        48,
+        106
+      ]
+    },
+    "lever_brass": {
+      "name": "Рычаг латунный",
+      "kind": "object",
+      "file": "..\\assets\\lever_brass.png",
+      "frame_size": [
+        96,
+        112
+      ],
+      "counts": [
+        2
+      ],
+      "anchor": [
+        48,
+        106
+      ]
+    },
+    "floor_button": {
+      "name": "Напольная кнопка",
+      "kind": "object",
+      "file": "..\\assets\\floor_button.png",
+      "frame_size": [
+        96,
+        112
+      ],
+      "counts": [
+        2
+      ],
+      "anchor": [
+        48,
+        106
+      ]
+    },
+    "door_wood": {
+      "name": "Дверь деревянная",
+      "kind": "object",
+      "file": "..\\assets\\door_wood.png",
+      "frame_size": [
+        128,
+        192
+      ],
+      "counts": [
+        2
+      ],
+      "anchor": [
+        64,
+        188
+      ]
+    },
+    "custom_7955168c4bd6": {
+      "name": "Софка",
+      "kind": "character",
+      "file": "..\\assets\\imported\\custom_7955168c4bd6.png",
+      "frame_size": [
+        124,
+        295
+      ],
+      "counts": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "anchor": [
+        62,
+        295
+      ]
+    }
+  },
+  "hero": "custom_7955168c4bd6",
+  "switches": {},
+  "speed": 240,
+  "animation_fps": 10,
+  "camera_zoom": 0.8,
+  "font": "",
+  "font_size": 22,
+  "preview": "native",
+  "output_size": [
+    1920,
+    1080
+  ],
+  "object_defs": {}
+}

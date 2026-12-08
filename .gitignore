@@ -1,0 +1,11 @@
+.venv/
+build/
+dist/
+logs/
+recordings/
+__pycache__/
+*.pyc
+*.log
+*.mp4
+*.tmp
+Мои изменения.xlsx

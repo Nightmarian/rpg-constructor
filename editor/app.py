@@ -30,15 +30,18 @@ class App:
         self.window.title('RPG Constructor 1.2.0')
         self.window.geometry('1320x870')
         self.window.minsize(1150, 650)
+
         if getattr(sys, 'frozen', False):
             icon_path = Path(getattr(sys, '_MEIPASS', Path('.'))) / 'icon.ico'
         else:
             icon_path = root / 'Иконка' / 'icon.ico'
+
         if icon_path.exists():
             try:
                 self.window.iconbitmap(default=str(icon_path))
             except Exception:
                 log.exception('Window icon failed')
+
         ttk.Style().configure('TButton', padding=(6, 6))
 
         chosen = choose_project(root, self.window)
@@ -77,21 +80,29 @@ class App:
         self.event_clip = None
         self.hover = None
         self.log_window = None
+
         (root / 'recordings').mkdir(exist_ok=True)
         build(self)
+
         from editor.passage_ui import toolbar
         toolbar(self)
+
         from editor.objects_ui import add_toolbar
         add_toolbar(self)
+
         ttk.Button(self.window, text='Играть', command=self.open_game).pack(side='bottom', anchor='e', padx=8, pady=4)
         ttk.Label(self.window, textvariable=self.status, anchor='w', padding=5).pack(side='bottom', fill='x')
+
         body = ttk.Frame(self.window)
         body.pack(fill='both', expand=True)
+
         from editor.event_list import EventList
         self.event_list = EventList(self, body)
+
         self.canvas = tk.Canvas(body, bg='#161a22', highlightthickness=0)
         self.canvas.pack(fill='both', expand=True)
         self.item = self.canvas.create_image(0, 0, anchor='nw')
+
         self.canvas.bind('<Button-1>', lambda e: self.paint(e, False, False))
         self.canvas.bind('<B1-Motion>', lambda e: self.paint(e, False, True))
         self.canvas.bind('<ButtonRelease-1>', self.release)
@@ -100,15 +111,18 @@ class App:
         self.canvas.bind('<B3-Motion>', lambda e: self.paint(e, True, True))
         self.canvas.bind('<Double-1>', self.open_event)
         self.canvas.bind('<MouseWheel>', self.wheel)
+
         self.window.bind('<KeyPress>', self.key_down)
         self.window.bind('<Control-KeyPress>', self.control_key)
         self.window.bind('<KeyRelease>', lambda e: self.keys.discard(normalize(e.keysym, e.keycode)))
         self.window.bind('<FocusOut>', lambda e: self.keys.clear())
         self.window.protocol('WM_DELETE_WINDOW', lambda: self.action('quit'))
         self.window.report_callback_exception = lambda k, v, t: self.log.error('Tk callback', exc_info=(k, v, t))
+
         self.tool.trace_add('write', lambda *_: self.invalidate())
         self.refresh_maps()
         self.window.after(120, self.fit)
+
         from editor.theme import ThemeManager
         self.theme = ThemeManager(self)
         self.theme.install()
@@ -121,8 +135,15 @@ class App:
         self.revision += 1
         self.cache = None
         self.world.npcs.invalidate()
-        if hasattr(self, 'event_list'):
-            self.event_list.refresh()
+
+        if not self.running:
+            return
+
+        try:
+            if hasattr(self, 'event_list') and self.event_list.tree.winfo_exists():
+                self.event_list.refresh()
+        except tk.TclError:
+            pass
 
     def reload_scene(self):
         self.scene = Scene(self.root, self.project)
@@ -131,6 +152,7 @@ class App:
     def refresh_maps(self):
         self.map_box['values'] = list(self.project['maps'])
         self.map_var.set(self.world.map_id)
+
         if hasattr(self, 'object_box'):
             from editor.objects_ui import refresh_toolbar
             refresh_toolbar(self)
@@ -140,6 +162,7 @@ class App:
         if self.playing or self.job:
             self.refresh_maps()
             return
+
         self.world.map_id = self.map_var.get()
         self.world.player = Player(self.world.map['spawn'])
         self.world.dialogue = []
@@ -153,6 +176,7 @@ class App:
     def action(self, name):
         self.modal += 1
         self.keys.clear()
+
         try:
             perform(self, name)
         except Exception:
@@ -164,6 +188,7 @@ class App:
             self.keys.clear()
             self.last = time.perf_counter()
             self.invalidate()
+
             if self.running:
                 self.canvas.focus_set()
 
@@ -174,10 +199,12 @@ class App:
     def key_down(self, e):
         if e.widget != self.canvas or self.modal or self.job:
             return
+
         key = normalize(e.keysym, e.keycode)
         first = key not in self.keys
         self.keys.add(key)
         world = self.world
+
         if self.playing and world.choice is not None:
             if key == 'Escape' and world.choice_cancelable():
                 if first:
@@ -185,11 +212,13 @@ class App:
                     self.record_sample()
                 self.keys.discard('Escape')
                 return
+
             if key in ('Up', 'Down', 'w', 's'):
                 if first:
                     world.choice_step(-1 if key in ('Up', 'w') else 1)
                     self.record_sample()
                 return
+
         if first and key == 'Delete' and (not self.playing):
             self.action('delete_event')
         elif first and key in ('space', 'Return') and self.playing:
@@ -203,50 +232,72 @@ class App:
     def control_key(self, e):
         if e.widget != self.canvas or self.modal or self.job or self.playing or (self.tool.get() != 'event'):
             return None
+
         command = {67: 'copy', 86: 'paste', 68: 'duplicate'}.get(e.keycode)
         if command is None:
             return None
+
         self.event_command(command)
         return 'break'
 
     def event_command(self, name):
         if self.playing or self.job:
             return
+
         from editor import event_tools as tools
         m = self.world.map
         event = next((ev for ev in m['events'] if ev['id'] == self.selected), None)
+
         try:
             if name == 'size':
                 if event is None:
                     raise ValueError('Выберите событие одним щелчком инструментом «Событие / выбор».')
+
                 w, h = tools.size(event)
-                text = simpledialog.askstring('Размер события', 'Ширина и высота в клетках, например 3x2:', initialvalue=str(w) + 'x' + str(h), parent=self.window)
+                text = simpledialog.askstring(
+                    'Размер события',
+                    'Ширина и высота в клетках, например 3x2:',
+                    initialvalue=str(w) + 'x' + str(h),
+                    parent=self.window
+                )
+
                 if text is None:
                     return
+
                 new_w, new_h = tools.parse_size(text)
                 tools.resize(m, event, new_w, new_h)
                 self.dirty = True
                 self.status.set('Размер события: ' + str(new_w) + '×' + str(new_h) + ' клеток.')
                 self.invalidate()
                 return
+
             if name == 'copy':
                 if event is None:
                     raise ValueError('Выберите событие одним щелчком инструментом «Событие / выбор».')
+
                 self.event_clip = tools.copy_event(event)
                 self.status.set('Скопировано: ' + event.get('name', event['id']) + '. Ctrl+V — вставить.')
                 return
+
             if name == 'paste':
                 if self.event_clip is None:
                     raise ValueError('Сначала скопируйте событие (Ctrl+C).')
-                x, y = self.hover or (int(m['spawn'][0] // m['tile_size']), int(m['spawn'][1] // m['tile_size']))
+
+                x, y = self.hover or (
+                    int(m['spawn'][0] // m['tile_size']),
+                    int(m['spawn'][1] // m['tile_size'])
+                )
                 new = tools.paste(m, self.event_clip, x, y)
             else:
                 if event is None:
                     raise ValueError('Выберите событие одним щелчком инструментом «Событие / выбор».')
+
                 new = tools.duplicate(m, event)
+
         except ValueError as exc:
             messagebox.showinfo('Событие', str(exc), parent=self.window)
             return
+
         self.selected = new['id']
         self.dirty = True
         self.status.set('Создано событие «' + new.get('name', new['id']) + '» в клетке (' + str(new['x']) + ', ' + str(new['y']) + ').')
@@ -254,23 +305,40 @@ class App:
 
     def motion(self, e):
         t = self.world.map['tile_size']
-        self.hover = (math.floor((e.x / self.zoom + self.cx) / t), math.floor((e.y / self.zoom + self.cy) / t))
+        self.hover = (
+            math.floor((e.x / self.zoom + self.cx) / t),
+            math.floor((e.y / self.zoom + self.cy) / t)
+        )
 
     def release(self, e):
         drag = self.event_drag
         self.event_drag = None
+
         if drag and drag['moved']:
-            self.status.set('Размер события изменён.' if drag.get('mode') == 'resize' else 'Событие перемещено.')
+            self.status.set(
+                'Размер события изменён.'
+                if drag.get('mode') == 'resize'
+                else 'Событие перемещено.'
+            )
 
     def hit_handle(self, e):
         event = next((v for v in self.world.map['events'] if v['id'] == self.selected), None)
+
         if event is None:
             return None
+
         from editor.event_area import screen_box
         left, top, right, bottom = screen_box(self, event)
-        for name, hx, hy in (('br', right, bottom), ('tr', right, top), ('bl', left, bottom), ('tl', left, top)):
+
+        for name, hx, hy in (
+            ('br', right, bottom),
+            ('tr', right, top),
+            ('bl', left, bottom),
+            ('tl', left, top)
+        ):
             if abs(e.x - hx) <= 12 and abs(e.y - hy) <= 12:
                 return name
+
         return None
 
     def drag_event(self, x, y):
@@ -278,16 +346,21 @@ class App:
         m = self.world.map
         t = m['tile_size']
         event = next((ev for ev in m['events'] if ev['id'] == self.event_drag['id']), None)
+
         if event is None:
             return
+
         tx = math.floor(x / t) + self.event_drag['dx']
         ty = math.floor(y / t) + self.event_drag['dy']
+
         if (tx, ty) == (event['x'], event['y']):
             return
+
         try:
             tools.move(m, event, tx, ty)
         except ValueError:
             return
+
         self.event_drag['moved'] = True
         self.dirty = True
         self.invalidate()
@@ -297,31 +370,40 @@ class App:
         m = self.world.map
         t = m['tile_size']
         event = next((ev for ev in m['events'] if ev['id'] == self.event_drag['id']), None)
+
         if event is None:
             return
+
         corner = self.event_drag['corner']
         cx = math.floor(x / t)
         cy = math.floor(y / t)
         old_left, old_top, w, h = area_bounds(event)
+
         left = old_left
         top = old_top
         right = old_left + w - 1
         bottom = old_top + h - 1
+
         if corner[1] == 'l':
             left = min(max(cx, 0), event['x'])
         else:
             right = max(min(cx, m['width'] - 1), event['x'])
+
         if corner[0] == 't':
             top = min(max(cy, 0), event['y'])
         else:
             bottom = max(min(cy, m['height'] - 1), event['y'])
+
         new = (left, top, right - left + 1, bottom - top + 1)
+
         if new == (old_left, old_top, w, h):
             return
+
         try:
             tools.reshape(m, event, *new)
         except ValueError:
             return
+
         self.event_drag['moved'] = True
         self.dirty = True
         self.status.set('Размер события: ' + str(new[2]) + '×' + str(new[3]) + ' клеток.')
@@ -341,127 +423,197 @@ class App:
         t = self.world.map['tile_size']
         cx = math.floor(x / t)
         cy = math.floor(y / t)
+
         for event in sorted(self.world.map['events'], key=lambda ev: ev['y'], reverse=True):
-            pg = active_page(event, self.world.flags, self.world.self_flags, self.world.map_id + ':' + event['id']) or (event['pages'][0] if event['pages'] else None)
+            pg = active_page(
+                event,
+                self.world.flags,
+                self.world.self_flags,
+                self.world.map_id + ':' + event['id']
+            ) or (event['pages'][0] if event['pages'] else None)
+
             if not pg:
                 continue
+
             sprite, anchor = self.scene.resources.sprite(pg['profile'], pg['direction'], pg['frame'])
+
             if sprite is not None:
                 ex = (event['x'] + 0.5) * t - anchor[0]
                 ey = (event['y'] + 0.85) * t - anchor[1]
+
                 if ex <= x < ex + sprite.width and ey <= y < ey + sprite.height:
                     return (event['x'], event['y'])
+
         for event in self.world.map['events']:
             left, top, ew, eh = area_bounds(event)
+
             if (ew > 1 or eh > 1) and left <= cx < left + ew and (top <= cy < top + eh):
                 return (event['x'], event['y'])
+
         return (cx, cy)
 
     def open_event(self, e):
         if self.playing or self.job:
             return
+
         if self.tool.get() == 'object':
             from editor.object_tools import find
             from editor.objects_ui import properties
             o = find(self, e.x / self.zoom + self.cx, e.y / self.zoom + self.cy)
+
             if o is not None:
                 self.selected_object = o['id']
                 properties(self, o)
                 self.invalidate()
+
             return
+
         if self.tool.get() != 'event':
             return
+
         cx, cy = self.locate(e)
+
         if 0 <= cx < self.world.map['width'] and 0 <= cy < self.world.map['height']:
             edit_event(self, cx, cy)
             self.invalidate()
 
     def paint(self, e, erase, drag):
         self.canvas.focus_set()
+
         if self.playing or self.job:
             return
+
         x = e.x / self.zoom + self.cx
         y = e.y / self.zoom + self.cy
         m = self.world.map
         t = m['tile_size']
         cx = math.floor(x / t)
         cy = math.floor(y / t)
+
         if self.tool.get() == 'event':
             if erase:
                 return
+
             if not drag:
                 corner = self.hit_handle(e)
+
                 if corner:
-                    self.event_drag = dict(id=self.selected, mode='resize', corner=corner, moved=False)
+                    self.event_drag = dict(
+                        id=self.selected,
+                        mode='resize',
+                        corner=corner,
+                        moved=False
+                    )
                     self.status.set('Тяните голубой квадрат, чтобы изменить размер события.')
                     return
+
                 raw = (cx, cy)
                 cx, cy = self.locate(e)
-                self.selected = next((ev['id'] for ev in m['events'] if (ev['x'], ev['y']) == (cx, cy)), None)
+                self.selected = next(
+                    (ev['id'] for ev in m['events'] if (ev['x'], ev['y']) == (cx, cy)),
+                    None
+                )
                 self.event_drag = None
+
                 if self.selected:
-                    self.event_drag = dict(id=self.selected, dx=cx - raw[0], dy=cy - raw[1], moved=False)
-                self.status.set('Выбрано: ' + (self.selected or 'пустая клетка') + '. Тяните — переместить, голубые квадраты — размер, двойной щелчок — редактор.')
+                    self.event_drag = dict(
+                        id=self.selected,
+                        dx=cx - raw[0],
+                        dy=cy - raw[1],
+                        moved=False
+                    )
+
+                self.status.set(
+                    'Выбрано: ' + (self.selected or 'пустая клетка') +
+                    '. Тяните — переместить, голубые квадраты — размер, двойной щелчок — редактор.'
+                )
                 self.invalidate()
+
             elif self.event_drag:
                 if self.event_drag.get('mode') == 'resize':
                     self.resize_event(x, y)
                 else:
                     self.drag_event(x, y)
+
             return
+
         if self.tool.get() == 'object':
             from editor.object_tools import paint as paint_object
             paint_object(self, x, y, erase, drag)
             return
+
         if not (0 <= cx < m['width'] and 0 <= cy < m['height']):
             return
+
         if self.tool.get() == 'edge_free':
             from editor.free_edges import paint_free
             paint_free(self, x, y, erase)
             return
+
         if self.tool.get() == 'edge':
             from editor.passage_ui import paint
             paint(self, cx, cy, erase)
             return
+
         if self.tool.get() == 'door':
             if not drag and (not erase):
                 from editor.door_ui import create
                 create(self, cx, cy)
             return
+
         if self.tool.get() == 'lever':
             if not drag and (not erase):
                 lever(self, cx, cy)
             return
+
         if self.tool.get() == 'choice':
             if not drag and (not erase):
                 from editor.templates import dialogue_choice
                 dialogue_choice(self, cx, cy)
             return
+
         if self.tool.get() == 'spawn' and (not erase):
             m['spawn'] = [x, y]
             self.world.player = Player([x, y])
         else:
             cell = [cx, cy]
+
             if not erase and self.tool.get() == 'block':
                 if cell not in m['blocked']:
                     m['blocked'].append(cell)
             elif cell in m['blocked']:
                 m['blocked'].remove(cell)
+
         self.dirty = True
         self.invalidate()
 
     def delete_selected(self):
         if self.playing:
             return
+
         if self.tool.get() == 'object':
             from editor.objects_ui import delete_selected
             delete_selected(self)
             return
-        event = next((e for e in self.world.map['events'] if e['id'] == self.selected), None)
+
+        event = next(
+            (e for e in self.world.map['events'] if e['id'] == self.selected),
+            None
+        )
+
         if not event:
-            messagebox.showinfo('Удаление', 'Выберите событие одним щелчком инструментом «Событие / выбор».', parent=self.window)
+            messagebox.showinfo(
+                'Удаление',
+                'Выберите событие одним щелчком инструментом «Событие / выбор».',
+                parent=self.window
+            )
             return
-        if messagebox.askyesno('Удалить', 'Удалить ' + event.get('name', event['id']) + '?', parent=self.window):
+
+        if messagebox.askyesno(
+            'Удалить',
+            'Удалить ' + event.get('name', event['id']) + '?',
+            parent=self.window
+        ):
             self.world.map['events'].remove(event)
             self.selected = None
             self.dirty = True

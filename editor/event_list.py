@@ -5,6 +5,7 @@ from project.schema import active_page
 from editor.graphics_ui import preview
 from editor.event_ui import show
 
+
 class EventList:
 
     def __init__(self, a, parent):
@@ -28,6 +29,9 @@ class EventList:
         self.refresh()
 
     def refresh(self):
+        if not self.tree.winfo_exists():
+            return
+
         self.tree.delete(*self.tree.get_children())
         self.lookup = {}
         self.photos = []

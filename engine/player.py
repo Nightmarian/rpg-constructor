@@ -34,12 +34,12 @@ class Player:
     def step(self, keys, dt, size, m, settings, collisions):
         dx = int('d' in keys or 'Right' in keys) - int('a' in keys or 'Left' in keys)
         dy = int('s' in keys or 'Down' in keys) - int('w' in keys or 'Up' in keys)
-        self.moving = bool(dx or dy)
-        if not self.moving:
+        if not (dx or dy):
+            self.moving = False
             self.phase = 0.0
             return
         self.direction = (2 if dx > 0 else 1) if dx else 0 if dy > 0 else 3
-        self.phase += dt * settings['animation_fps']
+        start_x, start_y = self.x, self.y
         distance = settings['speed'] * dt
         steps = max(1, math.ceil(distance / max(1, m['tile_size'] / 4)))
         length = math.hypot(dx, dy)
@@ -52,6 +52,12 @@ class Player:
                 self.x = nx
             if not collisions or clear(m, walls, foot, self.x, self.y, self.x, ny):
                 self.y = ny
+        moved = abs(self.x - start_x) + abs(self.y - start_y) > 0.01
+        self.moving = moved
+        if moved:
+            self.phase += dt * settings['animation_fps']
+        else:
+            self.phase = 0.0
 
     def state(self):
         return dict(x=self.x, y=self.y, direction=self.direction, phase=self.phase, moving=self.moving)

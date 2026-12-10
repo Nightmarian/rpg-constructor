@@ -1,336 +1,177 @@
 {
-  "format_version": 7,
-  "start_map": "room",
+  "format_version": 8,
+  "start_map": "Комната Софки",
   "maps": {
-    "room": {
-      "width": 12,
-      "height": 8,
+    "Комната Софки": {
+      "width": 9,
+      "height": 15,
       "tile_size": 128,
-      "image": "..\\assets\\room.png",
+      "image": "D:\\Фотошопные дела\\Мини модельки\\Roomka 2.png",
       "image_size": [
-        1536,
-        1024
+        1152,
+        1920
       ],
       "spawn": [
-        570,
-        760
+        583.7215900130461,
+        1132.64547766608
       ],
-      "blocked": [],
+      "blocked": [
+        [
+          1,
+          4
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          4
+        ],
+        [
+          5,
+          4
+        ],
+        [
+          6,
+          4
+        ],
+        [
+          7,
+          4
+        ],
+        [
+          0,
+          5
+        ],
+        [
+          0,
+          6
+        ],
+        [
+          0,
+          7
+        ],
+        [
+          0,
+          8
+        ],
+        [
+          0,
+          9
+        ],
+        [
+          0,
+          10
+        ],
+        [
+          0,
+          11
+        ],
+        [
+          0,
+          12
+        ],
+        [
+          1,
+          13
+        ],
+        [
+          0,
+          13
+        ],
+        [
+          2,
+          13
+        ],
+        [
+          3,
+          13
+        ],
+        [
+          5,
+          13
+        ],
+        [
+          4,
+          14
+        ],
+        [
+          5,
+          14
+        ],
+        [
+          3,
+          14
+        ],
+        [
+          6,
+          13
+        ],
+        [
+          8,
+          13
+        ],
+        [
+          7,
+          13
+        ],
+        [
+          8,
+          12
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          5
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          6
+        ],
+        [
+          8,
+          7
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          0,
+          4
+        ]
+      ],
       "events": [
         {
-          "id": "Сосед",
-          "name": "Сосед",
-          "x": 4,
-          "y": 4,
-          "pages": [
-            {
-              "name": "Первый разговор",
-              "profile": "npc_green",
-              "frame": 0,
-              "direction": 0,
-              "trigger": "action",
-              "condition": {},
-              "commands": [
-                {
-                  "type": "text",
-                  "name": "Сосед",
-                  "text": "Привет! Теперь у события есть страницы состояний."
-                },
-                {
-                  "type": "text",
-                  "name": "Сосед",
-                  "text": "Включи рычаг справа. Дверь откроется. После разговора я запомню, что мы знакомы."
-                },
-                {
-                  "type": "self_switch",
-                  "flag": "A",
-                  "operation": "on"
-                }
-              ],
-              "movement": {
-                "mode": "route",
-                "speed": 90,
-                "delay": 0.5,
-                "repeat": true,
-                "route": [
-                  {
-                    "op": "right"
-                  },
-                  {
-                    "op": "wait",
-                    "seconds": 1
-                  },
-                  {
-                    "op": "left"
-                  },
-                  {
-                    "op": "wait",
-                    "seconds": 1
-                  }
-                ]
-              },
-              "solid": true
-            },
-            {
-              "name": "Уже знакомы",
-              "profile": "npc_green",
-              "frame": 0,
-              "direction": 0,
-              "trigger": "action",
-              "condition": {
-                "self": "A",
-                "self_value": true
-              },
-              "commands": [
-                {
-                  "type": "text",
-                  "name": "Сосед",
-                  "text": "Снова привет! Это вторая страница моего события."
-                },
-                {
-                  "type": "if",
-                  "condition": {
-                    "switch": "kitchen_open",
-                    "value": true
-                  },
-                  "then": [
-                    {
-                      "type": "text",
-                      "name": "Сосед",
-                      "text": "Проход на кухню открыт."
-                    }
-                  ],
-                  "else": [
-                    {
-                      "type": "text",
-                      "name": "Сосед",
-                      "text": "Пока заперто. Включи красный рычаг."
-                    }
-                  ]
-                }
-              ],
-              "movement": {
-                "mode": "route",
-                "speed": 90,
-                "delay": 0.5,
-                "repeat": true,
-                "route": [
-                  {
-                    "op": "right"
-                  },
-                  {
-                    "op": "wait",
-                    "seconds": 1
-                  },
-                  {
-                    "op": "left"
-                  },
-                  {
-                    "op": "wait",
-                    "seconds": 1
-                  }
-                ]
-              },
-              "solid": true
-            }
-          ]
-        },
-        {
-          "id": "Рычаг",
-          "name": "Рычаг",
+          "id": "event_86a6f43dde",
+          "name": "Видео",
           "x": 7,
-          "y": 4,
+          "y": 9,
           "pages": [
             {
-              "name": "Выключен",
-              "profile": "lever_red",
-              "frame": 0,
-              "direction": 0,
-              "trigger": "action",
-              "condition": {},
-              "commands": [
-                {
-                  "type": "switch",
-                  "flag": "kitchen_open",
-                  "operation": "on"
-                }
-              ]
-            },
-            {
-              "name": "Включён",
-              "profile": "lever_red",
-              "frame": 1,
-              "direction": 0,
-              "trigger": "action",
-              "condition": {
-                "switch": "kitchen_open",
-                "value": true
-              },
-              "commands": [
-                {
-                  "type": "switch",
-                  "flag": "kitchen_open",
-                  "operation": "off"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "id": "Дверь",
-          "name": "Дверь",
-          "x": 10,
-          "y": 4,
-          "pages": [
-            {
-              "name": "Дверь",
-              "profile": "door_wood",
-              "frame": 0,
-              "direction": 0,
-              "trigger": "action",
-              "condition": {},
-              "commands": [
-                {
-                  "type": "if",
-                  "condition": {
-                    "switch": "kitchen_open",
-                    "value": true
-                  },
-                  "then": [
-                    {
-                      "type": "transfer",
-                      "target": "kitchen",
-                      "tx": 2,
-                      "ty": 4,
-                      "direction": 2
-                    }
-                  ],
-                  "else": [
-                    {
-                      "type": "text",
-                      "name": "",
-                      "text": "Заперто. Сначала включи рычаг."
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "id": "Мира",
-          "name": "Мира",
-          "x": 5,
-          "y": 2,
-          "pages": [
-            {
-              "name": "Мира",
-              "profile": "hero_red",
-              "frame": 0,
-              "direction": 0,
-              "trigger": "action",
-              "condition": {},
-              "commands": [
-                {
-                  "type": "text",
-                  "name": "Мира",
-                  "text": "В окне изображения рычага оба состояния находятся в одном PNG. Выбери нужный кадр щелчком."
-                }
-              ]
-            }
-          ]
-        }
-      ]
-    },
-    "kitchen": {
-      "width": 12,
-      "height": 8,
-      "tile_size": 128,
-      "image": "..\\assets\\kitchen.png",
-      "image_size": [
-        1536,
-        1024
-      ],
-      "spawn": [
-        440,
-        620
-      ],
-      "blocked": [],
-      "events": [
-        {
-          "id": "Мастер",
-          "name": "Мастер",
-          "x": 6,
-          "y": 4,
-          "pages": [
-            {
-              "name": "Мастер",
-              "profile": "npc_purple",
-              "frame": 0,
-              "direction": 0,
-              "trigger": "action",
-              "condition": {},
-              "commands": [
-                {
-                  "type": "text",
-                  "name": "Мастер",
-                  "text": "Общие переключатели связывают объекты. Локальные A–D принадлежат только своему событию."
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "id": "Кнопка",
-          "name": "Кнопка",
-          "x": 9,
-          "y": 5,
-          "pages": [
-            {
-              "name": "Выкл",
+              "name": "Основное",
               "profile": "floor_button",
               "frame": 0,
-              "direction": 0,
-              "trigger": "action",
-              "condition": {},
-              "commands": [
-                {
-                  "type": "self_switch",
-                  "flag": "A",
-                  "operation": "on"
-                }
-              ]
-            },
-            {
-              "name": "Вкл",
-              "profile": "floor_button",
-              "frame": 1,
-              "direction": 0,
-              "trigger": "action",
-              "condition": {
-                "self": "A",
-                "self_value": true
-              },
-              "commands": [
-                {
-                  "type": "self_switch",
-                  "flag": "A",
-                  "operation": "off"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "id": "Выход",
-          "name": "Выход",
-          "x": 1,
-          "y": 4,
-          "pages": [
-            {
-              "name": "Выход",
-              "profile": "door_wood",
-              "frame": 1,
               "direction": 0,
               "trigger": "action",
               "condition": {
@@ -341,84 +182,87 @@
               },
               "commands": [
                 {
-                  "type": "transfer",
-                  "target": "room",
-                  "tx": 9,
-                  "ty": 4,
-                  "direction": 1
+                  "type": "show_video",
+                  "file": "D:/Записи Обски/2026-12-06 03-16-17.mp4",
+                  "transition": "fade",
+                  "duration": 0.5
                 }
               ],
               "solid": false
             }
           ]
+        },
+        {
+          "id": "event_6063485122",
+          "name": "Исчезание",
+          "x": 7,
+          "y": 11,
+          "pages": [
+            {
+              "name": "Основное",
+              "profile": "lever_brass",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "hide_hero",
+                  "seconds": 1.0
+                },
+                {
+                  "type": "and"
+                },
+                {
+                  "type": "fade_out",
+                  "seconds": 1.0
+                },
+                {
+                  "type": "wait",
+                  "seconds": 1.0
+                },
+                {
+                  "type": "show_hero",
+                  "seconds": 1.0
+                }
+              ],
+              "solid": false
+            }
+          ]
+        },
+        {
+          "id": "event_c3fc63bdf1",
+          "name": "Новое событие",
+          "x": 6,
+          "y": 6,
+          "pages": [
+            {
+              "name": "Основное",
+              "profile": "custom_7c8844934475",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [],
+              "solid": false
+            }
+          ],
+          "w": 2,
+          "h": 2,
+          "ox": 1
         }
       ],
-      "edges": [
-        [
-          9,
-          3,
-          3
-        ],
-        [
-          9,
-          2,
-          0
-        ],
-        [
-          9,
-          3,
-          1
-        ],
-        [
-          8,
-          3,
-          2
-        ],
-        [
-          9,
-          3,
-          2
-        ],
-        [
-          10,
-          3,
-          1
-        ]
-      ]
-    },
-    "training": {
-      "width": 12,
-      "height": 8,
-      "tile_size": 128,
-      "image": "..\\assets\\training.png",
-      "image_size": [
-        1536,
-        1024
-      ],
-      "spawn": [
-        600,
-        700
-      ],
-      "blocked": [
-        [
-          3,
-          1
-        ],
-        [
-          3,
-          2
-        ],
-        [
-          8,
-          1
-        ],
-        [
-          8,
-          2
-        ]
-      ],
-      "events": [],
-      "edges": []
+      "objects": []
     }
   },
   "profiles": {
@@ -561,12 +405,45 @@
         64,
         188
       ]
+    },
+    "custom_7955168c4bd6": {
+      "name": "Софка",
+      "kind": "character",
+      "file": "..\\assets\\imported\\custom_7955168c4bd6.png",
+      "frame_size": [
+        124,
+        295
+      ],
+      "counts": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "anchor": [
+        62,
+        295
+      ]
+    },
+    "custom_7c8844934475": {
+      "name": "Огонь",
+      "kind": "object",
+      "file": "..\\assets\\imported\\custom_7c8844934475.png",
+      "frame_size": [
+        512,
+        128
+      ],
+      "counts": [
+        1
+      ],
+      "anchor": [
+        256,
+        128
+      ]
     }
   },
-  "hero": "hero_blue",
-  "switches": {
-    "kitchen_open": "Доступ на кухню"
-  },
+  "hero": "custom_7955168c4bd6",
+  "switches": {},
   "speed": 240,
   "animation_fps": 10,
   "camera_zoom": 0.8,
@@ -576,5 +453,6 @@
   "output_size": [
     1920,
     1080
-  ]
+  ],
+  "object_defs": {}
 }

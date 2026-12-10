@@ -62,6 +62,8 @@ class Scene:
         self.video_cache = {}
         self.picture_cache = {}
         self.mask_cache = {}
+        self.clock = time.monotonic()
+        self.animate = False
         for mid, m in p['maps'].items():
             image = Image.open(m['image']).convert('RGB') if m.get('image') else None
             if image is not None and m.get('image_size') and (list(image.size) != m['image_size']):
@@ -154,8 +156,15 @@ class Scene:
             color = BLENDS[blend](out.crop((l, t, r, b)), color)
         out.paste(color, (l, t), alpha)
 
+    def auto_frame(self, key, frame):
+        spec = self.resources.specs.get(key)
+        fps = spec.get('auto_fps', 0) if spec else 0
+        if self.animate and fps > 0:
+            return int(self.clock * fps)
+        return frame
+
     def object(self, out, o, od, x, y, sx, sy):
-        sprite, anchor = self.resources.sprite(od['profile'], 0, od.get('frame', 0))
+        sprite, anchor = self.resources.sprite(od['profile'], 0, self.auto_frame(od['profile'], od.get('frame', 0)))
         if sprite is None:
             return
         dw = max(1, round(sprite.width * sx))
@@ -181,6 +190,8 @@ class Scene:
         size = tuple(size)
         w, h = size
         mid = state['map_id']
+        self.clock = state.get('t', time.monotonic())
+        self.animate = not editor
         m = p['maps'][mid]
         player = state['player']
         vw, vh = view or (960 / p['camera_zoom'], 540 / p['camera_zoom'])
@@ -211,7 +222,7 @@ class Scene:
                 pg = e['pages'][0] if e['pages'] else None
             if pg:
                 n = state.get('actors', {}).get(e['id'], {}) if not editor else {}
-                actors.append((n.get('y', (e['y'] + 0.85) * t), n.get('x', (e['x'] + 0.5) * t), pg['profile'], n.get('direction', pg['direction']), n.get('phase', 0) if n.get('moving', False) else pg['frame'], None, 1.0))
+                actors.append((n.get('y', (e['y'] + 0.85) * t), n.get('x', (e['x'] + 0.5) * t), pg['profile'], n.get('direction', pg['direction']), n.get('phase', 0) if n.get('moving', False) else self.auto_frame(pg['profile'], pg['frame']), None, 1.0))
         if marks:
             for cx, cy in m['blocked']:
                 d.rectangle((round((cx * t - x) * sx), round((cy * t - y) * sy), round(((cx + 1) * t - x) * sx), round(((cy + 1) * t - y) * sy)), outline=(245, 70, 70), width=2)

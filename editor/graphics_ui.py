@@ -9,7 +9,7 @@ def edit(a, p, key):
     s = p['profiles'][key]
     w = tk.Toplevel(a.window)
     w.title('Размер и опора ресурса')
-    fit_dialog(w, 620, 600)
+    fit_dialog(w, 620, 640)
     footer = ttk.Frame(w, padding=8)
     footer.pack(side='bottom', fill='x')
     scroll = ScrollPanel(w)
@@ -18,13 +18,14 @@ def edit(a, p, key):
     vars = {}
     fw, fh = s['frame_size']
     ttk.Label(content, text=s['name'] + f' — кадр {fw}×{fh} px\nНастройки общие для всех событий с этим ресурсом.').pack(padx=15, pady=10)
-    for name, title, value in [('scale', 'Масштаб (1 = исходный)', s.get('scale', 1)), ('x', 'Точка опоры X', s['anchor'][0]), ('y', 'Точка опоры Y', s['anchor'][1])]:
+    for name, title, value in [('scale', 'Масштаб (1 = исходный)', s.get('scale', 1)), ('x', 'Точка опоры X', s['anchor'][0]), ('y', 'Точка опоры Y', s['anchor'][1]), ('fps', 'Автоанимация, кадров/с (0 = выкл)', s.get('auto_fps', 0))]:
         f = ttk.Frame(content, padding=5)
         f.pack(fill='x')
-        ttk.Label(f, text=title, width=26).pack(side='left')
+        ttk.Label(f, text=title, width=32).pack(side='left')
         v = tk.StringVar(value=str(value))
         vars[name] = v
         ttk.Entry(f, textvariable=v).pack(side='left')
+    ttk.Label(content, text='Автоанимация листает кадры сама, без движения (огонь, вода, свеча).\nХодьбу NPC и героя она не заменяет.').pack(padx=10, pady=4)
     canvas = tk.Canvas(content, width=300, height=250, bg='#303643')
     canvas.pack(padx=10, pady=8)
     photos = []
@@ -34,13 +35,16 @@ def edit(a, p, key):
         scale = float(vars['scale'].get().replace(',', '.'))
         x = float(vars['x'].get().replace(',', '.'))
         y = float(vars['y'].get().replace(',', '.'))
-        if not math.isfinite(scale + x + y) or not (0.1 <= scale <= 8 and 0 <= x <= fw and (0 <= y <= fh)):
+        fps = float(vars['fps'].get().replace(',', '.') or 0)
+        if not math.isfinite(scale + x + y + fps) or not (0.1 <= scale <= 8 and 0 <= x <= fw and (0 <= y <= fh)):
             raise ValueError('Масштаб 0.1–8; опора внутри кадра')
-        return (scale, x, y)
+        if not 0 <= fps <= 60:
+            raise ValueError('Автоанимация: от 0 до 60 кадров в секунду')
+        return (scale, x, y, fps)
 
     def draw():
         try:
-            scale, x, y = values()
+            scale, x, y, fps = values()
             with Image.open(s['file']) as sheet:
                 im = sheet.convert('RGBA').crop((0, 0, fw, fh))
             z = min(280 / fw, 220 / fh)
@@ -67,8 +71,12 @@ def edit(a, p, key):
 
     def save():
         try:
-            scale, x, y = values()
+            scale, x, y, fps = values()
             s.update(scale=scale, anchor=[x, y])
+            if fps > 0:
+                s['auto_fps'] = fps
+            else:
+                s.pop('auto_fps', None)
             w.destroy()
         except ValueError as exc:
             messagebox.showerror('Размер', str(exc), parent=w)

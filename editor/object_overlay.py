@@ -4,7 +4,7 @@ from editor.object_tools import definitions, draw_order, bounds
 
 def draw(a, image):
     tool = a.tool.get() == 'object'
-    if not (tool or a.marks.get()):
+    if not (tool or a.obstacles.get()):
         return image
     z = a.zoom
     zones = object_zones(a.project, a.world.map)

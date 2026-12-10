@@ -5,6 +5,24 @@ from PIL import Image, ImageTk
 from editor.modal import wait
 from engine.resources import Resources
 
+MODE_STATIC = 'Статичный персонаж'
+MODE_CHARACTER = 'Персонаж: 4 строки ↓ ← → ↑'
+MODE_OBJECT = 'Объект: кадры в одной строке'
+MODE_ANIM = 'Анимация без движения (костёр, вода, свеча)'
+
+HINTS = {
+    MODE_STATIC: 'Одна картинка. Подойдёт для обычного персонажа без анимации ходьбы.',
+    MODE_CHARACTER: 'Лист персонажа: 4 строки (вниз, влево, вправо, вверх), в каждой строке свои кадры.',
+    MODE_OBJECT: 'Один PNG, состояния слева направо.\nНапример два кадра 96×112: лист 192×112, количество 2.',
+    MODE_ANIM: 'Для костра, воды, свечи.\nКартинка: все кадры в один ряд. Впишите только число кадров,\nразмер кадра программа посчитает сама.',
+}
+SHOW = {
+    MODE_STATIC: ('name', 'ax', 'ay'),
+    MODE_CHARACTER: ('name', 'fw', 'fh', 'counts', 'ax', 'ay'),
+    MODE_OBJECT: ('name', 'fw', 'fh', 'counts', 'ax', 'ay'),
+    MODE_ANIM: ('name', 'frames', 'fps'),
+}
+
 def import_image(a, p):
     source = filedialog.askopenfilename(parent=a.window, title='Один рисунок или лист PNG', filetypes=[('Изображения', '*.png *.webp *.jpg *.jpeg *.bmp')])
     if not source:
@@ -13,20 +31,42 @@ def import_image(a, p):
     w = tk.Toplevel(a.window)
     w.title('Добавить графику')
     values = {}
-    mode = tk.StringVar(value='Статичный персонаж')
-    ttk.Combobox(w, textvariable=mode, values=['Статичный персонаж', 'Персонаж: 4 строки ↓ ← → ↑', 'Объект: кадры в одной строке'], state='readonly', width=42).grid(row=0, column=0, columnspan=2, padx=10, pady=8)
-    fields = [('name', 'Название', 'Моя графика'), ('fw', 'Ширина кадра', image.width), ('fh', 'Высота кадра', image.height), ('counts', 'Кадров по строкам (через запятую)', '1,1,1,1'), ('ax', 'Опора X (пусто = центр)', ''), ('ay', 'Опора Y (пусто = низ)', '')]
-    for row, (key, text, value) in enumerate(fields, 1):
-        ttk.Label(w, text=text).grid(row=row, column=0, sticky='w', padx=10, pady=5)
+    holders = {}
+    mode = tk.StringVar(value=MODE_ANIM)
+    ttk.Label(w, text='Что вы добавляете?').grid(row=0, column=0, columnspan=2, padx=10, pady=(10, 0), sticky='w')
+    ttk.Combobox(w, textvariable=mode, values=[MODE_ANIM, MODE_STATIC, MODE_CHARACTER, MODE_OBJECT], state='readonly', width=46).grid(row=1, column=0, columnspan=2, padx=10, pady=8)
+    ttk.Label(w, text=f'Размер вашей картинки: {image.width} × {image.height} px').grid(row=2, column=0, columnspan=2, padx=10, pady=2, sticky='w')
+    fields = [('name', 'Название', 'Моя графика'), ('frames', 'Сколько кадров в ряду', 4), ('fps', 'Скорость, кадров в секунду', 8), ('fw', 'Ширина одного кадра', image.width), ('fh', 'Высота одного кадра', image.height), ('counts', 'Кадров по строкам (через запятую)', '1,1,1,1'), ('ax', 'Опора X (пусто = центр)', ''), ('ay', 'Опора Y (пусто = низ)', '')]
+    for row, (key, text, value) in enumerate(fields, 3):
+        label = ttk.Label(w, text=text)
+        label.grid(row=row, column=0, sticky='w', padx=10, pady=5)
         v = tk.StringVar(value=str(value))
         values[key] = v
-        ttk.Entry(w, textvariable=v, width=25).grid(row=row, column=1, padx=10, pady=5)
-    ttk.Label(w, text='Для объекта: один PNG, состояния слева направо.\nНапример два кадра 96×112: лист 192×112, количество 2.').grid(row=7, column=0, columnspan=2, pady=8)
+        entry = ttk.Entry(w, textvariable=v, width=25)
+        entry.grid(row=row, column=1, padx=10, pady=5)
+        holders[key] = (label, entry)
+    hint = ttk.Label(w, text='', justify='left', wraplength=420)
+    hint.grid(row=12, column=0, columnspan=2, padx=10, pady=8, sticky='w')
+
+    def update(*_):
+        shown = SHOW[mode.get()]
+        for key, pair in holders.items():
+            for widget in pair:
+                if key in shown:
+                    widget.grid()
+                else:
+                    widget.grid_remove()
+        hint.config(text=HINTS[mode.get()])
+    mode.trace_add('write', update)
+    update()
 
     def save():
         try:
-            static = mode.get() == 'Статичный персонаж'
-            obj = mode.get().startswith('Объект')
+            kind = mode.get()
+            static = kind == MODE_STATIC
+            anim = kind == MODE_ANIM
+            obj = kind in (MODE_OBJECT, MODE_ANIM)
+            fps = 0.0
             name = values['name'].get().strip()
             if not name:
                 raise ValueError('Введите название')
@@ -36,6 +76,19 @@ def import_image(a, p):
                 sheet = Image.new('RGBA', (fw, fh * 4))
                 for row in range(4):
                     sheet.paste(image, (0, row * fh))
+            elif anim:
+                n = int(values['frames'].get().strip())
+                if n < 1:
+                    raise ValueError('Кадров должно быть не меньше 1')
+                if image.width % n:
+                    raise ValueError(f'Ширина картинки {image.width} px не делится на {n} кадров поровну. Проверьте число кадров.')
+                fps = float(values['fps'].get().strip().replace(',', '.') or 0)
+                if not 0 <= fps <= 60:
+                    raise ValueError('Скорость: от 0 до 60 кадров в секунду')
+                fw = image.width // n
+                fh = image.height
+                counts = [n]
+                sheet = image
             else:
                 fw = int(values['fw'].get())
                 fh = int(values['fh'].get())
@@ -45,8 +98,8 @@ def import_image(a, p):
                     counts = counts[:1]
                 if len(counts) != (1 if obj else 4) or min(counts) < 1 or fw < 1 or (fh < 1) or (max(counts) * fw > image.width) or (len(counts) * fh > image.height):
                     raise ValueError('Лист не соответствует размерам/числу кадров')
-            ax = int(values['ax'].get()) if values['ax'].get().strip() else fw // 2
-            ay = int(values['ay'].get()) if values['ay'].get().strip() else fh
+            ax = int(values['ax'].get()) if values['ax'].get().strip() and not anim else fw // 2
+            ay = int(values['ay'].get()) if values['ay'].get().strip() and not anim else fh
             if not (0 <= ax <= fw and 0 <= ay <= fh):
                 raise ValueError('Опора за пределами кадра')
             key = 'custom_' + uuid.uuid4().hex[:12]
@@ -54,14 +107,17 @@ def import_image(a, p):
             folder.mkdir(exist_ok=True)
             dest = folder / (key + '.png')
             sheet.save(dest)
-            p['profiles'][key] = dict(name=name, kind='object' if obj else 'character', file=str(dest.resolve()), frame_size=[fw, fh], counts=counts, anchor=[ax, ay])
+            spec = dict(name=name, kind='object' if obj else 'character', file=str(dest.resolve()), frame_size=[fw, fh], counts=counts, anchor=[ax, ay])
+            if anim and fps > 0:
+                spec['auto_fps'] = fps
+            p['profiles'][key] = spec
             a.dirty = True
             w.destroy()
         except Exception as exc:
             a.log.exception('Import graphic')
             messagebox.showerror('Импорт', str(exc), parent=w)
-    ttk.Button(w, text='Добавить', command=save).grid(row=8, column=0, pady=10)
-    ttk.Button(w, text='Отмена', command=w.destroy).grid(row=8, column=1, pady=10)
+    ttk.Button(w, text='Добавить', command=save).grid(row=13, column=0, pady=10)
+    ttk.Button(w, text='Отмена', command=w.destroy).grid(row=13, column=1, pady=10)
     wait(a, w)
 
 def choose(a, p, current='none', direction=0, frame=0, characters_only=False):

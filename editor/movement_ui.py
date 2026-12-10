@@ -47,7 +47,7 @@ def edit(a, page):
             if c['op'] == 'wait':
                 title += ': ' + str(c.get('seconds', 1)) + ' с'
             elif c['op'] == 'random_wait':
-                title += f': {c.get('min_seconds', 1)}–{c.get('max_seconds', 3)} с'
+                title += ': ' + str(c.get('min_seconds', 1)) + '–' + str(c.get('max_seconds', 3)) + ' с'
             elif c['op'] == 'turn':
                 title += ' ' + ['↓', '←', '→', '↑'][c.get('direction', 0)]
             box.insert('end', str(i + 1) + '. ' + title)

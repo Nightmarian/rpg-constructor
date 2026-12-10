@@ -38,7 +38,7 @@ class EventList:
         a = self.a
         for i, e in enumerate(a.world.map['events'], 1):
             name = e.get('name', e['id'])
-            caption = f'{i}. {name} ({e['x']}, {e['y']})'
+            caption = f"{i}. {name} ({e['x']}, {e['y']})"
             if self.query.get().casefold() not in (caption + ' ' + e['id']).casefold():
                 continue
             pg = active_page(e, a.world.flags, a.world.self_flags, a.world.map_id + ':' + e['id']) or (e['pages'][0] if e['pages'] else None)

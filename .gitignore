@@ -1,6 +1,7 @@
 .venv/
 build/
 dist/
+build_win7/
 logs/
 recordings/
 __pycache__/

@@ -316,11 +316,11 @@
         }
       ]
     },
-    "Комната с небом": {
+    "Софиеста": {
       "width": 9,
       "height": 15,
       "tile_size": 128,
-      "image": "D:\\Фотошопные дела\\Мини модельки\\Параллакс.png",
+      "image": "D:\\Фотошопные дела\\Мини модельки\\Комната.png",
       "image_size": [
         1152,
         1920
@@ -332,14 +332,14 @@
       "blocked": [],
       "events": [
         {
-          "id": "event_3ba794d6ef",
+          "id": "event_b96b2f8530",
           "name": "Новое событие",
           "x": 7,
-          "y": 11,
+          "y": 10,
           "pages": [
             {
               "name": "Основное",
-              "profile": "lever_red",
+              "profile": "floor_button",
               "frame": 0,
               "direction": 0,
               "trigger": "action",
@@ -362,55 +362,6 @@
           ]
         }
       ],
-      "objects": [],
-      "layers": [
-        {
-          "kind": "image",
-          "id": "layer_3c4197e7",
-          "name": "Небо",
-          "file": "..\\assets\\imported\\layer_e78d97923722.png",
-          "visible": true,
-          "opacity": 1.0,
-          "blend": "normal",
-          "parallax": 1.0,
-          "scroll_x": 0.0,
-          "scroll_y": 0.0,
-          "offset_x": 269.1,
-          "offset_y": 172.0,
-          "scale": 0.7,
-          "repeat": "none",
-          "frames": 4,
-          "fps": 2.0
-        },
-        {
-          "kind": "background",
-          "id": "background",
-          "name": "Фон карты",
-          "visible": true
-        },
-        {
-          "kind": "actors",
-          "id": "actors",
-          "name": "Герой и объекты",
-          "visible": true
-        }
-      ]
-    },
-    "Софиеста": {
-      "width": 9,
-      "height": 15,
-      "tile_size": 128,
-      "image": "D:\\Фотошопные дела\\Мини модельки\\Комната.png",
-      "image_size": [
-        1152,
-        1920
-      ],
-      "spawn": [
-        576.0,
-        960.0
-      ],
-      "blocked": [],
-      "events": [],
       "objects": [],
       "layers": [
         {

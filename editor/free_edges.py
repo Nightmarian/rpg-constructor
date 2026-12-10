@@ -16,4 +16,4 @@ def paint_free(a, x, y, erase=False):
     if changed:
         a.dirty = True
         a.invalidate()
-    a.status.set(f'Граница ({cx}, {cy}), {['низ', 'лево', 'право', 'верх'][direction]}: ' + ('открыта' if erase else 'стена'))
+    a.status.set('Граница (' + str(cx) + ', ' + str(cy) + '), ' + ['низ', 'лево', 'право', 'верх'][direction] + ': ' + ('открыта' if erase else 'стена'))

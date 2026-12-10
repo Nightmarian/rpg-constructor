@@ -12,8 +12,8 @@
         1920
       ],
       "spawn": [
-        583.7215900130461,
-        1132.64547766608
+        747.5269730610939,
+        869.5236387950424
       ],
       "blocked": [
         [
@@ -236,15 +236,15 @@
           ]
         },
         {
-          "id": "event_c3fc63bdf1",
-          "name": "Новое событие",
-          "x": 6,
-          "y": 6,
+          "id": "event_ecbceca206",
+          "name": "Костер",
+          "x": 1,
+          "y": 10,
           "pages": [
             {
               "name": "Основное",
-              "profile": "custom_7c8844934475",
-              "frame": 0,
+              "profile": "custom_a8a080319214",
+              "frame": 1,
               "direction": 0,
               "trigger": "action",
               "condition": {
@@ -256,13 +256,50 @@
               "commands": [],
               "solid": false
             }
+          ]
+        },
+        {
+          "id": "event_4e5c873fa8",
+          "name": "Фон",
+          "x": 2,
+          "y": 4,
+          "pages": [
+            {
+              "name": "Основное",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "Софка",
+                  "text": "Это пустая студия"
+                }
+              ],
+              "solid": false
+            }
           ],
           "w": 2,
-          "h": 2,
+          "h": 3,
           "ox": 1
         }
       ],
-      "objects": []
+      "objects": [
+        {
+          "id": "obj_ceb4906f_19e639",
+          "def": "obj_ceb4906f",
+          "x": 271.79,
+          "y": 991.17
+        }
+      ],
+      "walls": []
     }
   },
   "profiles": {
@@ -425,20 +462,38 @@
         295
       ]
     },
-    "custom_7c8844934475": {
-      "name": "Огонь",
+    "custom_a8a080319214": {
+      "name": "Костер",
       "kind": "object",
-      "file": "..\\assets\\imported\\custom_7c8844934475.png",
+      "file": "..\\assets\\imported\\custom_a8a080319214.png",
       "frame_size": [
-        512,
+        128,
         128
+      ],
+      "counts": [
+        4
+      ],
+      "anchor": [
+        64.0,
+        128.0
+      ],
+      "auto_fps": 4.0,
+      "scale": 1.0
+    },
+    "custom_7511312713f3": {
+      "name": "Стол с фоном",
+      "kind": "object",
+      "file": "..\\assets\\imported\\custom_7511312713f3.png",
+      "frame_size": [
+        311,
+        662
       ],
       "counts": [
         1
       ],
       "anchor": [
-        256,
-        128
+        155,
+        662
       ]
     }
   },
@@ -454,5 +509,29 @@
     1920,
     1080
   ],
-  "object_defs": {}
+  "object_defs": {
+    "obj_ceb4906f": {
+      "name": "Стол с фоном",
+      "profile": "custom_7511312713f3",
+      "layer": "below",
+      "blend": "normal",
+      "opacity": 1.0,
+      "sort_offset": 0,
+      "frame": 0,
+      "zones": [
+        [
+          129.1,
+          -651.0,
+          19.3,
+          637.2
+        ],
+        [
+          -168.8,
+          -38.6,
+          314.5,
+          22.1
+        ]
+      ]
+    }
+  }
 }

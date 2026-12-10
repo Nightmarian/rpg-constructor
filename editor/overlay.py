@@ -5,8 +5,10 @@ from editor.event_area import screen_box
 def draw(a, image):
     from editor.obstacle_overlay import draw_obstacles
     from editor.object_overlay import draw as draw_objects
+    from editor.wall_tools import draw_walls
     if a.obstacles.get():
         image = draw_obstacles(a, image)
+        image = draw_walls(a, image)
     image = draw_objects(a, image)
     d = ImageDraw.Draw(image)
     font = ImageFont.truetype(str(a.root / 'assets' / 'DejaVuSans.ttf'), 13)

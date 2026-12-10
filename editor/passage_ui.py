@@ -3,18 +3,20 @@ from tkinter import ttk
 from engine.passage import VECTORS, OPPOSITE
 
 def toolbar(a):
-    bar = ttk.Frame(a.window, padding=4)
-    bar.pack(fill='x')
+    from editor.toolbar_tabs import page, install_object_toolbar
+    bar = page(a, 'Проходимость')
     ttk.Radiobutton(bar, text='Проходимость', variable=a.tool, value='edge').pack(side='left', padx=5)
     a.edge_direction = tk.StringVar(value='Вправо →')
     ttk.Combobox(bar, textvariable=a.edge_direction, values=['Вниз ↓', 'Влево ←', 'Вправо →', 'Вверх ↑'], state='readonly', width=12).pack(side='left', padx=5)
     a.edge_mode = tk.StringVar(value='Стена в обе стороны')
     ttk.Combobox(bar, textvariable=a.edge_mode, values=['Стена в обе стороны', 'Запрет выхода в одну сторону'], state='readonly', width=29).pack(side='left', padx=5)
-    ttk.Label(a.window, text='Разметка: красное × — клетка закрыта; красная линия — стена; зелёная стрелка — разрешённое направление; оранжевое — твёрдое событие.').pack(fill='x', padx=8)
     ttk.Radiobutton(bar, text='Дверь…', variable=a.tool, value='door').pack(side='left', padx=8)
-    ttk.Button(bar, text='Размер героя…', command=lambda: a.action('hero_size')).pack(side='right')
     from editor.free_edges import add_toolbar
-    add_toolbar(a)
+    add_toolbar(a, bar)
+    ttk.Button(bar, text='Размер героя…', command=lambda: a.action('hero_size')).pack(side='right')
+    from editor.wall_tools import add_toolbar as add_wall_toolbar
+    add_wall_toolbar(a)
+    install_object_toolbar()
 
 def paint(a, x, y, erase):
     direction = ['Вниз ↓', 'Влево ←', 'Вправо →', 'Вверх ↑'].index(a.edge_direction.get())

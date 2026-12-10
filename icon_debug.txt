@@ -302,3 +302,371 @@
 2026-12-10 03:42:22 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
 2026-12-10 03:42:22 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
 2026-12-10 03:42:22 | APPLY=None
+2026-12-10 20:42:57 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 20:42:57 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 20:42:57 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 20:42:57 | APPLY=None
+2026-12-10 20:42:57 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 20:42:57 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 20:42:57 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 20:42:57 | APPLY=None
+2026-12-10 20:44:42 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 20:44:42 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 20:44:42 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 20:44:42 | APPLY=None
+2026-12-10 20:44:42 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 20:44:42 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 20:44:42 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 20:44:42 | APPLY=None
+2026-12-10 20:45:22 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 20:45:22 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 20:45:22 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 20:45:22 | APPLY=None
+2026-12-10 20:45:22 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 20:45:22 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 20:45:22 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 20:45:22 | APPLY=None
+2026-12-10 20:51:09 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 20:51:09 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 20:51:09 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 20:51:09 | APPLY=None
+2026-12-10 20:51:09 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 20:51:09 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 20:51:09 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 20:51:09 | APPLY=None
+2026-12-10 20:52:31 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 20:52:31 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 20:52:31 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 20:52:31 | APPLY=None
+2026-12-10 20:52:31 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 20:52:31 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 20:52:31 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 20:52:31 | APPLY=None
+2026-12-10 20:54:47 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 20:54:47 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 20:54:47 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 20:54:47 | APPLY=None
+2026-12-10 20:54:47 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 20:54:47 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 20:54:47 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 20:54:47 | APPLY=None
+2026-12-10 20:56:23 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 20:56:23 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 20:56:23 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 20:56:23 | APPLY=None
+2026-12-10 20:56:23 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 20:56:23 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 20:56:23 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 20:56:23 | APPLY=None
+2026-12-10 20:56:47 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 20:56:47 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 20:56:47 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 20:56:47 | APPLY=None
+2026-12-10 20:56:47 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 20:56:47 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 20:56:47 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 20:56:47 | APPLY=None
+2026-12-10 21:00:44 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:00:44 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:00:44 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:00:44 | APPLY=None
+2026-12-10 21:00:44 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:00:44 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:00:44 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:00:44 | APPLY=None
+2026-12-10 21:05:37 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:05:37 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:05:37 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:05:37 | APPLY=None
+2026-12-10 21:05:37 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:05:37 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:05:37 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:05:37 | APPLY=None
+2026-12-10 21:06:06 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:06:06 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:06:06 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:06:06 | APPLY=None
+2026-12-10 21:06:06 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:06:06 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:06:06 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:06:06 | APPLY=None
+2026-12-10 21:06:47 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:06:47 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:06:47 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:06:47 | APPLY=None
+2026-12-10 21:06:47 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:06:47 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:06:47 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:06:47 | APPLY=None
+2026-12-10 21:09:57 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:09:57 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:09:57 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:09:57 | APPLY=None
+2026-12-10 21:09:57 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:09:57 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:09:57 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:09:57 | APPLY=None
+2026-12-10 21:17:18 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:17:18 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:17:18 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:17:18 | APPLY=None
+2026-12-10 21:17:18 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:17:18 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:17:18 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:17:18 | APPLY=None
+2026-12-10 21:20:31 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:20:31 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:20:31 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:20:31 | APPLY=None
+2026-12-10 21:20:31 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:20:31 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:20:31 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:20:31 | APPLY=None
+2026-12-10 21:22:22 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:22:22 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:22:22 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:22:22 | APPLY=None
+2026-12-10 21:22:22 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:22:22 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:22:22 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:22:22 | APPLY=None
+2026-12-10 21:25:33 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:25:33 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:25:33 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:25:33 | APPLY=None
+2026-12-10 21:25:33 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:25:33 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:25:33 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:25:33 | APPLY=None
+2026-12-10 21:28:57 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:28:57 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:28:57 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:28:57 | APPLY=None
+2026-12-10 21:28:57 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:28:57 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:28:57 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:28:57 | APPLY=None
+2026-12-10 21:29:15 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:29:15 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:29:15 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:29:15 | APPLY=None
+2026-12-10 21:29:15 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:29:15 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:29:15 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:29:15 | APPLY=None
+2026-12-10 21:29:42 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:29:42 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:29:42 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:29:42 | APPLY=None
+2026-12-10 21:29:42 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:29:42 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:29:42 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:29:42 | APPLY=None
+2026-12-10 21:35:53 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:35:53 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:35:53 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:35:53 | APPLY=None
+2026-12-10 21:35:53 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:35:53 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:35:53 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:35:53 | APPLY=None
+2026-12-10 21:36:10 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:36:10 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:36:10 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:36:10 | APPLY=None
+2026-12-10 21:36:10 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:36:10 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:36:10 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:36:10 | APPLY=None
+2026-12-10 21:38:44 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:38:44 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:38:44 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:38:44 | APPLY=None
+2026-12-10 21:38:44 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:38:44 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:38:44 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:38:44 | APPLY=None
+2026-12-10 21:45:20 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:45:20 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:45:20 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:45:20 | APPLY=None
+2026-12-10 21:45:20 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:45:20 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:45:20 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:45:20 | APPLY=None
+2026-12-10 21:49:57 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:49:57 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:49:57 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:49:57 | APPLY=None
+2026-12-10 21:49:57 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:49:57 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:49:57 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:49:57 | APPLY=None
+2026-12-10 21:51:24 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:51:24 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:51:24 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:51:24 | APPLY=None
+2026-12-10 21:51:24 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:51:24 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:51:24 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:51:24 | APPLY=None
+2026-12-10 21:54:37 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:54:37 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:54:37 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:54:37 | APPLY=None
+2026-12-10 21:54:37 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 21:54:37 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 21:54:37 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 21:54:37 | APPLY=None
+2026-12-10 22:09:26 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:09:26 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:09:26 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:09:26 | APPLY=None
+2026-12-10 22:09:26 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:09:26 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:09:26 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:09:26 | APPLY=None
+2026-12-10 22:10:54 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:10:54 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:10:54 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:10:54 | APPLY=None
+2026-12-10 22:10:54 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:10:54 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:10:54 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:10:54 | APPLY=None
+2026-12-10 22:11:48 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:11:48 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:11:48 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:11:48 | APPLY=None
+2026-12-10 22:11:48 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:11:48 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:11:48 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:11:48 | APPLY=None
+2026-12-10 22:12:12 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:12:12 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:12:12 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:12:12 | APPLY=None
+2026-12-10 22:12:12 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:12:12 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:12:12 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:12:12 | APPLY=None
+2026-12-10 22:13:40 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:13:40 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:13:40 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:13:40 | APPLY=None
+2026-12-10 22:13:40 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:13:40 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:13:40 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:13:40 | APPLY=None
+2026-12-10 22:16:25 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:16:25 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:16:25 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:16:25 | APPLY=None
+2026-12-10 22:16:25 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:16:25 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:16:25 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:16:25 | APPLY=None
+2026-12-10 22:21:43 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:21:43 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:21:43 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:21:43 | APPLY=None
+2026-12-10 22:21:43 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:21:43 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:21:43 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:21:43 | APPLY=None
+2026-12-10 22:23:53 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:23:53 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:23:53 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:23:53 | APPLY=None
+2026-12-10 22:23:53 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:23:53 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:23:53 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:23:53 | APPLY=None
+2026-12-10 22:24:35 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:24:35 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:24:35 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:24:35 | APPLY=None
+2026-12-10 22:24:35 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:24:35 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:24:35 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:24:35 | APPLY=None
+2026-12-10 22:25:37 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:25:37 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:25:37 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:25:37 | APPLY=None
+2026-12-10 22:25:37 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:25:37 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:25:37 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:25:37 | APPLY=None
+2026-12-10 22:26:26 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:26:26 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:26:26 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:26:26 | APPLY=None
+2026-12-10 22:26:26 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:26:26 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:26:26 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:26:26 | APPLY=None
+2026-12-10 22:35:32 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:35:32 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:35:32 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:35:32 | APPLY=None
+2026-12-10 22:35:32 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:35:32 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:35:32 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:35:32 | APPLY=None
+2026-12-10 22:37:42 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:37:42 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:37:42 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:37:42 | APPLY=None
+2026-12-10 22:37:42 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:37:42 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:37:42 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:37:42 | APPLY=None
+2026-12-10 22:38:42 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:38:42 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:38:42 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:38:42 | APPLY=None
+2026-12-10 22:38:42 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:38:42 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:38:42 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:38:42 | APPLY=None
+2026-12-10 22:39:07 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:39:07 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:39:07 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:39:07 | APPLY=None
+2026-12-10 22:39:07 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:39:07 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:39:07 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:39:07 | APPLY=None
+2026-12-10 22:40:43 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:40:43 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:40:43 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:40:43 | APPLY=None
+2026-12-10 22:40:43 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:40:43 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:40:43 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:40:43 | APPLY=None
+2026-12-10 22:43:03 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:43:03 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:43:03 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:43:03 | APPLY=None
+2026-12-10 22:43:03 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:43:03 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:43:03 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:43:03 | APPLY=None
+2026-12-10 22:44:05 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:44:05 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:44:05 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:44:05 | APPLY=None
+2026-12-10 22:44:05 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:44:05 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:44:05 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:44:05 | APPLY=None
+2026-12-10 22:48:13 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:48:13 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:48:13 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:48:13 | APPLY=None
+2026-12-10 22:48:13 | BASE=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3
+2026-12-10 22:48:13 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\Иконка exists=False
+2026-12-10 22:48:13 | CHECK=C:\Users\Nightmar\Desktop\RPG Constructor\rpg-constructor-1.2.3\иконка exists=False
+2026-12-10 22:48:13 | APPLY=None

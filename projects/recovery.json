@@ -299,7 +299,71 @@
           "y": 991.17
         }
       ],
-      "walls": []
+      "edges": [],
+      "walls": [],
+      "layers": [
+        {
+          "kind": "background",
+          "id": "background",
+          "name": "Фон карты",
+          "visible": true
+        },
+        {
+          "kind": "actors",
+          "id": "actors",
+          "name": "Герой и объекты",
+          "visible": true
+        }
+      ]
+    },
+    "Софиеста": {
+      "width": 9,
+      "height": 15,
+      "tile_size": 128,
+      "image": "D:\\Фотошопные дела\\Мини модельки\\Комната.png",
+      "image_size": [
+        1152,
+        1920
+      ],
+      "spawn": [
+        576.0,
+        960.0
+      ],
+      "blocked": [],
+      "events": [],
+      "objects": [],
+      "layers": [
+        {
+          "kind": "image",
+          "id": "layer_0ba4bf85",
+          "name": "image-1",
+          "file": "..\\assets\\imported\\layer_8d1101e1143c.png",
+          "visible": true,
+          "opacity": 1.0,
+          "blend": "normal",
+          "parallax": 1.0,
+          "scroll_x": 0.0,
+          "scroll_y": 0.0,
+          "offset_x": 202.5,
+          "offset_y": 158.1,
+          "scale": 0.8,
+          "repeat": "none",
+          "frames": 4,
+          "fps": 4.0
+        },
+        {
+          "kind": "background",
+          "id": "background",
+          "name": "Фон карты",
+          "visible": true
+        },
+        {
+          "kind": "actors",
+          "id": "actors",
+          "name": "Герой и объекты",
+          "visible": true
+        }
+      ]
     }
   },
   "profiles": {

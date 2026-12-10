@@ -73,6 +73,8 @@ class GameWindow:
         self.video = None
         self.video_active = False
         self.fullscreen = False
+        self.photo = None
+        self.photo_size = None
         width, height = a.project['output_size']
         self.window = tk.Toplevel(a.window)
         self.window.title('Игра')
@@ -83,6 +85,7 @@ class GameWindow:
         self.window.configure(bg='black')
         self.canvas = tk.Canvas(self.window, bg='black', highlightthickness=0)
         self.canvas.pack(fill='both', expand=True)
+        self.back = self.canvas.create_rectangle(0, 0, 1, 1, fill='black', outline='')
         self.item = self.canvas.create_image(0, 0, anchor='nw')
         self.bar = ttk.Frame(self.window, padding=4)
         self.bar.pack(side='bottom', fill='x')
@@ -106,14 +109,26 @@ class GameWindow:
 
     def open_screen_recorder(self):
         try:
-            subprocess.Popen(
-                [sys.executable, '--recorder'],
+            if getattr(sys, 'frozen', False):
+                command = [sys.executable, '--recorder']
+            else:
+                command = [sys.executable, str(BASE / 'main.py'), '--recorder']
+            process = subprocess.Popen(
+                command,
                 cwd=str(Path(self.a.root)),
                 creationflags=getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0)
             )
+            self.a.log.info('Screen recorder started pid=%s command=%s', process.pid, command)
+            self.window.after(1500, lambda: self.check_recorder(process))
         except Exception:
             self.a.log.exception('Screen recorder')
             messagebox.showerror('Запись экрана', 'Не удалось открыть запись экрана. Смотри журнал.', parent=self.window)
+
+    def check_recorder(self, process):
+        code = process.poll()
+        if code is not None and code != 0:
+            self.a.log.error('Screen recorder exited with code %s', code)
+            messagebox.showerror('Запись экрана', 'Запись экрана закрылась с ошибкой (код ' + str(code) + '). Запусти run_debug.bat и посмотри текст ошибки.', parent=self.window)
 
     def toggle_fullscreen(self):
         self.fullscreen = not self.fullscreen
@@ -124,6 +139,8 @@ class GameWindow:
             width, height = self.a.project['output_size']
             self.window.geometry(f'{width}x{height}')
             self.bar.pack(side='bottom', fill='x')
+        self.photo = None
+        self.photo_size = None
         self.canvas.focus_set()
 
     def play_video(self, file):
@@ -229,6 +246,17 @@ class GameWindow:
         except Exception:
             pass
 
+    def show_frame(self, frame, width, height):
+        self.canvas.coords(self.back, 0, 0, width, height)
+        self.canvas.tag_lower(self.back)
+        if self.photo is not None and self.photo_size == frame.size:
+            self.photo.paste(frame)
+        else:
+            self.photo = ImageTk.PhotoImage(frame)
+            self.photo_size = frame.size
+            self.canvas.itemconfig(self.item, image=self.photo)
+        self.canvas.coords(self.item, (width - frame.width) // 2, (height - frame.height) // 2)
+
     def tick(self):
         if not self.running or not self.window.winfo_exists():
             return
@@ -248,14 +276,9 @@ class GameWindow:
             render = (draw_w, draw_h) if draw_w <= target_w else (target_w, target_h)
             frame = self.a.scene.draw(self.a.project, self.a.world.view_state(), render)
             if frame.size != (draw_w, draw_h):
-                frame = frame.resize((draw_w, draw_h), Image.Resampling.BILINEAR)
-            if (draw_w, draw_h) == (width, height):
-                display = frame
-            else:
-                display = Image.new('RGB', (width, height), (0, 0, 0))
-                display.paste(frame, ((width - draw_w) // 2, (height - draw_h) // 2))
-            self.photo = ImageTk.PhotoImage(display)
-            self.canvas.itemconfig(self.item, image=self.photo)
+                method = Image.Resampling.NEAREST if self.fullscreen else Image.Resampling.BILINEAR
+                frame = frame.resize((draw_w, draw_h), method)
+            self.show_frame(frame, width, height)
             if self.recording:
                 self.status.set(f'ЗАПИСЬ {started - self.record_start:.1f} с | Стоп → MP4')
         except Exception:

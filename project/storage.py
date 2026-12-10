@@ -33,6 +33,9 @@ def load(path, root):
     for m in p['maps'].values():
         if m.get('image'):
             m['image'] = str((path.parent / m['image']).resolve())
+        for layer in m.get('layers', []):
+            if isinstance(layer, dict) and layer.get('file'):
+                layer['file'] = str((path.parent / layer['file']).resolve())
     if p.get('font'):
         p['font'] = str((path.parent / p['font']).resolve())
     for face in (p.get('faces') or {}).values():
@@ -74,6 +77,9 @@ def save(path, project):
     for m in p['maps'].values():
         if m.get('image'):
             m['image'] = rel(m['image'])
+        for layer in m.get('layers', []):
+            if isinstance(layer, dict) and layer.get('file'):
+                layer['file'] = rel(layer['file'])
     for spec in p['profiles'].values():
         spec['file'] = rel(spec['file'])
     if p.get('font'):

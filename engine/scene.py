@@ -1,3 +1,4 @@
+import math
 import threading
 import time
 from queue import Queue, Empty, Full
@@ -8,6 +9,7 @@ from engine.render_cache import RenderCache
 from engine.text import path
 from engine.dialogue_style import resolve, rgb
 from engine.faces import cell
+from engine.layers import stack as layer_stack
 from project.schema import active_page
 
 BIG_OBJECT = 4000000
@@ -55,6 +57,9 @@ class Scene:
         self.root = root
         self.resources = Resources(p['profiles'])
         self.backgrounds = {}
+        self.bg_alpha = {}
+        self.bg_scaled = {}
+        self.layer_cache = {}
         self.fonts = {}
         self.face_cache = {}
         self.cache = RenderCache()
@@ -65,9 +70,14 @@ class Scene:
         self.clock = time.monotonic()
         self.animate = False
         for mid, m in p['maps'].items():
-            image = Image.open(m['image']).convert('RGB') if m.get('image') else None
+            raw = Image.open(m['image']) if m.get('image') else None
+            image = raw.convert('RGB') if raw is not None else None
             if image is not None and m.get('image_size') and (list(image.size) != m['image_size']):
                 raise ValueError('Background dimensions changed: ' + mid)
+            if raw is not None and ('A' in raw.getbands() or 'transparency' in raw.info):
+                rgba = raw.convert('RGBA')
+                if rgba.getchannel('A').getextrema()[0] < 255:
+                    self.bg_alpha[mid] = rgba
             self.backgrounds[mid] = image
         ImageFont.truetype(path(root, p), int(p['font_size']))
 
@@ -163,14 +173,7 @@ class Scene:
             return int(self.clock * fps)
         return frame
 
-    def object(self, out, o, od, x, y, sx, sy):
-        sprite, anchor = self.resources.sprite(od['profile'], 0, self.auto_frame(od['profile'], od.get('frame', 0)))
-        if sprite is None:
-            return
-        dw = max(1, round(sprite.width * sx))
-        dh = max(1, round(sprite.height * sy))
-        left = round((o['x'] - x - anchor[0]) * sx)
-        top = round((o['y'] - y - anchor[1]) * sy)
+    def put(self, out, sprite, left, top, dw, dh, opacity=1.0, blend='normal'):
         l = max(0, left)
         t = max(0, top)
         r = min(out.width, left + dw)
@@ -184,13 +187,137 @@ class Scene:
             box = ((l - left) * sprite.width / dw, (t - top) * sprite.height / dh, (r - left) * sprite.width / dw, (b - top) * sprite.height / dh)
             piece = sprite.transform((r - l, b - t), Image.Transform.EXTENT, box, Image.Resampling.NEAREST)
             px, py = l, t
-        self.blit(out, piece, px, py, od.get('opacity', 1.0), od.get('blend', 'normal'))
+        self.blit(out, piece, px, py, opacity, blend)
+
+    def object(self, out, o, od, x, y, sx, sy):
+        sprite, anchor = self.resources.sprite(od['profile'], 0, self.auto_frame(od['profile'], od.get('frame', 0)))
+        if sprite is None:
+            return
+        dw = max(1, round(sprite.width * sx))
+        dh = max(1, round(sprite.height * sy))
+        left = round((o['x'] - x - anchor[0]) * sx)
+        top = round((o['y'] - y - anchor[1]) * sy)
+        self.put(out, sprite, left, top, dw, dh, od.get('opacity', 1.0), od.get('blend', 'normal'))
+
+    def layer_frames(self, layer):
+        n = max(1, int(layer.get('frames', 1)))
+        key = (layer.get('file'), n)
+        if key not in self.layer_cache:
+            try:
+                source = Image.open(layer['file'])
+                if getattr(source, 'is_animated', False) and n == 1:
+                    frames = []
+                    durations = []
+                    for index in range(source.n_frames):
+                        source.seek(index)
+                        frames.append(source.convert('RGBA'))
+                        durations.append(max(0.02, source.info.get('duration', 100) / 1000))
+                else:
+                    sheet = source.convert('RGBA')
+                    fw = max(1, sheet.width // n)
+                    frames = [sheet.crop((i * fw, 0, (i + 1) * fw, sheet.height)) for i in range(n)]
+                    durations = None
+                self.layer_cache[key] = (frames, durations)
+            except Exception:
+                self.layer_cache[key] = None
+        return self.layer_cache[key]
+
+    def layer_frame(self, layer, frames, durations):
+        if len(frames) == 1:
+            return frames[0]
+        if durations:
+            position = self.clock % sum(durations)
+            passed = 0.0
+            for frame, duration in zip(frames, durations):
+                passed += duration
+                if position < passed:
+                    return frame
+            return frames[-1]
+        fps = max(0.1, float(layer.get('fps', 8)))
+        return frames[int(self.clock * fps) % len(frames)]
+
+    def draw_layer(self, out, layer, x, y, sx, sy):
+        if layer.get('kind') != 'image' or not layer.get('visible', True):
+            return
+        data = self.layer_frames(layer)
+        if data is None:
+            return
+        frames, durations = data
+        frame = self.layer_frame(layer, frames, durations)
+        scale = max(0.01, float(layer.get('scale', 1.0)))
+        tile_w = frame.width * scale * sx
+        tile_h = frame.height * scale * sy
+        if tile_w < 2 or tile_h < 2:
+            return
+        k = float(layer.get('parallax', 1.0))
+        t = self.clock
+        px = (layer.get('offset_x', 0.0) + layer.get('scroll_x', 0.0) * t - x * k) * sx
+        py = (layer.get('offset_y', 0.0) + layer.get('scroll_y', 0.0) * t - y * k) * sy
+        repeat = layer.get('repeat', 'none')
+        rx = repeat in ('x', 'both')
+        ry = repeat in ('y', 'both')
+        if rx:
+            px = px % tile_w - tile_w
+        if ry:
+            py = py % tile_h - tile_h
+        cols = max(1, math.ceil((out.width - px) / tile_w)) if rx else 1
+        rows = max(1, math.ceil((out.height - py) / tile_h)) if ry else 1
+        if cols * rows > 400:
+            return
+        opacity = max(0.0, min(1.0, float(layer.get('opacity', 1.0))))
+        blend = layer.get('blend', 'normal')
+        for row in range(rows):
+            top = round(py + row * tile_h)
+            dh = max(1, round(py + (row + 1) * tile_h) - top)
+            for col in range(cols):
+                left = round(px + col * tile_w)
+                dw = max(1, round(px + (col + 1) * tile_w) - left)
+                self.put(out, frame, left, top, dw, dh, opacity, blend)
+
+    def alpha_background(self, mid, sx, sy):
+        key = (mid, round(sx, 4), round(sy, 4))
+        if key not in self.bg_scaled:
+            if len(self.bg_scaled) >= 3:
+                self.bg_scaled.clear()
+            rgba = self.bg_alpha[mid]
+            tw = max(1, round(rgba.width * sx))
+            th = max(1, round(rgba.height * sy))
+            if tw * th > 12000000:
+                self.bg_scaled[key] = None
+            else:
+                self.bg_scaled[key] = rgba.resize((tw, th), Image.Resampling.NEAREST)
+        return self.bg_scaled[key]
+
+    def compose_below(self, mid, size, box, stack, x, y, sx, sy):
+        out = Image.new('RGB', size, (34, 38, 46))
+        for layer in stack:
+            if not layer.get('visible', True):
+                continue
+            if layer['kind'] == 'background':
+                im = self.backgrounds[mid]
+                if im is None:
+                    continue
+                rgba = self.bg_alpha.get(mid)
+                if rgba is None:
+                    out.paste(self.cache.background(im, mid, size, box), (0, 0))
+                else:
+                    scaled = self.alpha_background(mid, sx, sy)
+                    if scaled is not None:
+                        left = round(x * sx)
+                        top = round(y * sy)
+                        piece = scaled.crop((left, top, left + size[0], top + size[1]))
+                    else:
+                        piece = rgba.transform(size, Image.Transform.EXTENT, box, Image.Resampling.NEAREST)
+                    self.blit(out, piece, 0, 0)
+            else:
+                self.draw_layer(out, layer, x, y, sx, sy)
+        return out
 
     def draw(self, p, state, size=(960, 540), origin=None, view=None, grid=False, marks=False, editor=False):
         size = tuple(size)
         w, h = size
         mid = state['map_id']
-        self.clock = state.get('t', time.monotonic())
+        self.clock = 0.0 if editor else state.get('t', time.monotonic())
         self.animate = not editor
         m = p['maps'][mid]
         player = state['player']
@@ -201,8 +328,17 @@ class Scene:
         sy = h / vh
         x = round(x * sx) / sx
         y = round(y * sy) / sy
+        box = (x, y, x + vw, y + vh)
+        stack = layer_stack(m)
+        split = next((i for i, l in enumerate(stack) if l['kind'] == 'actors'), len(stack))
+        below = stack[:split]
+        above = [l for l in stack[split + 1:] if l['kind'] == 'image']
         im = self.backgrounds[mid]
-        out = self.cache.background(im, mid, size, (x, y, x + vw, y + vh)) if im is not None else Image.new('RGB', size, (34, 38, 46))
+        plain = len(below) == 1 and below[0]['kind'] == 'background' and below[0].get('visible', True) and mid not in self.bg_alpha
+        if plain:
+            out = self.cache.background(im, mid, size, box) if im is not None else Image.new('RGB', size, (34, 38, 46))
+        else:
+            out = self.compose_below(mid, size, box, below, x, y, sx, sy)
         d = ImageDraw.Draw(out)
         t = m['tile_size']
         layers = {'below': [], 'normal': [], 'above': []}
@@ -260,6 +396,8 @@ class Scene:
                 self.blit(out, sprite, left, top, alpha)
         for _, o, od in layers['above']:
             self.object(out, o, od, x, y, sx, sy)
+        for layer in above:
+            self.draw_layer(out, layer, x, y, sx, sy)
         fade = min(1.0, max(0.0, state.get('fade', 0.0))) if not editor else 0.0
         if fade:
             out = out.point([round(v * (1 - fade)) for v in range(256)] * 3)

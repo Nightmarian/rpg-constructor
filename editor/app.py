@@ -111,6 +111,10 @@ class App:
         self.canvas.bind('<B3-Motion>', lambda e: self.paint(e, True, True))
         self.canvas.bind('<Double-1>', self.open_event)
         self.canvas.bind('<MouseWheel>', self.wheel)
+        from editor.layer_drag import install as install_layer_drag
+        install_layer_drag(self)
+
+        
 
         self.window.bind('<KeyPress>', self.key_down)
         self.window.bind('<Control-KeyPress>', self.control_key)

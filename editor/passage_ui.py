@@ -16,6 +16,8 @@ def toolbar(a):
     ttk.Button(bar, text='Размер героя…', command=lambda: a.action('hero_size')).pack(side='right')
     from editor.wall_tools import add_toolbar as add_wall_toolbar
     add_wall_toolbar(a)
+    from editor.layers_ui import add_toolbar as add_layers_toolbar
+    add_layers_toolbar(a)
     install_object_toolbar()
 
 def paint(a, x, y, erase):

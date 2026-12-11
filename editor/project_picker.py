@@ -1,4 +1,6 @@
 import json
+import os
+import sys
 import tkinter as tk
 from pathlib import Path
 from tkinter import ttk, filedialog, messagebox
@@ -8,7 +10,11 @@ MAX_RECENT = 8
 
 
 def _recent_path(root):
-    return root / 'projects' / RECENT
+    if getattr(sys, 'frozen', False):
+        base = Path(os.environ.get('APPDATA') or Path.home()) / 'RPG-Constructor'
+    else:
+        base = root / 'projects'
+    return base / RECENT
 
 
 def load_recent(root):
@@ -28,6 +34,7 @@ def remember(root, path):
             if Path(item) != path:
                 items.append(str(item))
         path.parent.mkdir(parents=True, exist_ok=True)
+        _recent_path(root).parent.mkdir(parents=True, exist_ok=True)
         _recent_path(root).write_text(json.dumps(items[:MAX_RECENT], ensure_ascii=False, indent=2), encoding='utf-8')
     except Exception:
         pass

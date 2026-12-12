@@ -33,6 +33,8 @@ def check_definition(key, d, p):
         raise ValueError('Invalid object opacity: ' + key)
     if not number(d.get('sort_offset', 0), -LIMIT, LIMIT):
         raise ValueError('Invalid object sort offset: ' + key)
+    if not number(d.get('z', 0), -1000, 1000):
+        raise ValueError('Invalid object layer order: ' + key)
     if not isinstance(d.get('name', ''), str):
         raise ValueError('Invalid object name: ' + key)
     zones = d.get('zones', [])
@@ -60,3 +62,5 @@ def check(p):
                 raise ValueError('Missing object definition: ' + mid)
             if not number(o.get('x'), -LIMIT, LIMIT) or not number(o.get('y'), -LIMIT, LIMIT):
                 raise ValueError('Invalid object position: ' + mid)
+            if not number(o.get('sort_offset', 0), -LIMIT, LIMIT):
+                raise ValueError('Invalid object sort offset: ' + mid)

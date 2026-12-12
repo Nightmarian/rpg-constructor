@@ -13,6 +13,11 @@ from engine.layers import stack as layer_stack
 from project.schema import active_page
 
 BIG_OBJECT = 4000000
+ZDEFAULT = {'below': -100, 'normal': 0, 'above': 100}
+
+def z_of(od):
+    z = od.get('z')
+    return z if z is not None else ZDEFAULT.get(od.get('layer', 'normal'), 0)
 BLENDS = {'multiply': ImageChops.multiply, 'screen': ImageChops.screen, 'add': ImageChops.add}
 
 class VideoBuffer:
@@ -341,16 +346,13 @@ class Scene:
             out = self.compose_below(mid, size, box, below, x, y, sx, sy)
         d = ImageDraw.Draw(out)
         t = m['tile_size']
-        layers = {'below': [], 'normal': [], 'above': []}
         defs = p.get('object_defs', {})
+        objs = []
         for o in m.get('objects', []):
             od = defs.get(o['def'])
             if od is not None:
-                layers.get(od.get('layer', 'normal'), layers['normal']).append((o['y'] + od.get('sort_offset', 0), o, od))
-        for layer in layers.values():
-            layer.sort(key=lambda item: item[0])
-        for _, o, od in layers['below']:
-            self.object(out, o, od, x, y, sx, sy)
+                objs.append((o['y'] + od.get('sort_offset', 0) + o.get('sort_offset', 0), o, od))
+        objs.sort(key=lambda item: (z_of(item[2]), item[0]))
         actors = []
         for e in m['events']:
             pg = active_page(e, state['flags'], state['self_flags'], mid + ':' + e['id'])
@@ -369,8 +371,6 @@ class Scene:
             for cy in range(max(0, int(y // t)), min(m['height'], int((y + vh) // t) + 1) + 1):
                 yy = round((cy * t - y) * sy)
                 d.line((0, yy, w, yy), fill=(100, 130, 150))
-        for sort_y, o, od in layers['normal']:
-            actors.append((sort_y, o['x'], 'none', 0, 0, (o, od), 1.0))
         if editor:
             hero_alpha = 1.0
         elif state.get('hero_hidden', False):
@@ -379,13 +379,11 @@ class Scene:
             hero_alpha = min(1.0, max(0.0, state.get('hero_alpha', 1.0)))
         if hero_alpha > 0:
             actors.append((player['y'], player['x'], p['hero'], player['direction'], player['phase'] if player['moving'] else 0, None, hero_alpha))
-        for ay, ax, key, direction, frame, obj, alpha in sorted(actors, key=lambda a: a[0]):
-            if obj is not None:
-                self.object(out, obj[0], obj[1], x, y, sx, sy)
-                continue
+
+        def draw_actor(ay, ax, key, direction, frame, alpha):
             sprite, anchor = self.resources.sprite(key, direction, frame)
             if sprite is None:
-                continue
+                return
             sw, sh = sprite.size
             sprite = self.cache.sprite(sprite, (max(1, round(sw * sx)), max(1, round(sh * sy))))
             left = round((ax - x - anchor[0]) * sx)
@@ -394,8 +392,48 @@ class Scene:
                 out.paste(sprite, (left, top), sprite)
             else:
                 self.blit(out, sprite, left, top, alpha)
-        for _, o, od in layers['above']:
-            self.object(out, o, od, x, y, sx, sy)
+        queue = sorted(actors, key=lambda a: a[0])
+        done = [False] * len(objs)
+
+        def over(item, ay):
+            layer = item[2].get('layer', 'normal')
+            return layer == 'above' or (layer == 'normal' and item[0] > ay)
+
+        def actor_box(ay, ax, key, direction, frame):
+            sprite, anchor = self.resources.sprite(key, direction, frame)
+            if sprite is None:
+                return None
+            left = round((ax - x - anchor[0]) * sx)
+            top = round((ay - y - anchor[1]) * sy)
+            return (left, top, left + max(1, round(sprite.width * sx)), top + max(1, round(sprite.height * sy)))
+
+        def object_box(item):
+            o, od = item[1], item[2]
+            sprite, anchor = self.resources.sprite(od['profile'], 0, self.auto_frame(od['profile'], od.get('frame', 0)))
+            if sprite is None:
+                return None
+            left = round((o['x'] - x - anchor[0]) * sx)
+            top = round((o['y'] - y - anchor[1]) * sy)
+            return (left, top, left + max(1, round(sprite.width * sx)), top + max(1, round(sprite.height * sy)))
+
+        def touches(first_box, second_box):
+            if first_box is None or second_box is None:
+                return False
+            return first_box[0] < second_box[2] and second_box[0] < first_box[2] and first_box[1] < second_box[3] and second_box[1] < first_box[3]
+        for actor in queue:
+            ay, ax, key, direction, frame, _, alpha = actor
+            first = next((i for i, item in enumerate(objs) if not done[i] and over(item, ay)), len(objs))
+            hero_box = actor_box(ay, ax, key, direction, frame)
+            for i, item in enumerate(objs):
+                if done[i]:
+                    continue
+                if i < first or (not over(item, ay) and touches(hero_box, object_box(item))):
+                    self.object(out, item[1], item[2], x, y, sx, sy)
+                    done[i] = True
+            draw_actor(ay, ax, key, direction, frame, alpha)
+        for i, item in enumerate(objs):
+            if not done[i]:
+                self.object(out, item[1], item[2], x, y, sx, sy)
         for layer in above:
             self.draw_layer(out, layer, x, y, sx, sy)
         fade = min(1.0, max(0.0, state.get('fade', 0.0))) if not editor else 0.0

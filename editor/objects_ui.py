@@ -6,14 +6,17 @@ from pathlib import Path
 from tkinter import ttk, filedialog, messagebox, simpledialog
 from PIL import Image, ImageTk
 from editor.modal import wait
-from editor.object_tools import definitions, current, remove, title
+from editor.object_tools import definitions, current, remove, title, reorder, mark, z_of
 from editor.scroll_panel import ScrollPanel, fit_dialog
 
 LAYERS = [('below', 'Под героем'), ('normal', 'Как герой (по высоте Y)'), ('above', 'Над героем')]
 SHORT = {'below': 'под героем', 'normal': 'как герой', 'above': 'над героем'}
+RANK = {'below': 0, 'normal': 1, 'above': 2}
 BLENDS = [('normal', 'Обычное'), ('multiply', 'Умножение (тени, затемнение)'), ('screen', 'Экран (свет, осветление)'), ('add', 'Сложение (яркое свечение)')]
 MAX_PIXELS = 36000000
 MAX_ZONES = 32
+CW = 620
+CH = 620
 
 def object_profiles(p):
     return [(k, s) for k, s in p['profiles'].items() if s['kind'] == 'object']
@@ -82,7 +85,7 @@ def manage(a):
     defs = definitions(p)
     w = tk.Toplevel(a.window)
     w.title('Библиотека объектов')
-    fit_dialog(w, 940, 720)
+    fit_dialog(w, 1500, 900)
     keys = []
     gfx_keys = []
     state = {'loading': False}
@@ -128,10 +131,10 @@ def manage(a):
     ttk.Label(opacity_row, textvariable=percent, width=7).pack(side='left', padx=6)
     ttk.Label(form, text='Смещение порядка (px)').grid(row=6, column=0, sticky='w', pady=4)
     ttk.Spinbox(form, from_=-5000, to=5000, increment=8, textvariable=v_sort, width=8).grid(row=6, column=1, sticky='w', pady=4)
-    ttk.Label(form, wraplength=520, justify='left', text='«Как герой»: герой проходит перед объектом, когда стоит ниже его основания, и за ним, когда выше. Смещение сдвигает эту границу: больше — объект чаще закрывает героя.').grid(row=7, column=0, columnspan=3, sticky='w', pady=4)
+    ttk.Label(form, wraplength=520, justify='left', text='«Как герой»: герой проходит перед объектом, когда стоит ниже его основания, и за ним, когда выше. Смещение сдвигает эту границу: больше — объект чаще закрывает героя. Порядок объектов друг над другом задают кнопки «Выше» и «Ниже» под списком: верхний в списке рисуется поверх нижних, независимо от слоя. Слой («Под героем» / «Как герой» / «Над героем») определяет только положение относительно героя и NPC.').grid(row=7, column=0, columnspan=3, sticky='w', pady=4)
     ttk.Label(form, wraplength=520, justify='left', text='Столкновение: тяните мышью по картинке, чтобы нарисовать красный прямоугольник — сюда герой и NPC не зайдут. Правая кнопка — удалить прямоугольник. Жёлтый крест — точка опоры (ноги). Без прямоугольников объект проходимый. В редакторе включите «Проверять препятствия», чтобы проверить.').grid(row=8, column=0, columnspan=3, sticky='w', pady=4)
-    canvas = tk.Canvas(form, width=300, height=260, bg='#303643', highlightthickness=0)
-    canvas.grid(row=9, column=0, columnspan=3, pady=4)
+    canvas = tk.Canvas(form, width=CW, height=CH, bg='#303643', highlightthickness=0)
+    canvas.grid(row=0, column=3, rowspan=11, padx=14, pady=4, sticky='n')
 
     def selected():
         picked = box.curselection()
@@ -139,7 +142,7 @@ def manage(a):
 
     def caption(key):
         od = defs[key]
-        return (od.get('name') or key) + '  [' + SHORT.get(od.get('layer', 'normal'), '') + ']'
+        return (od.get('name') or key) + '  [' + SHORT.get(od.get('layer', 'normal'), '') + ', слой ' + str(z_of(od)) + ']'
 
     def preview():
         canvas.delete('all')
@@ -156,12 +159,13 @@ def manage(a):
         frame = max(0, min(spec['counts'][0] - 1, od.get('frame', 0)))
         with Image.open(spec['file']) as sheet:
             image = sheet.crop((frame * fw, 0, (frame + 1) * fw, fh)).convert('RGBA')
-        zoom = min(4, 280 / (fw * scale), 240 / (fh * scale))
+        zoom = min(8, CW * 0.6 / (fw * scale), CH * 0.6 / (fh * scale))
         image = image.resize((max(1, round(fw * scale * zoom)), max(1, round(fh * scale * zoom))), Image.Resampling.NEAREST)
         photos[:] = [ImageTk.PhotoImage(image)]
-        ox = (300 - image.width) // 2
-        oy = (260 - image.height) // 2
+        ox = (CW - image.width) // 2
+        oy = (CH - image.height) // 2
         canvas.create_image(ox, oy, anchor='nw', image=photos[0])
+        canvas.create_rectangle(ox, oy, ox + image.width, oy + image.height, outline='#6b7a90', dash=(4, 4))
         ax = spec['anchor'][0] * scale
         ay = spec['anchor'][1] * scale
         geo.update(ox=ox, oy=oy, z=zoom, ax=ax, ay=ay, scale=scale, fw=fw, fh=fh)
@@ -297,7 +301,7 @@ def manage(a):
         preview()
 
     def fill_list(choose=None):
-        keys[:] = list(defs)
+        keys[:] = sorted(defs, key=lambda k: -z_of(defs[k]))
         box.delete(0, 'end')
         for key in keys:
             box.insert('end', caption(key))
@@ -307,12 +311,39 @@ def manage(a):
             box.selection_set(0)
         load()
 
+    def shift(direction):
+        key = selected()
+        if key is None:
+            return
+        pos = keys.index(key)
+        other = pos - direction
+        if not 0 <= other < len(keys):
+            messagebox.showinfo('Порядок', 'Этот объект уже ' + ('самый верхний' if direction > 0 else 'самый нижний') + ' в списке.', parent=w)
+            return
+        order = list(keys)
+        order[pos], order[other] = order[other], order[pos]
+        for index, k in enumerate(order):
+            defs[k]['z'] = len(order) - 1 - index
+        a.dirty = True
+        fill_list(key)
+        a.invalidate()
+
+    def reset_order():
+        if not messagebox.askyesno('Порядок', 'Сбросить порядок? Объекты снова будут упорядочены по слою («Под героем» / «Как герой» / «Над героем») и по высоте Y.', parent=w):
+            return
+        for od in defs.values():
+            od.pop('z', None)
+        a.dirty = True
+        fill_list(selected())
+        a.invalidate()
+
     def new_from_picture():
         graphic = add_picture(a, w)
         if graphic is None:
             return
         key = 'obj_' + uuid.uuid4().hex[:8]
-        defs[key] = dict(name=p['profiles'][graphic]['name'], profile=graphic, layer='normal', blend='normal', opacity=1.0, sort_offset=0, frame=0, zones=[])
+        top = max((z_of(d) for d in defs.values()), default=-1) + 1
+        defs[key] = dict(name=p['profiles'][graphic]['name'], profile=graphic, layer='normal', blend='normal', opacity=1.0, sort_offset=0, frame=0, zones=[], z=min(1000, top))
         a.dirty = True
         fill_list(key)
 
@@ -363,6 +394,9 @@ def manage(a):
         a.tool.set('object')
         w.destroy()
 
+    ttk.Button(buttons, text='▲ Выше (поверх остальных)', command=lambda: shift(1)).pack(fill='x', pady=2)
+    ttk.Button(buttons, text='▼ Ниже (под остальными)', command=lambda: shift(-1)).pack(fill='x', pady=2)
+    ttk.Button(buttons, text='Сбросить порядок (по Y)', command=reset_order).pack(fill='x', pady=2)
     ttk.Button(buttons, text='Новый из картинки…', command=new_from_picture).pack(fill='x', pady=2)
     ttk.Button(buttons, text='Копия', command=duplicate).pack(fill='x', pady=2)
     ttk.Button(buttons, text='Удалить', command=delete).pack(fill='x', pady=2)
@@ -443,3 +477,22 @@ def delete_selected(a):
         remove(a, o)
         a.dirty = True
         a.invalidate()
+
+def reorder_selected(a, mode):
+    o = current(a)
+    if o is None:
+        messagebox.showinfo('Порядок', 'Сначала выберите объект щелчком инструментом «Объект».', parent=a.window)
+        return
+    defs = definitions(a.project)
+    order = sorted(defs, key=lambda k: -z_of(defs[k]))
+    key = o['def']
+    pos = order.index(key)
+    target = {'up': pos - 1, 'down': pos + 1, 'top': 0, 'bottom': len(order) - 1}.get(mode)
+    if target is None or target == pos or not 0 <= target < len(order):
+        a.status.set('«' + title(a, o) + '» уже ' + ('самый верхний' if mode in ('up', 'top') else 'самый нижний') + ' в списке библиотеки.')
+        return
+    order.insert(target, order.pop(pos))
+    for index, k in enumerate(order):
+        defs[k]['z'] = len(order) - 1 - index
+    mark(a)
+    a.status.set('Порядок изменён: «' + title(a, o) + '» теперь ' + str(target + 1) + '-й сверху из ' + str(len(order)) + ' (так же в библиотеке объектов).')

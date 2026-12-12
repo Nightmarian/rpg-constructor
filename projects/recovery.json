@@ -1,35 +1,39 @@
 {
   "format_version": 8,
-  "start_map": "Комната Софки",
+  "start_map": "Комната",
   "maps": {
-    "Комната Софки": {
+    "Комната": {
       "width": 9,
       "height": 15,
       "tile_size": 128,
-      "image": "D:\\Фотошопные дела\\Мини модельки\\Roomka 2.png",
+      "image": "D:\\Фотошопные дела\\Мини модельки\\Комната\\Комната.png",
       "image_size": [
         1152,
         1920
       ],
       "spawn": [
-        747.5269730610939,
-        869.5236387950424
+        581.4504182359196,
+        1309.3963238655638
       ],
       "blocked": [
         [
-          1,
-          4
-        ],
-        [
-          2,
-          4
+          5,
+          14
         ],
         [
           3,
-          4
+          14
         ],
         [
           4,
+          14
+        ],
+        [
+          3,
+          13
+        ],
+        [
+          7,
           4
         ],
         [
@@ -41,8 +45,52 @@
           4
         ],
         [
-          7,
+          4,
           4
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          1,
+          4
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          2,
+          13
+        ],
+        [
+          1,
+          13
+        ],
+        [
+          0,
+          13
+        ],
+        [
+          0,
+          12
+        ],
+        [
+          0,
+          10
+        ],
+        [
+          0,
+          11
+        ],
+        [
+          0,
+          9
+        ],
+        [
+          0,
+          8
         ],
         [
           0,
@@ -58,62 +106,14 @@
         ],
         [
           0,
-          8
-        ],
-        [
-          0,
-          9
-        ],
-        [
-          0,
-          10
-        ],
-        [
-          0,
-          11
-        ],
-        [
-          0,
-          12
-        ],
-        [
-          1,
-          13
-        ],
-        [
-          0,
-          13
-        ],
-        [
-          2,
-          13
-        ],
-        [
-          3,
-          13
+          4
         ],
         [
           5,
           13
-        ],
-        [
-          4,
-          14
-        ],
-        [
-          5,
-          14
-        ],
-        [
-          3,
-          14
         ],
         [
           6,
-          13
-        ],
-        [
-          8,
           13
         ],
         [
@@ -122,7 +122,15 @@
         ],
         [
           8,
+          13
+        ],
+        [
+          8,
           12
+        ],
+        [
+          8,
+          11
         ],
         [
           8,
@@ -130,19 +138,11 @@
         ],
         [
           8,
+          9
+        ],
+        [
+          8,
           8
-        ],
-        [
-          8,
-          5
-        ],
-        [
-          8,
-          4
-        ],
-        [
-          8,
-          6
         ],
         [
           8,
@@ -150,207 +150,63 @@
         ],
         [
           8,
-          9
+          6
         ],
         [
           8,
-          11
+          5
         ],
         [
-          0,
+          8,
           4
         ]
       ],
-      "events": [
-        {
-          "id": "event_86a6f43dde",
-          "name": "Видео",
-          "x": 7,
-          "y": 9,
-          "pages": [
-            {
-              "name": "Основное",
-              "profile": "floor_button",
-              "frame": 0,
-              "direction": 0,
-              "trigger": "action",
-              "condition": {
-                "switch": "",
-                "value": true,
-                "self": "",
-                "self_value": true
-              },
-              "commands": [
-                {
-                  "type": "show_video",
-                  "file": "D:/Записи Обски/2026-12-06 03-16-17.mp4",
-                  "transition": "fade",
-                  "duration": 0.5
-                }
-              ],
-              "solid": false
-            }
-          ]
-        },
-        {
-          "id": "event_6063485122",
-          "name": "Исчезание",
-          "x": 7,
-          "y": 11,
-          "pages": [
-            {
-              "name": "Основное",
-              "profile": "lever_brass",
-              "frame": 0,
-              "direction": 0,
-              "trigger": "action",
-              "condition": {
-                "switch": "",
-                "value": true,
-                "self": "",
-                "self_value": true
-              },
-              "commands": [
-                {
-                  "type": "hide_hero",
-                  "seconds": 1.0
-                },
-                {
-                  "type": "and"
-                },
-                {
-                  "type": "fade_out",
-                  "seconds": 1.0
-                },
-                {
-                  "type": "wait",
-                  "seconds": 1.0
-                },
-                {
-                  "type": "show_hero",
-                  "seconds": 1.0
-                }
-              ],
-              "solid": false
-            }
-          ]
-        },
-        {
-          "id": "event_ecbceca206",
-          "name": "Костер",
-          "x": 1,
-          "y": 10,
-          "pages": [
-            {
-              "name": "Основное",
-              "profile": "custom_a8a080319214",
-              "frame": 1,
-              "direction": 0,
-              "trigger": "action",
-              "condition": {
-                "switch": "",
-                "value": true,
-                "self": "",
-                "self_value": true
-              },
-              "commands": [],
-              "solid": false
-            }
-          ]
-        },
-        {
-          "id": "event_4e5c873fa8",
-          "name": "Фон",
-          "x": 2,
-          "y": 4,
-          "pages": [
-            {
-              "name": "Основное",
-              "profile": "none",
-              "frame": 0,
-              "direction": 0,
-              "trigger": "action",
-              "condition": {
-                "switch": "",
-                "value": true,
-                "self": "",
-                "self_value": true
-              },
-              "commands": [
-                {
-                  "type": "text",
-                  "name": "Софка",
-                  "text": "Это пустая студия"
-                }
-              ],
-              "solid": false
-            }
-          ],
-          "w": 2,
-          "h": 3,
-          "ox": 1
-        }
-      ],
+      "events": [],
       "objects": [
         {
-          "id": "obj_ceb4906f_19e639",
-          "def": "obj_ceb4906f",
-          "x": 271.79,
-          "y": 991.17
-        }
-      ],
-      "edges": [],
-      "walls": [],
-      "layers": [
-        {
-          "kind": "background",
-          "id": "background",
-          "name": "Фон карты",
-          "visible": true
+          "id": "obj_538473a3_834bc7",
+          "def": "obj_538473a3",
+          "x": 276.79,
+          "y": 973.06
         },
         {
-          "kind": "actors",
-          "id": "actors",
-          "name": "Герой и объекты",
-          "visible": true
-        }
-      ]
-    },
-    "Софиеста": {
-      "width": 9,
-      "height": 15,
-      "tile_size": 128,
-      "image": "D:\\Фотошопные дела\\Мини модельки\\Комната.png",
-      "image_size": [
-        1152,
-        1920
-      ],
-      "spawn": [
-        576.0,
-        960.0
-      ],
-      "blocked": [],
-      "events": [],
-      "objects": [],
-      "layers": [
-        {
-          "kind": "image",
-          "id": "layer_0ba4bf85",
-          "name": "image-1",
-          "file": "..\\assets\\imported\\layer_8d1101e1143c.png",
-          "visible": true,
-          "opacity": 1.0,
-          "blend": "normal",
-          "parallax": 1.0,
-          "scroll_x": 0.0,
-          "scroll_y": 0.0,
-          "offset_x": 202.5,
-          "offset_y": 158.1,
-          "scale": 0.8,
-          "repeat": "none",
-          "frames": 4,
-          "fps": 4.0
+          "id": "obj_bbd26ae9_8e360a",
+          "def": "obj_bbd26ae9",
+          "x": 593.64,
+          "y": 923.75
         },
+        {
+          "id": "obj_81f5d178_d0f3b9",
+          "def": "obj_81f5d178",
+          "x": 889.08,
+          "y": 970.97
+        },
+        {
+          "id": "obj_80977735_cf3779",
+          "def": "obj_80977735",
+          "x": 580.1,
+          "y": 1477.42
+        },
+        {
+          "id": "obj_7e965e79_36917f",
+          "def": "obj_7e965e79",
+          "x": 245.86,
+          "y": 1672.51
+        },
+        {
+          "id": "obj_82a3ff49_d6ee44",
+          "def": "obj_82a3ff49",
+          "x": 970.87,
+          "y": 1544.22
+        },
+        {
+          "id": "obj_dff1e807_bf524e",
+          "def": "obj_dff1e807",
+          "x": 962.3,
+          "y": 1191.74
+        }
+      ],
+      "layers": [
         {
           "kind": "background",
           "id": "background",
@@ -507,25 +363,6 @@
         188
       ]
     },
-    "custom_7955168c4bd6": {
-      "name": "Софка",
-      "kind": "character",
-      "file": "..\\assets\\imported\\custom_7955168c4bd6.png",
-      "frame_size": [
-        124,
-        295
-      ],
-      "counts": [
-        8,
-        8,
-        8,
-        8
-      ],
-      "anchor": [
-        62,
-        295
-      ]
-    },
     "custom_a8a080319214": {
       "name": "Костер",
       "kind": "object",
@@ -559,9 +396,173 @@
         155,
         662
       ]
+    },
+    "custom_3815a91fc82a": {
+      "name": "Софка",
+      "kind": "character",
+      "file": "..\\assets\\imported\\custom_3815a91fc82a.png",
+      "frame_size": [
+        124,
+        295
+      ],
+      "counts": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "anchor": [
+        60.0,
+        294.0
+      ],
+      "scale": 1.0
+    },
+    "custom_16bcacd0c1be": {
+      "name": "Фон",
+      "kind": "object",
+      "file": "..\\assets\\imported\\custom_16bcacd0c1be.png",
+      "frame_size": [
+        311,
+        662
+      ],
+      "counts": [
+        1
+      ],
+      "anchor": [
+        155,
+        662
+      ]
+    },
+    "custom_bba0b8c51024": {
+      "name": "Фон",
+      "kind": "object",
+      "file": "..\\assets\\imported\\custom_bba0b8c51024.png",
+      "frame_size": [
+        311,
+        662
+      ],
+      "counts": [
+        1
+      ],
+      "anchor": [
+        155,
+        662
+      ]
+    },
+    "custom_c0020da7c020": {
+      "name": "Стул",
+      "kind": "object",
+      "file": "..\\assets\\imported\\custom_c0020da7c020.png",
+      "frame_size": [
+        178,
+        340
+      ],
+      "counts": [
+        1
+      ],
+      "anchor": [
+        89,
+        340
+      ]
+    },
+    "custom_c5d1651154c3": {
+      "name": "Стол с ноутом",
+      "kind": "object",
+      "file": "..\\assets\\imported\\custom_c5d1651154c3.png",
+      "frame_size": [
+        262,
+        452
+      ],
+      "counts": [
+        1
+      ],
+      "anchor": [
+        131,
+        452
+      ]
+    },
+    "custom_63bed8842944": {
+      "name": "Стол с ноутом",
+      "kind": "object",
+      "file": "..\\assets\\imported\\custom_63bed8842944.png",
+      "frame_size": [
+        277,
+        406
+      ],
+      "counts": [
+        1
+      ],
+      "anchor": [
+        138,
+        406
+      ]
+    },
+    "custom_52653e382ff2": {
+      "name": "Ковер",
+      "kind": "object",
+      "file": "..\\assets\\imported\\custom_52653e382ff2.png",
+      "frame_size": [
+        330,
+        481
+      ],
+      "counts": [
+        1
+      ],
+      "anchor": [
+        165,
+        481
+      ]
+    },
+    "custom_316d86470440": {
+      "name": "Шкаф",
+      "kind": "object",
+      "file": "..\\assets\\imported\\custom_316d86470440.png",
+      "frame_size": [
+        130,
+        388
+      ],
+      "counts": [
+        1
+      ],
+      "anchor": [
+        65,
+        388
+      ]
+    },
+    "custom_e8c338028c6b": {
+      "name": "Кровать",
+      "kind": "object",
+      "file": "..\\assets\\imported\\custom_e8c338028c6b.png",
+      "frame_size": [
+        253,
+        366
+      ],
+      "counts": [
+        1
+      ],
+      "anchor": [
+        126,
+        366
+      ]
+    },
+    "custom_84d56da0c19e": {
+      "name": "Вешалка",
+      "kind": "object",
+      "file": "..\\assets\\imported\\custom_84d56da0c19e.png",
+      "frame_size": [
+        124,
+        572
+      ],
+      "counts": [
+        1
+      ],
+      "anchor": [
+        62,
+        572
+      ]
     }
   },
-  "hero": "custom_7955168c4bd6",
+  "hero": "custom_3815a91fc82a",
   "switches": {},
   "speed": 240,
   "animation_fps": 10,
@@ -574,9 +575,9 @@
     1080
   ],
   "object_defs": {
-    "obj_ceb4906f": {
-      "name": "Стол с фоном",
-      "profile": "custom_7511312713f3",
+    "obj_538473a3": {
+      "name": "Фон",
+      "profile": "custom_bba0b8c51024",
       "layer": "below",
       "blend": "normal",
       "opacity": 1.0,
@@ -584,18 +585,114 @@
       "frame": 0,
       "zones": [
         [
-          129.1,
-          -651.0,
-          19.3,
-          637.2
-        ],
-        [
-          -168.8,
-          -38.6,
-          314.5,
-          22.1
+          -157.8,
+          -504.8,
+          300.7,
+          491.0
         ]
-      ]
+      ],
+      "z": 5
+    },
+    "obj_bbd26ae9": {
+      "name": "Стул",
+      "profile": "custom_c0020da7c020",
+      "layer": "normal",
+      "blend": "normal",
+      "opacity": 1.0,
+      "sort_offset": 0,
+      "frame": 0,
+      "zones": [
+        [
+          -74.8,
+          -223.8,
+          150.2,
+          252.2
+        ]
+      ],
+      "z": 6
+    },
+    "obj_81f5d178": {
+      "name": "Стол с ноутом",
+      "profile": "custom_63bed8842944",
+      "layer": "below",
+      "blend": "normal",
+      "opacity": 1.0,
+      "sort_offset": 0,
+      "frame": 0,
+      "zones": [
+        [
+          -122.8,
+          -400.9,
+          257.1,
+          429.7
+        ]
+      ],
+      "z": 0
+    },
+    "obj_80977735": {
+      "name": "Ковер",
+      "profile": "custom_52653e382ff2",
+      "layer": "below",
+      "blend": "normal",
+      "opacity": 1.0,
+      "sort_offset": 0,
+      "frame": 0,
+      "zones": [],
+      "z": 4
+    },
+    "obj_dff1e807": {
+      "name": "Шкаф",
+      "profile": "custom_316d86470440",
+      "layer": "normal",
+      "blend": "normal",
+      "opacity": 1.0,
+      "sort_offset": 0,
+      "frame": 0,
+      "zones": [
+        [
+          -69.8,
+          -389.6,
+          137.4,
+          431.6
+        ]
+      ],
+      "z": 1
+    },
+    "obj_7e965e79": {
+      "name": "Кровать",
+      "profile": "custom_e8c338028c6b",
+      "layer": "below",
+      "blend": "normal",
+      "opacity": 1.0,
+      "sort_offset": 0,
+      "frame": 0,
+      "zones": [
+        [
+          -139.7,
+          -369.1,
+          271.5,
+          390.4
+        ]
+      ],
+      "z": 3
+    },
+    "obj_82a3ff49": {
+      "name": "Вешалка",
+      "profile": "custom_84d56da0c19e",
+      "layer": "below",
+      "blend": "normal",
+      "opacity": 1.0,
+      "sort_offset": 0,
+      "frame": 0,
+      "zones": [
+        [
+          -62.0,
+          -567.2,
+          121.5,
+          569.6
+        ]
+      ],
+      "z": 2
     }
   }
 }

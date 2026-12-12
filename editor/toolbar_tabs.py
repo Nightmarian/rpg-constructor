@@ -52,6 +52,10 @@ def object_toolbar(a):
     ttk.Button(bar, text='Библиотека объектов…', command=lambda: ui.manage(a)).pack(side='left', padx=5)
     ttk.Checkbutton(bar, text='Привязка к клеткам', variable=a.object_snap).pack(side='left', padx=8)
     ttk.Button(bar, text='Свойства…', command=lambda: ui.properties(a)).pack(side='left', padx=5)
+    ttk.Button(bar, text='▼ Ниже', command=lambda: ui.reorder_selected(a, 'down')).pack(side='left', padx=2)
+    ttk.Button(bar, text='▲ Выше', command=lambda: ui.reorder_selected(a, 'up')).pack(side='left', padx=2)
+    ttk.Button(bar, text='На задний', command=lambda: ui.reorder_selected(a, 'bottom')).pack(side='left', padx=2)
+    ttk.Button(bar, text='На передний', command=lambda: ui.reorder_selected(a, 'top')).pack(side='left', padx=2)
 
 def install_object_toolbar():
     from editor import objects_ui

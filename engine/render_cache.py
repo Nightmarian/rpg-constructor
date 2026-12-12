@@ -2,9 +2,11 @@ from collections import OrderedDict
 from PIL import Image
 import math
 
+MB = 1024 * 1024
+
 class ImageCache:
 
-    def __init__(self, budget=48 * 1024 * 1024):
+    def __init__(self, budget=48 * MB):
         self.items = OrderedDict()
         self.bytes = 0
         self.budget = budget
@@ -31,13 +33,13 @@ class ImageCache:
 class RenderCache:
 
     def __init__(self):
-        self.backgrounds = ImageCache()
-        self.sprites = ImageCache(24 * 1024 * 1024)
-        self.scaled = ImageCache(48 * 1024 * 1024)
+        self.backgrounds = ImageCache(8 * MB)
+        self.sprites = ImageCache(96 * MB)
+        self.scaled = ImageCache(160 * MB)
 
     def background(self, image, mid, size, box):
-        sx = size[0] / (box[2] - box[0])
-        sy = size[1] / (box[3] - box[1])
+        sx = round(size[0] / (box[2] - box[0]), 4)
+        sy = round(size[1] / (box[3] - box[1]), 4)
         sw = max(1, math.ceil(image.width * sx))
         sh = max(1, math.ceil(image.height * sy))
         if sw * sh * 3 <= self.scaled.budget:
@@ -54,7 +56,7 @@ class RenderCache:
             if r > l and b > t:
                 result.paste(scaled.crop((l, t, r, b)), (l - left, t - top))
             return result
-        return self.backgrounds.get((mid, size, box), lambda: image.transform(size, Image.Transform.EXTENT, box, Image.Resampling.BILINEAR, fillcolor=(0, 0, 0))).copy()
+        return image.transform(size, Image.Transform.EXTENT, box, Image.Resampling.BILINEAR, fillcolor=(0, 0, 0))
 
     def sprite(self, image, size):
         if image.size == size:

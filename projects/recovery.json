@@ -161,7 +161,40 @@
           4
         ]
       ],
-      "events": [],
+      "events": [
+        {
+          "id": "event_b194bfce4c",
+          "name": "Переход",
+          "x": 4,
+          "y": 13,
+          "pages": [
+            {
+              "name": "Основное",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "transfer",
+                  "target": "Переход",
+                  "tx": 5,
+                  "ty": 4,
+                  "direction": 0,
+                  "fade": true
+                }
+              ],
+              "solid": false
+            }
+          ]
+        }
+      ],
       "objects": [
         {
           "id": "obj_538473a3_834bc7",
@@ -204,6 +237,12 @@
           "def": "obj_dff1e807",
           "x": 962.3,
           "y": 1191.74
+        },
+        {
+          "id": "obj_176deb78_a765fe",
+          "def": "obj_176deb78",
+          "x": 968.69,
+          "y": 1644.75
         }
       ],
       "layers": [
@@ -219,7 +258,79 @@
           "name": "Герой и объекты",
           "visible": true
         }
+      ],
+      "walls": [
+        {
+          "points": [
+            [
+              418.9,
+              640.5
+            ],
+            [
+              758.0,
+              640.5
+            ],
+            [
+              758.0,
+              648.4
+            ],
+            [
+              418.9,
+              648.4
+            ]
+          ]
+        }
       ]
+    },
+    "Переход": {
+      "width": 12,
+      "height": 8,
+      "tile_size": 128,
+      "image": "..\\assets\\training.png",
+      "image_size": [
+        1536,
+        1024
+      ],
+      "spawn": [
+        768.0,
+        512.0
+      ],
+      "blocked": [],
+      "events": [
+        {
+          "id": "event_d019323c7e",
+          "name": "Переход",
+          "x": 5,
+          "y": 2,
+          "pages": [
+            {
+              "name": "Основное",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "transfer",
+                  "target": "Комната",
+                  "tx": 4,
+                  "ty": 13,
+                  "direction": 0,
+                  "fade": true
+                }
+              ],
+              "solid": false
+            }
+          ]
+        }
+      ],
+      "objects": []
     }
   },
   "profiles": {
@@ -413,7 +524,7 @@
       ],
       "anchor": [
         60.0,
-        294.0
+        295.0
       ],
       "scale": 1.0
     },
@@ -560,16 +671,32 @@
         62,
         572
       ]
+    },
+    "custom_1633821df354": {
+      "name": "room_0001_Корзина",
+      "kind": "object",
+      "file": "..\\assets\\imported\\custom_1633821df354.png",
+      "frame_size": [
+        93,
+        113
+      ],
+      "counts": [
+        1
+      ],
+      "anchor": [
+        46,
+        113
+      ]
     }
   },
   "hero": "custom_3815a91fc82a",
   "switches": {},
-  "speed": 240,
-  "animation_fps": 10,
-  "camera_zoom": 0.8,
+  "speed": 240.0,
+  "animation_fps": 10.0,
+  "camera_zoom": 0.82,
   "font": "",
   "font_size": 22,
-  "preview": "native",
+  "preview": "1080p",
   "output_size": [
     1920,
     1080
@@ -650,10 +777,10 @@
       "frame": 0,
       "zones": [
         [
-          -69.8,
-          -389.6,
-          137.4,
-          431.6
+          -80.6,
+          -408.9,
+          151.2,
+          426.6
         ]
       ],
       "z": 1
@@ -693,6 +820,24 @@
         ]
       ],
       "z": 2
+    },
+    "obj_176deb78": {
+      "name": "room_0001_Корзина",
+      "profile": "custom_1633821df354",
+      "layer": "below",
+      "blend": "normal",
+      "opacity": 1.0,
+      "sort_offset": 0,
+      "frame": 0,
+      "zones": [
+        [
+          -40.8,
+          -124.8,
+          82.9,
+          115.1
+        ]
+      ],
+      "z": 7
     }
   }
 }

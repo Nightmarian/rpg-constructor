@@ -1,7 +1,9 @@
 import copy
 import time
 import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
+from tkinter import ttk, messagebox, filedialog, colorchooser
+from PIL import Image, ImageTk
+from engine.text import pages as make_pages
 from editor.modal import wait
 from editor.scroll_panel import ScrollPanel, fit_dialog
 from editor.conditions import Condition, options, get_key, label
@@ -17,14 +19,19 @@ def edit(a, p, old=None):
     result = [None]
     w = tk.Toplevel(a.window)
     w.title('Команда')
-    fit_dialog(w, 760, 600)
+    fit_dialog(w, 1300, 640)
     footer = ttk.Frame(w, padding=8)
     footer.pack(side='bottom', fill='x')
     kind = tk.StringVar(value=next((k for k, v in TYPES.items() if v == c['type'])))
     ttk.Combobox(w, textvariable=kind, values=list(TYPES), state='readonly', width=40).pack(padx=10, pady=8)
     scroll = ScrollPanel(w)
-    scroll.pack(fill='both', expand=True)
+    scroll.pack(side='left', fill='both', expand=True)
     body = scroll.content
+    preview_frame = ttk.Frame(w, padding=8)
+    ttk.Label(preview_frame, text='Так будет выглядеть окно').pack(anchor='w')
+    preview_label = tk.Label(preview_frame)
+    preview_label.pack()
+    traced = set()
     values = {}
     extra = [None]
     rows = [dict(var=tk.StringVar(value=o.get('label', '')), commands=copy.deepcopy(o.get('commands', []))) for o in c.get('options', [])]
@@ -76,6 +83,14 @@ def edit(a, p, old=None):
         field(row + 3, 'st_text_color', 'Цвет текста, #rrggbb', s.get('text_color', ''))
         field(row + 4, 'st_name_color', 'Цвет имени, #rrggbb', s.get('name_color', ''))
         field(row + 5, 'st_speed', 'Печать, символов/с', s.get('speed', ''))
+        for shift_row, color_key in ((3, 'st_text_color'), (4, 'st_name_color')):
+            def choose_color(var=values[color_key]):
+                current = var.get().strip()
+                start = current if len(current) == 7 and current.startswith('#') else None
+                chosen = colorchooser.askcolor(color=start, parent=w)
+                if chosen and chosen[1]:
+                    var.set(chosen[1])
+            ttk.Button(body, text='Выбрать…', command=choose_color).grid(row=row + shift_row, column=2, padx=4)
 
     def read_style():
         style = {}
@@ -121,6 +136,11 @@ def edit(a, p, old=None):
         add.pack(side='left')
         if len(rows) >= MAX_CHOICES:
             add.state(['disabled'])
+        for row in rows:
+            if id(row['var']) not in traced:
+                traced.add(id(row['var']))
+                row['var'].trace_add('write', refresh_preview)
+        refresh_preview()
 
     def shift(i, delta, holder, controls):
         j = i + delta
@@ -152,6 +172,24 @@ def edit(a, p, old=None):
         if got:
             values['tx'].set(got[0])
             values['ty'].set(got[1])
+
+    def refresh_preview(*_):
+        try:
+            kind_now = TYPES[kind.get()]
+            if kind_now not in ('text', 'choice') or extra[0] is None:
+                return
+            style = read_style()
+            face = read_face()
+            listing = make_pages(a.root, p, values['name'].get(), extra[0].get('1.0', 'end-1c'), style or None, face)
+            image = Image.new('RGB', (480, 270), (52, 70, 92))
+            if listing:
+                choice = dict(labels=[r['var'].get() or '...' for r in rows], index=0) if kind_now == 'choice' else None
+                a.scene.dialogue(image, p, listing[0], choice)
+            photo = ImageTk.PhotoImage(image)
+            preview_label.configure(image=photo)
+            preview_label.image = photo
+        except Exception:
+            pass
 
     def rebuild(*_):
         for child in body.winfo_children():
@@ -228,6 +266,15 @@ def edit(a, p, old=None):
             cond = Condition(body, p, c.get('condition', {}))
             cond.frame.pack()
             extra[0] = cond
+        if t in ('text', 'choice'):
+            preview_frame.pack(side='right', anchor='n')
+            for var in values.values():
+                var.trace_add('write', refresh_preview)
+            if extra[0] is not None:
+                extra[0].bind('<KeyRelease>', refresh_preview)
+            refresh_preview()
+        else:
+            preview_frame.pack_forget()
     kind.trace_add('write', rebuild)
     rebuild()
 

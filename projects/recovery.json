@@ -184,10 +184,71 @@
                 {
                   "type": "transfer",
                   "target": "Переход",
-                  "tx": 5,
-                  "ty": 4,
+                  "tx": 6,
+                  "ty": 3,
                   "direction": 0,
                   "fade": true
+                }
+              ],
+              "solid": false
+            }
+          ]
+        },
+        {
+          "id": "event_a90fed0402",
+          "name": "Кровать",
+          "x": 1,
+          "y": 10,
+          "pages": [
+            {
+              "name": "Основное",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "Софка",
+                  "text": "Не хочу сейчас спать"
+                }
+              ],
+              "solid": false
+            }
+          ],
+          "w": 2,
+          "h": 3
+        },
+        {
+          "id": "event_c5984655db",
+          "name": "Видео",
+          "x": 6,
+          "y": 12,
+          "pages": [
+            {
+              "name": "Видео",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "show_video",
+                  "file": "D:/Записи Обски/2026-11-14 18-02-14.mp4",
+                  "transition": "fade",
+                  "duration": 0.5
                 }
               ],
               "solid": false
@@ -330,6 +391,23 @@
           ]
         }
       ],
+      "objects": []
+    },
+    "Тест": {
+      "width": 14,
+      "height": 9,
+      "tile_size": 128,
+      "image": "D:\\Фотошопные дела\\Мини модельки\\Комната\\Тест.png",
+      "image_size": [
+        1792,
+        1152
+      ],
+      "spawn": [
+        896.0,
+        576.0
+      ],
+      "blocked": [],
+      "events": [],
       "objects": []
     }
   },
@@ -474,24 +552,6 @@
         188
       ]
     },
-    "custom_a8a080319214": {
-      "name": "Костер",
-      "kind": "object",
-      "file": "..\\assets\\imported\\custom_a8a080319214.png",
-      "frame_size": [
-        128,
-        128
-      ],
-      "counts": [
-        4
-      ],
-      "anchor": [
-        64.0,
-        128.0
-      ],
-      "auto_fps": 4.0,
-      "scale": 1.0
-    },
     "custom_7511312713f3": {
       "name": "Стол с фоном",
       "kind": "object",
@@ -524,7 +584,7 @@
       ],
       "anchor": [
         60.0,
-        295.0
+        294.0
       ],
       "scale": 1.0
     },
@@ -694,7 +754,7 @@
   "speed": 240.0,
   "animation_fps": 10.0,
   "camera_zoom": 0.82,
-  "font": "",
+  "font": "..\\assets\\imported\\font_539eac37e2a1.ttf",
   "font_size": 22,
   "preview": "1080p",
   "output_size": [
@@ -839,5 +899,7 @@
       ],
       "z": 7
     }
-  }
+  },
+  "reach_object": 0.8,
+  "reach_area": 0.6
 }

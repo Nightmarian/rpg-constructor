@@ -195,37 +195,6 @@
           ]
         },
         {
-          "id": "event_a90fed0402",
-          "name": "Кровать",
-          "x": 1,
-          "y": 10,
-          "pages": [
-            {
-              "name": "Основное",
-              "profile": "none",
-              "frame": 0,
-              "direction": 0,
-              "trigger": "action",
-              "condition": {
-                "switch": "",
-                "value": true,
-                "self": "",
-                "self_value": true
-              },
-              "commands": [
-                {
-                  "type": "text",
-                  "name": "Софка",
-                  "text": "Не хочу сейчас спать"
-                }
-              ],
-              "solid": false
-            }
-          ],
-          "w": 2,
-          "h": 3
-        },
-        {
           "id": "event_c5984655db",
           "name": "Видео",
           "x": 6,
@@ -254,6 +223,44 @@
               "solid": false
             }
           ]
+        },
+        {
+          "id": "event_a90fed0402",
+          "name": "Кровать",
+          "x": 1,
+          "y": 10,
+          "pages": [
+            {
+              "name": "Основное",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "Софка",
+                  "text": "Не хочу сейчас спать",
+                  "style": {
+                    "position": "bottom",
+                    "face_side": "right",
+                    "text_color": "#ffffff",
+                    "name_color": "#cc00cc",
+                    "speed": 30
+                  }
+                }
+              ],
+              "solid": false
+            }
+          ],
+          "w": 2,
+          "h": 3
         }
       ],
       "objects": [
@@ -901,5 +908,6 @@
     }
   },
   "reach_object": 0.8,
-  "reach_area": 1.0
+  "reach_area": 1.0,
+  "faces": {}
 }

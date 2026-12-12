@@ -378,11 +378,11 @@ class World:
             ex, ey = self.npcs.position(e)
             if is_area(e):
                 dx, dy = offset(e, int(ex // t), int(ey // t), t, p.x, p.y)
-                reach = t * AREA_REACH
+                reach = t * self.project.get('reach_area', AREA_REACH)
             else:
                 dx = ex - p.x
                 dy = ey - p.y
-                reach = t * OBJECT_REACH
+                reach = t * self.project.get('reach_object', OBJECT_REACH)
             distance = math.hypot(dx, dy)
             if distance <= reach and dx * vx + dy * vy >= -t * 0.3:
                 candidates.append((distance, e))

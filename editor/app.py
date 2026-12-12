@@ -27,7 +27,7 @@ class App:
         self.records = records
         self.log_path = log_path
         self.window = tk.Tk()
-        self.window.title('RPG Constructor 1.2.0')
+        self.window.title('RPG Constructor 1.3.1')
         self.window.geometry('1320x870')
         self.window.minsize(1150, 650)
 

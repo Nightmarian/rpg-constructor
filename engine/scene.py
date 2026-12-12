@@ -328,7 +328,11 @@ class Scene:
         player = state['player']
         vw, vh = view or (960 / p['camera_zoom'], 540 / p['camera_zoom'])
         bw, bh = self.size(p, mid)
-        x, y = origin if origin is not None else (max(0, min(max(0, bw - vw), player['x'] - vw / 2)), max(0, min(max(0, bh - vh), player['y'] - vh / 2)))
+        focus_y = player['y']
+        hero_sprite, hero_anchor = self.resources.sprite(p['hero'], player['direction'], 0)
+        if hero_sprite is not None:
+            focus_y = player['y'] - hero_anchor[1] + hero_sprite.height / 2
+        x, y = origin if origin is not None else (max(0, min(max(0, bw - vw), player['x'] - vw / 2)), max(0, min(max(0, bh - vh), focus_y - vh / 2)))
         sx = w / vw
         sy = h / vh
         x = round(x * sx) / sx

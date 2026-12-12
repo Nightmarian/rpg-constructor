@@ -674,7 +674,7 @@
   "camera_zoom": 0.82,
   "font": "",
   "font_size": 22,
-  "preview": "native",
+  "preview": "1080p",
   "output_size": [
     1920,
     1080

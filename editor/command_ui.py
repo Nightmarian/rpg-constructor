@@ -142,6 +142,17 @@ def edit(a, p, old=None):
             rows.append(dict(var=tk.StringVar(value=''), commands=[]))
             draw_rows(holder, controls)
 
+    def pick_point():
+        from editor.point_picker import pick
+        try:
+            current = (int(values['tx'].get()), int(values['ty'].get()))
+        except ValueError:
+            current = None
+        got = pick(a, p, values['target'].get(), current)
+        if got:
+            values['tx'].set(got[0])
+            values['ty'].set(got[1])
+
     def rebuild(*_):
         for child in body.winfo_children():
             child.destroy()
@@ -188,6 +199,7 @@ def edit(a, p, old=None):
             field(2, 'ty', 'Клетка Y', c.get('ty', 1))
             field(3, 'direction', 'Направление 0↓1←2→3↑', c.get('direction', 0), ['0', '1', '2', '3'])
             field(4, 'fade', 'Переход', 'Затемнение' if c.get('fade', True) else 'Без эффекта', ['Затемнение', 'Без эффекта'])
+            ttk.Button(body, text='Выбрать точку на карте…', command=pick_point).grid(row=5, column=1, sticky='w', pady=6)
         elif t == 'sound':
             file_field(0, 'file', 'Файл WAV', c.get('file', ''), [('WAV-звук', '*.wav')])
             field(1, 'volume', 'Громкость 0–100', c.get('volume', 100))

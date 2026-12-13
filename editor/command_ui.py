@@ -6,13 +6,13 @@ from PIL import Image, ImageTk
 from engine.text import pages as make_pages
 from editor.modal import wait
 from editor.scroll_panel import ScrollPanel, fit_dialog
-from editor.conditions import Condition, options, get_key, label
+from editor.conditions import Condition, options, get_key, label, var_options, var_label
 from engine.dialogue_style import check as check_style
 
 MAX_CHOICES = 10
 POS_NAMES = {'bottom': 'Снизу', 'center': 'По центру', 'top': 'Сверху'}
 SIDE_NAMES = {'left': 'Слева', 'right': 'Справа'}
-TYPES = {'Показать текст': 'text', 'Выбор (варианты ответа)': 'choice', 'Общий переключатель': 'switch', 'Локальный переключатель': 'self_switch', 'Перейти на локацию': 'transfer', 'Если / Иначе': 'if', 'Комментарий': 'comment', 'Разделитель': 'separator', 'Проиграть звук': 'sound', 'Показать картинку': 'show_image', 'Показать видео': 'show_video', 'Скрыть картинку': 'hide_image', 'Скрыть героя': 'hide_hero', 'Показать героя': 'show_hero', 'Затемнить экран': 'fade_out', 'Осветлить экран / вспышка': 'fade_in', 'Ожидание': 'wait', 'Одновременно (И)': 'and'}
+TYPES = {'Показать текст': 'text', 'Выбор (варианты ответа)': 'choice', 'Общий переключатель': 'switch', 'Локальный переключатель': 'self_switch', 'Переменная (число)': 'variable', 'Перейти на локацию': 'transfer', 'Если / Иначе': 'if', 'Комментарий': 'comment', 'Разделитель': 'separator', 'Проиграть звук': 'sound', 'Показать картинку': 'show_image', 'Показать видео': 'show_video', 'Скрыть картинку': 'hide_image', 'Скрыть героя': 'hide_hero', 'Показать героя': 'show_hero', 'Затемнить экран': 'fade_out', 'Осветлить экран / вспышка': 'fade_in', 'Ожидание': 'wait', 'Одновременно (И)': 'and'}
 
 def edit(a, p, old=None):
     c = copy.deepcopy(old) if old else dict(type='text', name='', text='')
@@ -31,6 +31,19 @@ def edit(a, p, old=None):
     ttk.Label(preview_frame, text='Так будет выглядеть окно').pack(anchor='w')
     preview_label = tk.Label(preview_frame)
     preview_label.pack()
+    insert_var = tk.StringVar()
+    ttk.Label(preview_frame, text='Вставить значение переменной в текст:').pack(anchor='w', pady=(12, 2))
+    insert_box = ttk.Combobox(preview_frame, textvariable=insert_var, values=var_options(p)[1:], state='readonly', width=40)
+    insert_box.pack(anchor='w')
+
+    def insert_variable():
+        key = get_key(insert_var.get())
+        if key and extra[0] is not None:
+            extra[0].insert('insert', '{' + key + '}')
+            extra[0].focus_set()
+            refresh_preview()
+    ttk.Button(preview_frame, text='Вставить в текст', command=insert_variable).pack(anchor='w', pady=4)
+    ttk.Label(preview_frame, text='В игре {var_001} заменится текущим числом.', wraplength=420).pack(anchor='w')
     traced = set()
     values = {}
     extra = [None]
@@ -231,6 +244,13 @@ def edit(a, p, old=None):
             value = label(p, c.get('flag', '')) if t == 'switch' else c.get('flag', 'A')
             field(0, 'flag', 'Переключатель', value if value in choices else choices[0] if choices else '', choices)
             field(1, 'operation', 'Действие', {'on': 'Включить', 'off': 'Выключить', 'toggle': 'Переключить'}.get(c.get('operation'), 'Включить'), ['Включить', 'Выключить', 'Переключить'])
+        elif t == 'variable':
+            choices = var_options(p)[1:]
+            value = var_label(p, c.get('var', ''))
+            field(0, 'var', 'Переменная', value if value in choices else choices[0] if choices else '', choices)
+            field(1, 'operation', 'Действие', {'set': 'Установить', 'add': 'Прибавить', 'sub': 'Вычесть'}.get(c.get('operation'), 'Установить'), ['Установить', 'Прибавить', 'Вычесть'])
+            field(2, 'amount', 'Число', c.get('value', 0))
+            ttk.Label(body, text='Переменные создаются в меню Сцена → Переменные…').grid(row=3, column=0, columnspan=2, sticky='w', pady=8)
         elif t == 'transfer':
             field(0, 'target', 'Карта', c.get('target', a.world.map_id), list(p['maps']))
             field(1, 'tx', 'Клетка X', c.get('tx', 1))
@@ -315,6 +335,11 @@ def edit(a, p, old=None):
                 if not flag:
                     raise ValueError('Сначала создайте переключатель кнопкой в редакторе события')
                 n.update(flag=flag, operation={'Включить': 'on', 'Выключить': 'off', 'Переключить': 'toggle'}[values['operation'].get()])
+            elif t == 'variable':
+                key = get_key(values['var'].get())
+                if not key:
+                    raise ValueError('Сначала создайте переменную: Сцена → Переменные…')
+                n.update(var=key, operation={'Установить': 'set', 'Прибавить': 'add', 'Вычесть': 'sub'}[values['operation'].get()], value=int(values['amount'].get().strip()))
             elif t == 'transfer':
                 n.update(target=values['target'].get(), tx=int(values['tx'].get()), ty=int(values['ty'].get()), direction=int(values['direction'].get()))
                 n['fade'] = values['fade'].get() == 'Затемнение'

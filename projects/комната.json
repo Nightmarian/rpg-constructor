@@ -12,8 +12,8 @@
         1920
       ],
       "spawn": [
-        581.4504182359196,
-        1309.3963238655638
+        837.1265233477941,
+        1349.0468582353687
       ],
       "blocked": [
         [
@@ -163,8 +163,144 @@
       ],
       "events": [
         {
-          "id": "event_b194bfce4c",
-          "name": "Переход",
+          "id": "event_fcd85106dd",
+          "name": "Фон",
+          "x": 1,
+          "y": 4,
+          "pages": [
+            {
+              "name": "Основное",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "show_image",
+                  "file": "D:/Фотошопные дела/Мини модельки/Комната/Фонка.png",
+                  "transition": "none",
+                  "duration": 0.5
+                },
+                {
+                  "type": "wait",
+                  "seconds": 1.0
+                },
+                {
+                  "type": "text",
+                  "name": "Софка",
+                  "text": "Пустая студия, как и вся моя жизнь",
+                  "style": {
+                    "speed": 30
+                  }
+                },
+                {
+                  "type": "and"
+                },
+                {
+                  "type": "hide_image"
+                }
+              ],
+              "solid": false
+            }
+          ],
+          "w": 2,
+          "h": 3
+        },
+        {
+          "id": "event_a90fed0402",
+          "name": "Кровать",
+          "x": 1,
+          "y": 10,
+          "pages": [
+            {
+              "name": "Основное",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "show_image",
+                  "file": "D:/Фотошопные дела/Мини модельки/Комната/Кровать.png",
+                  "transition": "none",
+                  "duration": 0.5
+                },
+                {
+                  "type": "wait",
+                  "seconds": 1.0
+                },
+                {
+                  "type": "text",
+                  "name": "Софка",
+                  "text": "Не хочу ложиться спать",
+                  "style": {
+                    "speed": 30
+                  }
+                },
+                {
+                  "type": "choice",
+                  "name": "Софка",
+                  "text": "Забить на все и каждого?",
+                  "options": [
+                    {
+                      "label": "Да",
+                      "commands": [
+                        {
+                          "type": "text",
+                          "name": "Софка",
+                          "text": "Сомнительно"
+                        },
+                        {
+                          "type": "and"
+                        },
+                        {
+                          "type": "hide_image"
+                        }
+                      ]
+                    },
+                    {
+                      "label": "Нет",
+                      "commands": [
+                        {
+                          "type": "text",
+                          "name": "Софка",
+                          "text": "Надо подумать над этим"
+                        },
+                        {
+                          "type": "and"
+                        },
+                        {
+                          "type": "hide_image"
+                        }
+                      ]
+                    }
+                  ],
+                  "style": {
+                    "speed": 30
+                  }
+                }
+              ],
+              "solid": false
+            }
+          ],
+          "w": 2,
+          "h": 3
+        },
+        {
+          "id": "event_9a7e4209d0",
+          "name": "Пер",
           "x": 4,
           "y": 13,
           "pages": [
@@ -182,12 +318,36 @@
               },
               "commands": [
                 {
-                  "type": "transfer",
-                  "target": "Переход",
-                  "tx": 6,
-                  "ty": 3,
-                  "direction": 0,
-                  "fade": true
+                  "type": "show_image",
+                  "file": "D:/Фотошопные дела/Мини модельки/Комната/Дверь.png",
+                  "transition": "none",
+                  "duration": 0.5
+                },
+                {
+                  "type": "and"
+                },
+                {
+                  "type": "sound",
+                  "file": "D:/Фотошопные дела/Мини модельки/Комната/Звук двери закрытой.wav",
+                  "volume": 100
+                },
+                {
+                  "type": "wait",
+                  "seconds": 0.8
+                },
+                {
+                  "type": "text",
+                  "name": "Софка",
+                  "text": "Дверь заперта, мать в адеквате",
+                  "style": {
+                    "speed": 30
+                  }
+                },
+                {
+                  "type": "and"
+                },
+                {
+                  "type": "hide_image"
                 }
               ],
               "solid": false
@@ -202,7 +362,7 @@
           "pages": [
             {
               "name": "Видео",
-              "profile": "none",
+              "profile": "lever_red",
               "frame": 0,
               "direction": 0,
               "trigger": "action",
@@ -225,10 +385,10 @@
           ]
         },
         {
-          "id": "event_a90fed0402",
-          "name": "Кровать",
-          "x": 1,
-          "y": 10,
+          "id": "event_de0a6bb715",
+          "name": "Переход",
+          "x": 7,
+          "y": 7,
           "pages": [
             {
               "name": "Основное",
@@ -244,23 +404,60 @@
               },
               "commands": [
                 {
+                  "type": "transfer",
+                  "target": "Переход",
+                  "tx": 5,
+                  "ty": 2,
+                  "direction": 0,
+                  "fade": true
+                }
+              ],
+              "solid": false
+            }
+          ],
+          "w": 1,
+          "h": 2
+        },
+        {
+          "id": "event_aa4f10a708",
+          "name": "Проверка переменной",
+          "x": 6,
+          "y": 5,
+          "pages": [
+            {
+              "name": "Основное",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "variable",
+                  "var": "var_001",
+                  "operation": "set",
+                  "value": 4
+                },
+                {
+                  "type": "and"
+                },
+                {
                   "type": "text",
                   "name": "Софка",
-                  "text": "Не хочу сейчас спать",
-                  "style": {
-                    "position": "bottom",
-                    "face_side": "right",
-                    "text_color": "#ffffff",
-                    "name_color": "#cc00cc",
-                    "speed": 30
-                  }
+                  "text": "Сейчас у тебя {var_001} очков рассудка..."
                 }
               ],
               "solid": false
             }
           ],
           "w": 2,
-          "h": 3
+          "h": 2,
+          "oy": 1
         }
       ],
       "objects": [
@@ -909,5 +1106,8 @@
   },
   "reach_object": 0.8,
   "reach_area": 1.0,
-  "faces": {}
+  "faces": {},
+  "variables": {
+    "var_001": "Рассудок"
+  }
 }

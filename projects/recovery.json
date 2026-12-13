@@ -163,10 +163,232 @@
       ],
       "events": [
         {
-          "id": "event_b194bfce4c",
-          "name": "Переход",
+          "id": "event_fcd85106dd",
+          "name": "Фон",
+          "x": 1,
+          "y": 4,
+          "pages": [
+            {
+              "name": "Основное",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "show_image",
+                  "file": "D:/Фотошопные дела/Мини модельки/Комната/Фонка.png",
+                  "transition": "none",
+                  "duration": 0.5
+                },
+                {
+                  "type": "wait",
+                  "seconds": 1.0
+                },
+                {
+                  "type": "text",
+                  "name": "Софка",
+                  "text": "Пустая студия, как и вся моя жизнь",
+                  "style": {
+                    "speed": 30
+                  }
+                },
+                {
+                  "type": "and"
+                },
+                {
+                  "type": "hide_image"
+                }
+              ],
+              "solid": false
+            }
+          ],
+          "w": 2,
+          "h": 3
+        },
+        {
+          "id": "event_a90fed0402",
+          "name": "Кровать",
+          "x": 1,
+          "y": 10,
+          "pages": [
+            {
+              "name": "Основное",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "show_image",
+                  "file": "D:/Фотошопные дела/Мини модельки/Комната/Кровать.png",
+                  "transition": "none",
+                  "duration": 0.5
+                },
+                {
+                  "type": "wait",
+                  "seconds": 1.0
+                },
+                {
+                  "type": "text",
+                  "name": "Софка",
+                  "text": "Не хочу ложиться спать",
+                  "style": {
+                    "speed": 30
+                  }
+                },
+                {
+                  "type": "choice",
+                  "name": "Софка",
+                  "text": "Забить на все и каждого?",
+                  "options": [
+                    {
+                      "label": "Да",
+                      "commands": [
+                        {
+                          "type": "text",
+                          "name": "Софка",
+                          "text": "Сомнительно"
+                        },
+                        {
+                          "type": "and"
+                        },
+                        {
+                          "type": "hide_image"
+                        }
+                      ]
+                    },
+                    {
+                      "label": "Нет",
+                      "commands": [
+                        {
+                          "type": "text",
+                          "name": "Софка",
+                          "text": "Надо подумать над этим"
+                        },
+                        {
+                          "type": "and"
+                        },
+                        {
+                          "type": "hide_image"
+                        }
+                      ]
+                    }
+                  ],
+                  "style": {
+                    "speed": 30
+                  }
+                }
+              ],
+              "solid": false
+            }
+          ],
+          "w": 2,
+          "h": 3
+        },
+        {
+          "id": "event_9a7e4209d0",
+          "name": "Пер",
           "x": 4,
           "y": 13,
+          "pages": [
+            {
+              "name": "Основное",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "show_image",
+                  "file": "D:/Фотошопные дела/Мини модельки/Комната/Дверь.png",
+                  "transition": "none",
+                  "duration": 0.5
+                },
+                {
+                  "type": "and"
+                },
+                {
+                  "type": "sound",
+                  "file": "D:/Фотошопные дела/Мини модельки/Комната/Звук двери закрытой.wav",
+                  "volume": 100
+                },
+                {
+                  "type": "wait",
+                  "seconds": 0.8
+                },
+                {
+                  "type": "text",
+                  "name": "Софка",
+                  "text": "Дверь заперта, мать в адеквате",
+                  "style": {
+                    "speed": 30
+                  }
+                },
+                {
+                  "type": "and"
+                },
+                {
+                  "type": "hide_image"
+                }
+              ],
+              "solid": false
+            }
+          ]
+        },
+        {
+          "id": "event_c5984655db",
+          "name": "Видео",
+          "x": 6,
+          "y": 12,
+          "pages": [
+            {
+              "name": "Видео",
+              "profile": "lever_red",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "show_video",
+                  "file": "D:/Записи Обски/2026-11-14 18-02-14.mp4",
+                  "transition": "fade",
+                  "duration": 0.5
+                }
+              ],
+              "solid": false
+            }
+          ]
+        },
+        {
+          "id": "event_d0f4247cb5",
+          "name": "Переход в новый мир",
+          "x": 7,
+          "y": 7,
           "pages": [
             {
               "name": "Основное",
@@ -192,68 +414,9 @@
               ],
               "solid": false
             }
-          ]
-        },
-        {
-          "id": "event_a90fed0402",
-          "name": "Кровать",
-          "x": 1,
-          "y": 10,
-          "pages": [
-            {
-              "name": "Основное",
-              "profile": "none",
-              "frame": 0,
-              "direction": 0,
-              "trigger": "action",
-              "condition": {
-                "switch": "",
-                "value": true,
-                "self": "",
-                "self_value": true
-              },
-              "commands": [
-                {
-                  "type": "text",
-                  "name": "Софка",
-                  "text": "Не хочу сейчас спать"
-                }
-              ],
-              "solid": false
-            }
           ],
-          "w": 2,
-          "h": 3
-        },
-        {
-          "id": "event_c5984655db",
-          "name": "Видео",
-          "x": 6,
-          "y": 12,
-          "pages": [
-            {
-              "name": "Видео",
-              "profile": "none",
-              "frame": 0,
-              "direction": 0,
-              "trigger": "action",
-              "condition": {
-                "switch": "",
-                "value": true,
-                "self": "",
-                "self_value": true
-              },
-              "commands": [
-                {
-                  "type": "show_video",
-                  "file": "D:/Записи Обски/2026-11-14 18-02-14.mp4",
-                  "transition": "fade",
-                  "duration": 0.5
-                }
-              ],
-              "solid": false
-            }
-          ]
+          "w": 1,
+          "h": 2
         }
       ],
       "objects": [
@@ -901,5 +1064,6 @@
     }
   },
   "reach_object": 0.8,
-  "reach_area": 0.6
+  "reach_area": 1.0,
+  "faces": {}
 }

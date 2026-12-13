@@ -9,6 +9,10 @@ def open_faces(a):
     from editor.faces_ui import show
     show(a)
 
+def open_variables(a):
+    from editor.conditions import manage_variables
+    manage_variables(a, a.project)
+
 def build(a):
     menu = tk.Menu(a.window)
     a.window.config(menu=menu)
@@ -23,6 +27,7 @@ def build(a):
             sub.add_checkbutton(label='Разметка (рамки событий)', variable=a.marks)
             sub.add_checkbutton(label='Препятствия', variable=a.obstacles)
         if text == 'Сцена':
+            sub.add_command(label='Переменные (числа)…', command=lambda: open_variables(a))
             sub.add_checkbutton(label='Проверять препятствия', variable=a.collisions)
             sub.add_separator()
             sub.add_command(label='Размер события… (или тянуть за угол)', command=lambda: a.event_command('size'))

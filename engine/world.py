@@ -1,6 +1,7 @@
 import copy
 import math
 import os
+import re
 import subprocess
 import tempfile
 import time
@@ -14,6 +15,8 @@ from project.schema import active_page, condition_ok
 
 AREA_REACH = 1.15
 OBJECT_REACH = 1.65
+VAR_LIMIT = 999999
+VAR_TEXT = re.compile(r'\{(var_\d+)\}')
 AND_TARGETS = ('sound', 'show_image', 'show_video', 'hide_image', 'text', 'choice', 'hide_hero', 'show_hero', 'fade_out', 'fade_in')
 MEDIA_KINDS = ('show_image', 'show_video')
 AUTO_FADE_IN = 0.5
@@ -26,6 +29,8 @@ class World:
         self.map_id = project['start_map']
         self.player = Player(self.map['spawn'])
         self.flags = {}
+        for key in project.get('variables', {}):
+            self.flags['var:' + key] = 0
         self.self_flags = {}
         self.dialogue = []
         self.page_started = 0.0
@@ -88,6 +93,12 @@ class World:
         count = int((time.monotonic() - self.page_started) * speed)
         return None if count >= total else max(0, count)
 
+    def fill_vars(self, text):
+        def value(match):
+            key = 'var:' + match.group(1)
+            return str(self.flags[key]) if key in self.flags else match.group(0)
+        return VAR_TEXT.sub(value, text)
+
     def choice_view(self):
         if self.choice is None or len(self.dialogue) != 1 or self.typed_chars() is not None:
             return None
@@ -106,7 +117,7 @@ class World:
 
     def begin_choice(self, c):
         options = c['options']
-        self.dialogue = pages(self.root, self.project, c.get('name', ''), c.get('text', ''), c.get('style'), c.get('face'))
+        self.dialogue = pages(self.root, self.project, self.fill_vars(c.get('name', '')), self.fill_vars(c.get('text', '')), c.get('style'), c.get('face'))
         self.page_started = time.monotonic()
         cancel = c.get('cancel')
         self.choice = dict(labels=[o['label'] for o in options], branches=[copy.deepcopy(o['commands']) for o in options], cancel=copy.deepcopy(cancel) if cancel is not None else None, index=0)
@@ -239,7 +250,7 @@ class World:
                 c = self.pending.pop(0)
             kind = c['type']
             if kind == 'text':
-                self.dialogue = pages(self.root, self.project, c.get('name', ''), c.get('text', ''), c.get('style'), c.get('face'))
+                self.dialogue = pages(self.root, self.project, self.fill_vars(c.get('name', '')), self.fill_vars(c.get('text', '')), c.get('style'), c.get('face'))
                 self.page_started = time.monotonic()
             elif kind == 'choice':
                 self.begin_choice(c)
@@ -247,6 +258,17 @@ class World:
                 states = self.flags if kind == 'switch' else self.self_flags
                 key = c['flag'] if kind == 'switch' else self.event_key + ':' + c['flag']
                 states[key] = not states.get(key, False) if c['operation'] == 'toggle' else c['operation'] == 'on'
+            elif kind == 'variable':
+                key = 'var:' + c['var']
+                current = self.flags.get(key, 0)
+                amount = int(c.get('value', 0))
+                if c['operation'] == 'set':
+                    current = amount
+                elif c['operation'] == 'add':
+                    current += amount
+                else:
+                    current -= amount
+                self.flags[key] = max(-VAR_LIMIT, min(VAR_LIMIT, current))
             elif kind == 'if':
                 branch = 'then' if condition_ok(c['condition'], self.flags, self.self_flags, self.event_key) else 'else'
                 self.pending = copy.deepcopy(c[branch]) + self.pending
@@ -322,7 +344,7 @@ class World:
             ffmpeg = get_ffmpeg_exe()
             handle = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
             handle.close()
-            command = [ffmpeg, '-y', '-nostdin', '-i', file, '-vn', '-map', '0:a:0?', '-acodec', 'pcm_s16le', '-ar', 44100, '-ac', 2, handle.name]
+            command = [ffmpeg, '-y', '-nostdin', '-i', file, '-vn', '-map', '0:a:0?', '-acodec', 'pcm_s16le', '-ar', '44100', '-ac', '2', handle.name]
             result = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, check=False)
             if result.returncode != 0:
                 raise RuntimeError((result.stderr or '').strip()[-500:])

@@ -1,4 +1,8 @@
 import math
+import operator
+
+COMPARE = {'==': operator.eq, '!=': operator.ne, '>': operator.gt, '>=': operator.ge, '<': operator.lt, '<=': operator.le}
+VAR_LIMIT = 999999
 
 def page(name='Состояние', profile='none', frame=0, commands=None, condition=None):
     return dict(name=name, profile=profile, frame=frame, direction=0, trigger='action', condition=condition or {}, commands=commands or [])
@@ -9,6 +13,10 @@ def condition_ok(condition, flags, self_flags, event_key=''):
             return False
     if condition.get('self'):
         if bool(self_flags.get(event_key + ':' + condition['self'], False)) != bool(condition.get('self_value', True)):
+            return False
+    if condition.get('var'):
+        current = flags.get('var:' + condition['var'], 0)
+        if not COMPARE[condition.get('op', '>=')](current, condition.get('var_value', 0)):
             return False
     return True
 
@@ -46,6 +54,13 @@ def validate(p):
             raise ValueError('Missing switch')
         if c.get('self') and c['self'] not in ('A', 'B', 'C', 'D'):
             raise ValueError('Invalid local switch')
+        if c.get('var'):
+            if c['var'] not in p.get('variables', {}):
+                raise ValueError('Missing variable')
+            if c.get('op', '>=') not in COMPARE:
+                raise ValueError('Invalid variable comparison')
+            if type(c.get('var_value', 0)) is not int or abs(c.get('var_value', 0)) > VAR_LIMIT:
+                raise ValueError('Invalid variable value')
 
     def seconds_ok(value):
         return type(value) in (int, float) and math.isfinite(value) and 0 <= value <= 10
@@ -87,6 +102,11 @@ def validate(p):
             elif kind == 'switch':
                 if c['flag'] not in p['switches'] or c['operation'] not in ('on', 'off', 'toggle'):
                     raise ValueError('Invalid switch command')
+            elif kind == 'variable':
+                if c.get('var') not in p.get('variables', {}) or c.get('operation') not in ('set', 'add', 'sub'):
+                    raise ValueError('Invalid variable command')
+                if type(c.get('value', 0)) is not int or abs(c.get('value', 0)) > VAR_LIMIT:
+                    raise ValueError('Invalid variable value')
             elif kind == 'self_switch':
                 if c['flag'] not in ('A', 'B', 'C', 'D') or c['operation'] not in ('on', 'off', 'toggle'):
                     raise ValueError('Invalid local command')

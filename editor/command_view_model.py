@@ -1,4 +1,5 @@
 BRANCHING = ('if', 'choice')
+OPS = {'==': '=', '!=': '≠', '>': '>', '>=': '≥', '<': '<', '<=': '≤'}
 
 def wrap_text(text, width, measure):
     width = max(1, width)
@@ -37,6 +38,9 @@ def describe(c, p):
 
     def switch(key):
         return key + ' — ' + p['switches'].get(key, key)
+
+    def variable(key):
+        return key + ' — ' + p.get('variables', {}).get(key, key)
     kind = c['type']
     if kind == 'text':
         return 'Показать текст: ' + c.get('name', '') + ' — ' + c.get('text', '')
@@ -48,6 +52,8 @@ def describe(c, p):
         return 'Ожидание: ' + seconds_text(c)
     if kind in ('switch', 'self_switch'):
         return ('Общий: ' + switch(c['flag']) if kind == 'switch' else 'Локальный: ' + c['flag']) + ' → ' + {'on': 'ВКЛ', 'off': 'ВЫКЛ', 'toggle': 'переключить'}[c['operation']]
+    if kind == 'variable':
+        return 'Переменная: ' + variable(c['var']) + ' ' + {'set': '=', 'add': '+=', 'sub': '-='}[c['operation']] + ' ' + str(c.get('value', 0))
     if kind == 'transfer':
         return f'Переход: {c["target"]} ({c["tx"]}, {c["ty"]})'
     if kind == 'sound':
@@ -78,6 +84,8 @@ def describe(c, p):
         parts.append(switch(condition['switch']) + (' = ВКЛ' if condition.get('value', True) else ' = ВЫКЛ'))
     if condition.get('self'):
         parts.append('Локальный ' + condition['self'] + (' = ВКЛ' if condition.get('self_value', True) else ' = ВЫКЛ'))
+    if condition.get('var'):
+        parts.append(variable(condition['var']) + ' ' + OPS.get(condition.get('op', '>='), '≥') + ' ' + str(condition.get('var_value', 0)))
     return 'Если ' + (' и '.join(parts) or 'всегда')
 
 def short(c, p):

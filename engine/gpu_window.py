@@ -1,0 +1,616 @@
+import ctypes
+import math
+import subprocess
+import sys
+from pathlib import Path
+import threading
+import time
+from ctypes import wintypes
+import pygame
+from pygame._sdl2.video import Window, Renderer, Texture
+from tkinter import messagebox
+from PIL import Image
+
+KEYS = {
+    pygame.K_UP: 'Up', pygame.K_DOWN: 'Down', pygame.K_LEFT: 'Left', pygame.K_RIGHT: 'Right',
+    pygame.K_SPACE: 'space', pygame.K_RETURN: 'Return', pygame.K_KP_ENTER: 'Return',
+    pygame.K_ESCAPE: 'Escape', pygame.K_F11: 'f11', pygame.K_DELETE: 'Delete',
+}
+SCANCODES = {pygame.KSCAN_W: 'w', pygame.KSCAN_A: 'a', pygame.KSCAN_S: 's', pygame.KSCAN_D: 'd'}
+
+
+BASE = Path(__file__).resolve().parent.parent
+
+
+class DEVMODEW(ctypes.Structure):
+    _fields_ = [('dmDeviceName', ctypes.c_wchar * 32), ('dmSpecVersion', wintypes.WORD), ('dmDriverVersion', wintypes.WORD), ('dmSize', wintypes.WORD), ('dmDriverExtra', wintypes.WORD), ('dmFields', wintypes.DWORD), ('dmPositionX', ctypes.c_long), ('dmPositionY', ctypes.c_long), ('dmDisplayOrientation', wintypes.DWORD), ('dmDisplayFixedOutput', wintypes.DWORD), ('dmColor', ctypes.c_short), ('dmDuplex', ctypes.c_short), ('dmYResolution', ctypes.c_short), ('dmTTOption', ctypes.c_short), ('dmCollate', ctypes.c_short), ('dmFormName', ctypes.c_wchar * 32), ('dmLogPixels', wintypes.WORD), ('dmBitsPerPel', wintypes.DWORD), ('dmPelsWidth', wintypes.DWORD), ('dmPelsHeight', wintypes.DWORD), ('dmDisplayFlags', wintypes.DWORD), ('dmDisplayFrequency', wintypes.DWORD), ('dmICMMethod', wintypes.DWORD), ('dmICMIntent', wintypes.DWORD), ('dmMediaType', wintypes.DWORD), ('dmDitherType', wintypes.DWORD), ('dmReserved1', wintypes.DWORD), ('dmReserved2', wintypes.DWORD), ('dmPanningWidth', wintypes.DWORD), ('dmPanningHeight', wintypes.DWORD)]
+
+
+class MONITORINFOEXW(ctypes.Structure):
+    _fields_ = [('cbSize', wintypes.DWORD), ('rcMonitor', wintypes.RECT), ('rcWork', wintypes.RECT), ('dwFlags', wintypes.DWORD), ('szDevice', ctypes.c_wchar * 32)]
+
+
+def monitor_rate(hwnd):
+    try:
+        user32 = ctypes.windll.user32
+        user32.MonitorFromWindow.restype = wintypes.HANDLE
+        user32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+        monitor = user32.MonitorFromWindow(hwnd, 2)
+        info = MONITORINFOEXW()
+        info.cbSize = ctypes.sizeof(MONITORINFOEXW)
+        user32.GetMonitorInfoW.argtypes = [wintypes.HANDLE, ctypes.POINTER(MONITORINFOEXW)]
+        if not user32.GetMonitorInfoW(monitor, ctypes.byref(info)):
+            return 0
+        mode = DEVMODEW()
+        mode.dmSize = ctypes.sizeof(DEVMODEW)
+        if not user32.EnumDisplaySettingsW(info.szDevice, -1, ctypes.byref(mode)):
+            return 0
+        return int(mode.dmDisplayFrequency)
+    except Exception:
+        return 0
+
+
+def key_name(event):
+    name = SCANCODES.get(getattr(event, 'scancode', None))
+    if name:
+        return name
+    name = KEYS.get(event.key)
+    if name:
+        return name
+    return pygame.key.name(event.key).lower()
+
+
+class GpuGame:
+
+    def __init__(self, a, settings=None):
+        self.a = a
+        self.settings = settings or {}
+        self.keys = set()
+        self.running = True
+        self.video = None
+        self.fullscreen = False
+        self.textures = {}
+        self.tile_cache = {}
+        self.old_video_callback = a.world.video_callback
+        a.world.video_callback = self.play_video
+        width, height = a.project['output_size']
+        self.size = (width, height)
+        pygame.display.init()
+        try:
+            self.window = Window('Игра', size=(width, height), resizable=True, hidden=True)
+            self.hidden = True
+        except TypeError:
+            self.window = Window('Игра', size=(width, height), resizable=True)
+            self.hidden = False
+        try:
+            self.renderer = Renderer(self.window, vsync=bool(self.settings.get('vsync', True)))
+        except Exception:
+            a.log.exception('GPU renderer vsync')
+            self.renderer = Renderer(self.window, vsync=False)
+        self.renderer.logical_size = (width, height)
+        try:
+            self.hwnd = ctypes.windll.user32.FindWindowW(None, 'Игра')
+        except Exception:
+            self.hwnd = 0
+        self.rate = 60
+        self.rate_check = 0.0
+        self.update_rate()
+        self.due = 0.0
+        self.timer = False
+        try:
+            ctypes.windll.winmm.timeBeginPeriod(1)
+            self.timer = True
+        except Exception:
+            pass
+        self.modes = self.make_modes()
+        self.last = time.perf_counter()
+        self.stat_time = self.last
+        self.stat_frames = 0
+        self.stat_plan = 0.0
+        self.stat_draw = 0.0
+        self.stat_world = 0.0
+        self.stat_present = 0.0
+        self.overlay_key = None
+        self.overlay_texture = None
+        self.overlay_box = (0, 0, 1, 1)
+        self.zoom = 1.0
+        self.hud_on = bool(self.settings.get('stats', False))
+        self.hud_stats = ''
+        self.hud_key = None
+        self.hud_texture = None
+        self.hud_font = None
+        self.hint_until = time.perf_counter() + 6.0
+        try:
+            pygame.font.init()
+            self.hud_font = pygame.font.SysFont('segoeui,arial,tahoma', 16)
+        except Exception:
+            self.a.log.exception('GPU font')
+        a.log.info('GPU window started size=%s refresh=%s', self.size, self.rate)
+        a.window.after(1, self.tick)
+
+    @property
+    def scene(self):
+        return self.a.scene
+
+    def update_rate(self):
+        rate = monitor_rate(self.hwnd) if self.hwnd else 0
+        if rate < 30:
+            try:
+                rate = pygame.display.get_current_refresh_rate()
+            except Exception:
+                rate = 0
+        self.rate = rate if rate and rate >= 30 else 60
+        mode = self.settings.get('fps_mode', 'auto')
+        if mode == 'fixed':
+            self.frame_time = 1.0 / max(10, int(self.settings.get('fps_value', 60)))
+        elif mode == 'unlimited':
+            self.frame_time = 0.0
+        else:
+            self.frame_time = 1.0 / self.rate
+        self.rate_check = time.perf_counter() + 2.0
+
+    def make_modes(self):
+        modes = {'normal': pygame.BLENDMODE_BLEND, 'add': pygame.BLENDMODE_ADD}
+        modes['multiply'] = pygame.BLENDMODE_MOD
+        modes['screen'] = pygame.BLENDMODE_ADD
+        try:
+            alpha = (pygame.BLENDFACTOR_ONE, pygame.BLENDFACTOR_ONE_MINUS_SRC_ALPHA, pygame.BLENDOPERATION_ADD)
+            modes['multiply'] = self.renderer.compose_custom_blend_mode(
+                (pygame.BLENDFACTOR_DST_COLOR, pygame.BLENDFACTOR_ONE_MINUS_SRC_ALPHA, pygame.BLENDOPERATION_ADD), alpha)
+            modes['screen'] = self.renderer.compose_custom_blend_mode(
+                (pygame.BLENDFACTOR_ONE_MINUS_DST_COLOR, pygame.BLENDFACTOR_ONE, pygame.BLENDOPERATION_ADD), alpha)
+        except Exception:
+            self.a.log.exception('Custom blend modes unavailable')
+        return modes
+
+    def play_video(self, file):
+        try:
+            from engine.video_player import prepare_vlc
+            vlc = prepare_vlc()
+            hwnd = self.hwnd or ctypes.windll.user32.FindWindowW(None, 'Игра')
+            if not hwnd:
+                raise RuntimeError('Не найдено окно игры для видео')
+            ended = threading.Event()
+            instance = vlc.Instance('--no-video-title-show')
+            player = instance.media_player_new()
+            try:
+                player.video_set_key_input(False)
+                player.video_set_mouse_input(False)
+            except Exception:
+                pass
+            player.set_hwnd(hwnd)
+            player.set_media(instance.media_new(str(file)))
+            manager = player.event_manager()
+            manager.event_attach(vlc.EventType.MediaPlayerEndReached, lambda event: ended.set())
+            manager.event_attach(vlc.EventType.MediaPlayerEncounteredError, lambda event: ended.set())
+            self.keys.clear()
+            self.video = dict(player=player, instance=instance, ended=ended)
+            player.play()
+        except Exception:
+            self.a.log.exception('GPU video')
+            self.video = None
+            messagebox.showerror('Видео', 'Не удалось открыть видео. Смотри журнал.', parent=self.a.window)
+            self.a.world.video_finished()
+
+    def stop_video(self, finish=True):
+        video = self.video
+        if video is None:
+            return
+        self.video = None
+        try:
+            video['player'].stop()
+            video['player'].set_hwnd(0)
+            video['player'].release()
+            video['instance'].release()
+        except Exception:
+            self.a.log.exception('GPU video stop')
+        self.keys.clear()
+        self.last = time.perf_counter()
+        self.overlay_key = None
+        if finish:
+            self.a.world.video_finished()
+
+    def texture(self, image):
+        hit = self.textures.get(id(image))
+        if hit is not None and hit[0] is image:
+            return hit[1]
+        if len(self.textures) > 400:
+            self.textures.clear()
+        original = image
+        try:
+            mode = 'RGBA' if image.mode == 'RGBA' else 'RGB'
+            if image.mode != mode:
+                image = image.convert(mode)
+            surface = pygame.image.frombytes(image.tobytes(), image.size, mode)
+            texture = Texture.from_surface(self.renderer, surface)
+        except Exception:
+            self.a.log.exception('GPU texture %s', image.size)
+            texture = None
+        self.textures[id(original)] = (original, texture)
+        return texture
+
+    def temporary(self, image):
+        mode = 'RGBA' if image.mode == 'RGBA' else 'RGB'
+        surface = pygame.image.frombytes(image.tobytes(), image.size, mode)
+        return Texture.from_surface(self.renderer, surface)
+
+    def sprite(self, image, left, top, width, height, opacity=1.0, blend='normal'):
+        if left >= self.size[0] or top >= self.size[1] or left + width <= 0 or top + height <= 0:
+            return
+        texture = self.texture(image)
+        if texture is None:
+            return
+        texture.blend_mode = self.modes.get(blend, pygame.BLENDMODE_BLEND)
+        texture.alpha = max(0, min(255, round(255 * opacity)))
+        texture.draw(dstrect=pygame.Rect(left, top, width, height))
+
+    def tiles(self, image):
+        hit = self.tile_cache.get(id(image))
+        if hit is not None and hit[0] is image:
+            return hit[1]
+        if len(self.tile_cache) >= 2:
+            self.tile_cache.clear()
+        size = 4096
+        mode = 'RGBA' if image.mode == 'RGBA' else 'RGB'
+        pieces = []
+        for top in range(0, image.height, size):
+            for left in range(0, image.width, size):
+                box = (left, top, min(image.width, left + size), min(image.height, top + size))
+                piece = image.crop(box)
+                surface = pygame.image.frombytes(piece.tobytes(), piece.size, mode)
+                pieces.append((pygame.Rect(box[0], box[1], box[2] - box[0], box[3] - box[1]), Texture.from_surface(self.renderer, surface)))
+        self.tile_cache[id(image)] = (image, pieces)
+        return pieces
+
+    def background(self, mid, box, sx, sy):
+        scene = self.scene
+        image = scene.bg_alpha.get(mid)
+        if image is None:
+            image = scene.backgrounds[mid]
+        if image is None:
+            return
+        x0, y0, x1, y1 = box
+        left = math.floor(x0)
+        top = math.floor(y0)
+        view = pygame.Rect(left, top, math.ceil(x1) - left, math.ceil(y1) - top)
+        blend = pygame.BLENDMODE_BLEND if image.mode == 'RGBA' else pygame.BLENDMODE_NONE
+        for rect, texture in self.tiles(image):
+            area = view.clip(rect)
+            if area.w <= 0 or area.h <= 0:
+                continue
+            dst = pygame.Rect(round((area.x - x0) * sx), round((area.y - y0) * sy), max(1, round(area.w * sx)), max(1, round(area.h * sy)))
+            texture.blend_mode = blend
+            texture.alpha = 255
+            texture.draw(srcrect=area.move(-rect.x, -rect.y), dstrect=dst)
+
+    def base(self, op):
+        _, plain, mid, box, below, x, y, sx, sy = op
+        self.renderer.draw_color = (34, 38, 46, 255)
+        self.renderer.clear()
+        for layer in below:
+            if not layer.get('visible', True):
+                continue
+            if layer['kind'] == 'background':
+                self.background(mid, box, sx, sy)
+            else:
+                self.layer(('layer', layer, x, y, sx, sy))
+
+    def layer(self, op):
+        _, layer, x, y, sx, sy = op
+        scene = self.scene
+        if layer.get('kind') != 'image' or not layer.get('visible', True):
+            return
+        data = scene.layer_frames(layer)
+        if data is None:
+            return
+        frames, durations = data
+        frame = scene.layer_frame(layer, frames, durations)
+        scale = max(0.01, float(layer.get('scale', 1.0)))
+        tile_w = frame.width * scale * sx
+        tile_h = frame.height * scale * sy
+        if tile_w < 2 or tile_h < 2:
+            return
+        k = float(layer.get('parallax', 1.0))
+        t = scene.clock
+        px = (layer.get('offset_x', 0.0) + layer.get('scroll_x', 0.0) * t - x * k) * sx
+        py = (layer.get('offset_y', 0.0) + layer.get('scroll_y', 0.0) * t - y * k) * sy
+        repeat = layer.get('repeat', 'none')
+        rx = repeat in ('x', 'both')
+        ry = repeat in ('y', 'both')
+        if rx:
+            px = px % tile_w - tile_w
+        if ry:
+            py = py % tile_h - tile_h
+        width, height = self.size
+        cols = max(1, math.ceil((width - px) / tile_w)) if rx else 1
+        rows = max(1, math.ceil((height - py) / tile_h)) if ry else 1
+        if cols * rows > 400:
+            return
+        opacity = max(0.0, min(1.0, float(layer.get('opacity', 1.0))))
+        blend = layer.get('blend', 'normal')
+        for row in range(rows):
+            top = round(py + row * tile_h)
+            dh = max(1, round(py + (row + 1) * tile_h) - top)
+            for col in range(cols):
+                left = round(px + col * tile_w)
+                dw = max(1, round(px + (col + 1) * tile_w) - left)
+                self.sprite(frame, left, top, dw, dh, opacity, blend)
+
+    def shade(self, color, amount):
+        renderer = self.renderer
+        renderer.draw_blend_mode = pygame.BLENDMODE_BLEND
+        renderer.draw_color = color + (max(0, min(255, round(255 * amount))),)
+        renderer.fill_rect(pygame.Rect(0, 0, self.size[0], self.size[1]))
+
+    def pictures(self, items):
+        scene = self.scene
+        for item in items:
+            try:
+                picture, entry = scene.media(item, self.size)
+                pw, ph, px, py = scene.picture_geometry(item, picture, self.size)
+            except Exception:
+                self.a.log.exception('GPU picture')
+                continue
+            alpha = 1.0
+            if item.get('transition', 'fade') == 'fade':
+                age = max(0.0, time.monotonic() - item.get('shown_at', time.monotonic()))
+                alpha = min(1.0, age / max(0.05, item.get('duration', 0.5)))
+            self.sprite(picture, px, py, pw, ph, alpha)
+
+    def overlay(self, plan, ops):
+        key = tuple(('d', repr(op[1]), repr(op[2]), repr(op[3])) for op in ops)
+        if key != self.overlay_key:
+            canvas = Image.new('RGBA', self.size, (0, 0, 0, 0))
+            for op in ops:
+                self.scene.dialogue(canvas, plan['project'], op[1], op[2], op[3])
+            box = canvas.getchannel('A').getbbox() or (0, 0, 1, 1)
+            self.overlay_box = box
+            self.overlay_texture = self.temporary(canvas.crop(box))
+            self.overlay_texture.blend_mode = pygame.BLENDMODE_BLEND
+            self.overlay_key = key
+        box = self.overlay_box
+        self.overlay_texture.draw(dstrect=pygame.Rect(box[0], box[1], box[2] - box[0], box[3] - box[1]))
+
+    def render(self, plan):
+        renderer = self.renderer
+        pending = []
+        for op in plan['ops']:
+            kind = op[0]
+            if kind == 'base':
+                self.base(op)
+            elif kind == 'marks':
+                renderer.draw_blend_mode = pygame.BLENDMODE_NONE
+                renderer.draw_color = (245, 70, 70, 255)
+                for left, top, right, bottom in op[1]:
+                    renderer.draw_rect(pygame.Rect(left, top, right - left, bottom - top))
+            elif kind == 'grid':
+                renderer.draw_blend_mode = pygame.BLENDMODE_NONE
+                renderer.draw_color = (100, 130, 150, 255)
+                for x0, y0, x1, y1 in op[1]:
+                    renderer.draw_line((x0, y0), (x1, y1))
+            elif kind == 'put':
+                self.sprite(*op[1:])
+            elif kind == 'actor':
+                _, image, left, top, width, height, alpha = op
+                self.sprite(image, left, top, width, height, alpha)
+            elif kind == 'layer':
+                self.layer(op)
+            elif kind == 'fade':
+                self.shade((0, 0, 0), op[1])
+            elif kind == 'flash':
+                self.shade((255, 255, 255), op[1])
+            elif kind == 'pictures':
+                self.pictures(op[1])
+            elif kind == 'dialogue':
+                pending.append(op)
+        if pending:
+            self.overlay(plan, pending)
+        elif self.overlay_key is not None:
+            self.overlay_key = None
+            self.overlay_texture = None
+
+    def view(self):
+        base = self.a.project['camera_zoom']
+        return (960 / base / self.zoom, 540 / base / self.zoom)
+
+    def zoom_by(self, factor):
+        self.zoom = max(0.5, min(3.0, self.zoom * factor))
+
+    def draw_hud(self):
+        if self.hud_font is None:
+            return
+        lines = []
+        if self.hud_on and self.hud_stats:
+            lines.append(self.hud_stats)
+        if time.perf_counter() < self.hint_until:
+            lines.append('F8 — запись экрана | F11 или Alt+Enter — полный экран | F3 — счётчик кадров | колесо или + / − — масштаб, 0 — сброс')
+        key = tuple(lines)
+        if not key:
+            self.hud_key = None
+            return
+        if key != self.hud_key:
+            try:
+                rendered = [self.hud_font.render(line, True, (255, 255, 255)) for line in lines]
+                width = max(s.get_width() for s in rendered) + 16
+                height = sum(s.get_height() for s in rendered) + 10
+                surface = pygame.Surface((width, height), pygame.SRCALPHA)
+                surface.fill((0, 0, 0, 150))
+                top = 5
+                for item in rendered:
+                    surface.blit(item, (8, top))
+                    top += item.get_height()
+                self.hud_texture = Texture.from_surface(self.renderer, surface)
+                self.hud_texture.blend_mode = pygame.BLENDMODE_BLEND
+                self.hud_key = key
+            except Exception:
+                self.a.log.exception('GPU hud')
+                self.hud_font = None
+                return
+        self.hud_texture.draw(dstrect=pygame.Rect(8, 8, self.hud_texture.width, self.hud_texture.height))
+
+    def open_screen_recorder(self):
+        try:
+            if getattr(sys, 'frozen', False):
+                command = [sys.executable, '--recorder']
+            else:
+                command = [sys.executable, str(BASE / 'main.py'), '--recorder']
+            process = subprocess.Popen(command, cwd=str(Path(self.a.root)), creationflags=getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0))
+            self.a.log.info('Screen recorder started pid=%s command=%s', process.pid, command)
+        except Exception:
+            self.a.log.exception('Screen recorder')
+            messagebox.showerror('Запись экрана', 'Не удалось открыть запись экрана. Смотри журнал.', parent=self.a.window)
+
+    def toggle_fullscreen(self):
+        self.fullscreen = not self.fullscreen
+        if self.fullscreen:
+            self.window.set_fullscreen(desktop=True)
+        else:
+            self.window.set_windowed()
+
+    def key_down(self, event):
+        key = key_name(event)
+        first = key not in self.keys
+        self.keys.add(key)
+        world = self.a.world
+        if self.video is not None:
+            if first and key in ('space', 'Return', 'Escape'):
+                self.stop_video()
+            return
+        if event.key in (pygame.K_EQUALS, pygame.K_PLUS, pygame.K_KP_PLUS):
+            self.zoom_by(1.1)
+        elif event.key in (pygame.K_MINUS, pygame.K_KP_MINUS):
+            self.zoom_by(1 / 1.1)
+        elif event.key in (pygame.K_0, pygame.K_KP_0):
+            self.zoom = 1.0
+        if not first:
+            return
+        if key == 'f11' or (key == 'Return' and event.mod & pygame.KMOD_ALT):
+            self.toggle_fullscreen()
+        elif key == 'f8':
+            self.open_screen_recorder()
+        elif key == 'f3':
+            self.hud_on = not self.hud_on
+            self.hud_key = None
+            if not self.hud_on:
+                self.hud_stats = ''
+        elif key == 'Escape' and world.choice_cancelable():
+            world.cancel_choice()
+        elif key == 'Escape':
+            if self.fullscreen:
+                self.toggle_fullscreen()
+            else:
+                self.close()
+        elif world.choice is not None and key in ('Up', 'Down', 'w', 's'):
+            world.choice_step(-1 if key in ('Up', 'w') else 1)
+        elif key in ('space', 'Return'):
+            try:
+                world.interact()
+            except Exception:
+                self.a.log.exception('GPU interact')
+
+    def events(self):
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT or event.type == getattr(pygame, 'WINDOWCLOSE', -1):
+                self.close()
+                return
+            if event.type == pygame.MOUSEWHEEL and self.video is None:
+                self.zoom_by(1.1 ** event.y)
+            elif event.type == pygame.KEYDOWN:
+                self.key_down(event)
+            elif event.type == pygame.KEYUP:
+                self.keys.discard(key_name(event))
+            elif event.type == getattr(pygame, 'WINDOWFOCUSLOST', -1):
+                self.keys.clear()
+
+    def close(self):
+        if not self.running:
+            return
+        self.running = False
+        if self.timer:
+            try:
+                ctypes.windll.winmm.timeEndPeriod(1)
+            except Exception:
+                pass
+            self.timer = False
+        self.stop_video(finish=False)
+        try:
+            self.a.world.video_callback = self.old_video_callback
+        except Exception:
+            pass
+        try:
+            self.textures.clear()
+            self.tile_cache.clear()
+            self.window.destroy()
+            pygame.display.quit()
+        except Exception:
+            pass
+        self.a.log.info('GPU window closed')
+
+    def tick(self):
+        if not self.running:
+            return
+        started = time.perf_counter()
+        wait = self.due - started
+        if wait > 0:
+            if wait > 0.0025:
+                time.sleep(wait - 0.0025)
+            while time.perf_counter() < self.due:
+                pass
+            started = time.perf_counter()
+        dt = min(0.25, max(0, started - self.last))
+        self.last = started
+        if started >= self.rate_check:
+            self.update_rate()
+        try:
+            self.events()
+            if not self.running:
+                return
+            if self.video is not None:
+                if self.video['ended'].is_set():
+                    self.stop_video()
+                self.last = time.perf_counter()
+                self.a.window.after(30, self.tick)
+                return
+            a = self.a
+            a.world.update(self.keys, dt, a.scene.size(a.project, a.world.map_id), a.collisions.get())
+            planned = time.perf_counter()
+            plan = self.scene.plan(a.project, a.world.view_state(), self.size, view=self.view())
+            built = time.perf_counter()
+            self.renderer.draw_blend_mode = pygame.BLENDMODE_NONE
+            self.render(plan)
+            self.draw_hud()
+            drawn = time.perf_counter()
+            self.renderer.present()
+            if self.hidden:
+                self.hidden = False
+                self.window.show()
+                try:
+                    self.window.focus()
+                except Exception:
+                    pass
+                if self.settings.get('fullscreen', False):
+                    self.toggle_fullscreen()
+            done = time.perf_counter()
+            self.stat_world += planned - started
+            self.stat_plan += built - planned
+            self.stat_draw += drawn - built
+            self.stat_present += done - drawn
+            self.stat_frames += 1
+            if done - self.stat_time >= 1.0:
+                if self.hud_on:
+                    n = max(1, self.stat_frames)
+                    text = '%d к/с (экран %d Гц) | мир %.1f | план %.1f | рисов. %.1f | показ %.1f мс' % (self.stat_frames / (done - self.stat_time), self.rate, self.stat_world / n * 1000, self.stat_plan / n * 1000, self.stat_draw / n * 1000, self.stat_present / n * 1000)
+                    self.hud_stats = text
+                    self.hud_key = None
+                self.stat_time = done
+                self.stat_frames = 0
+                self.stat_plan = 0.0
+                self.stat_draw = 0.0
+                self.stat_world = 0.0
+                self.stat_present = 0.0
+        except Exception:
+            self.a.log.exception('GPU window')
+            self.close()
+            return
+        self.due = max(self.due + self.frame_time, started)
+        self.a.window.after_idle(self.tick)

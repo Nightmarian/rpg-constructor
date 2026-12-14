@@ -13,7 +13,13 @@ def open_variables(a):
     from editor.conditions import manage_variables
     manage_variables(a, a.project)
 
+def open_play_settings(a):
+    from editor.play_settings import show
+    show(a, False)
+
 def build(a):
+    from editor.play_settings import install
+    install(a)
     menu = tk.Menu(a.window)
     a.window.config(menu=menu)
     groups = [('Файл', [('Новый пустой проект…', 'new_project'), ('Новый тестовый проект', 'demo'), ('Открыть…', 'open'), ('Сохранить', 'save'), ('Сохранить как…', 'save_as'), ('Добавить локацию…', 'add_map'), ('Переименовать локацию…', 'rename_map'), ('Удалить локацию…', 'delete_map'), ('Заменить фон…', 'background'), ('Выход', 'quit')]), ('Вид', [('Вписать карту', 'fit'), ('Настройки…', 'settings'), ('Окно диалога…', 'dialogue_style'), ('Журнал', 'log')]), ('Сцена', [('Просмотр / редактор', 'play'), ('Выбрать героя…', 'hero'), ('Общие переключатели…', 'switches'), ('Удалить выбранное событие', 'delete_event'), ('Сбросить исполнение', 'reset')]), ('Ресурсы', [('Добавить графику…', 'import')]), ('Запись', [('Начать исполнение', 'record'), ('Стоп', 'stop'), ('Экспорт MP4…', 'export'), ('Папка записей', 'videos')]), ('Справка', [('Инструкция', 'help'), ('Журналы', 'logs'), ('Тест ошибки', 'test')])]
@@ -28,6 +34,7 @@ def build(a):
             sub.add_checkbutton(label='Препятствия', variable=a.obstacles)
         if text == 'Сцена':
             sub.add_command(label='Переменные (числа)…', command=lambda: open_variables(a))
+            sub.add_command(label='Настройки игры (кадры, видеокарта)…', command=lambda: open_play_settings(a))
             sub.add_checkbutton(label='Проверять препятствия', variable=a.collisions)
             sub.add_separator()
             sub.add_command(label='Размер события… (или тянуть за угол)', command=lambda: a.event_command('size'))

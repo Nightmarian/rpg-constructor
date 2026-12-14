@@ -1,6 +1,12 @@
 @echo off
-python -m pip install --upgrade pyinstaller keyboard
-python -m PyInstaller --noconfirm --clean --onefile --windowed ^
+if exist ".venv\Scripts\python.exe" (
+  set "PY=.venv\Scripts\python.exe"
+) else (
+  set "PY=python"
+)
+echo Python: %PY%
+"%PY%" -m pip install --upgrade pyinstaller keyboard pygame-ce
+"%PY%" -m PyInstaller --noconfirm --clean --onefile --windowed ^
   --name "RPG-Constructor" ^
   --icon "icon\icon.ico" ^
   --paths . ^
@@ -10,5 +16,6 @@ python -m PyInstaller --noconfirm --clean --onefile --windowed ^
   --collect-all recap ^
   --collect-all imageio_ffmpeg ^
   --collect-all keyboard ^
+  --collect-all pygame ^
   main.py
 pause

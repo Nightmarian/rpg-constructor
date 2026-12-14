@@ -194,15 +194,20 @@ class Scene:
             px, py = l, t
         self.blit(out, piece, px, py, opacity, blend)
 
-    def object(self, out, o, od, x, y, sx, sy):
+    def object_op(self, o, od, x, y, sx, sy):
         sprite, anchor = self.resources.sprite(od['profile'], 0, self.auto_frame(od['profile'], od.get('frame', 0)))
         if sprite is None:
-            return
+            return None
         dw = max(1, round(sprite.width * sx))
         dh = max(1, round(sprite.height * sy))
         left = round((o['x'] - x - anchor[0]) * sx)
         top = round((o['y'] - y - anchor[1]) * sy)
-        self.put(out, sprite, left, top, dw, dh, od.get('opacity', 1.0), od.get('blend', 'normal'))
+        return ('put', sprite, left, top, dw, dh, od.get('opacity', 1.0), od.get('blend', 'normal'))
+
+    def object(self, out, o, od, x, y, sx, sy):
+        op = self.object_op(o, od, x, y, sx, sy)
+        if op is not None:
+            self.put(out, *op[1:])
 
     def layer_frames(self, layer):
         n = max(1, int(layer.get('frames', 1)))
@@ -318,7 +323,7 @@ class Scene:
                 self.draw_layer(out, layer, x, y, sx, sy)
         return out
 
-    def draw(self, p, state, size=(960, 540), origin=None, view=None, grid=False, marks=False, editor=False):
+    def plan(self, p, state, size=(960, 540), origin=None, view=None, grid=False, marks=False, editor=False):
         size = tuple(size)
         w, h = size
         mid = state['map_id']
@@ -332,7 +337,11 @@ class Scene:
         hero_sprite, hero_anchor = self.resources.sprite(p['hero'], player['direction'], 0)
         if hero_sprite is not None:
             focus_y = player['y'] - hero_anchor[1] + hero_sprite.height / 2
-        x, y = origin if origin is not None else (max(0, min(max(0, bw - vw), player['x'] - vw / 2)), max(0, min(max(0, bh - vh), focus_y - vh / 2)))
+        if origin is not None:
+            x, y = origin
+        else:
+            x = (bw - vw) / 2 if vw >= bw else max(0, min(bw - vw, player['x'] - vw / 2))
+            y = (bh - vh) / 2 if vh >= bh else max(0, min(bh - vh, focus_y - vh / 2))
         sx = w / vw
         sy = h / vh
         x = round(x * sx) / sx
@@ -342,13 +351,8 @@ class Scene:
         split = next((i for i, l in enumerate(stack) if l['kind'] == 'actors'), len(stack))
         below = stack[:split]
         above = [l for l in stack[split + 1:] if l['kind'] == 'image']
-        im = self.backgrounds[mid]
         plain = len(below) == 1 and below[0]['kind'] == 'background' and below[0].get('visible', True) and mid not in self.bg_alpha
-        if plain:
-            out = self.cache.background(im, mid, size, box) if im is not None else Image.new('RGB', size, (34, 38, 46))
-        else:
-            out = self.compose_below(mid, size, box, below, x, y, sx, sy)
-        d = ImageDraw.Draw(out)
+        ops = [('base', plain, mid, box, below, x, y, sx, sy)]
         t = m['tile_size']
         defs = p.get('object_defs', {})
         objs = []
@@ -366,15 +370,17 @@ class Scene:
                 n = state.get('actors', {}).get(e['id'], {}) if not editor else {}
                 actors.append((n.get('y', (e['y'] + 0.85) * t), n.get('x', (e['x'] + 0.5) * t), pg['profile'], n.get('direction', pg['direction']), n.get('phase', 0) if n.get('moving', False) else self.auto_frame(pg['profile'], pg['frame']), None, 1.0))
         if marks:
-            for cx, cy in m['blocked']:
-                d.rectangle((round((cx * t - x) * sx), round((cy * t - y) * sy), round(((cx + 1) * t - x) * sx), round(((cy + 1) * t - y) * sy)), outline=(245, 70, 70), width=2)
+            rects = [(round((cx * t - x) * sx), round((cy * t - y) * sy), round(((cx + 1) * t - x) * sx), round(((cy + 1) * t - y) * sy)) for cx, cy in m['blocked']]
+            ops.append(('marks', rects))
         if grid:
+            lines = []
             for cx in range(max(0, int(x // t)), min(m['width'], int((x + vw) // t) + 1) + 1):
                 xx = round((cx * t - x) * sx)
-                d.line((xx, 0, xx, h), fill=(100, 130, 150))
+                lines.append((xx, 0, xx, h))
             for cy in range(max(0, int(y // t)), min(m['height'], int((y + vh) // t) + 1) + 1):
                 yy = round((cy * t - y) * sy)
-                d.line((0, yy, w, yy), fill=(100, 130, 150))
+                lines.append((0, yy, w, yy))
+            ops.append(('grid', lines))
         if editor:
             hero_alpha = 1.0
         elif state.get('hero_hidden', False):
@@ -384,18 +390,14 @@ class Scene:
         if hero_alpha > 0:
             actors.append((player['y'], player['x'], p['hero'], player['direction'], player['phase'] if player['moving'] else 0, None, hero_alpha))
 
-        def draw_actor(ay, ax, key, direction, frame, alpha):
+        def actor_op(ay, ax, key, direction, frame, alpha):
             sprite, anchor = self.resources.sprite(key, direction, frame)
             if sprite is None:
-                return
+                return None
             sw, sh = sprite.size
-            sprite = self.cache.sprite(sprite, (max(1, round(sw * sx)), max(1, round(sh * sy))))
             left = round((ax - x - anchor[0]) * sx)
             top = round((ay - y - anchor[1]) * sy)
-            if alpha >= 0.999:
-                out.paste(sprite, (left, top), sprite)
-            else:
-                self.blit(out, sprite, left, top, alpha)
+            return ('actor', sprite, left, top, max(1, round(sw * sx)), max(1, round(sh * sy)), alpha)
         queue = sorted(actors, key=lambda a: a[0])
         done = [False] * len(objs)
 
@@ -424,6 +426,11 @@ class Scene:
             if first_box is None or second_box is None:
                 return False
             return first_box[0] < second_box[2] and second_box[0] < first_box[2] and first_box[1] < second_box[3] and second_box[1] < first_box[3]
+
+        def add_object(item):
+            op = self.object_op(item[1], item[2], x, y, sx, sy)
+            if op is not None:
+                ops.append(op)
         for actor in queue:
             ay, ax, key, direction, frame, _, alpha = actor
             first = next((i for i, item in enumerate(objs) if not done[i] and over(item, ay)), len(objs))
@@ -432,22 +439,75 @@ class Scene:
                 if done[i]:
                     continue
                 if i < first or (not over(item, ay) and touches(hero_box, object_box(item))):
-                    self.object(out, item[1], item[2], x, y, sx, sy)
+                    add_object(item)
                     done[i] = True
-            draw_actor(ay, ax, key, direction, frame, alpha)
+            op = actor_op(ay, ax, key, direction, frame, alpha)
+            if op is not None:
+                ops.append(op)
         for i, item in enumerate(objs):
             if not done[i]:
-                self.object(out, item[1], item[2], x, y, sx, sy)
+                add_object(item)
         for layer in above:
-            self.draw_layer(out, layer, x, y, sx, sy)
+            ops.append(('layer', layer, x, y, sx, sy))
         fade = min(1.0, max(0.0, state.get('fade', 0.0))) if not editor else 0.0
         if fade:
-            out = out.point([round(v * (1 - fade)) for v in range(256)] * 3)
+            ops.append(('fade', fade))
         flash = min(1.0, max(0.0, state.get('flash', 0.0))) if not editor else 0.0
         if flash:
-            white = Image.new('RGB', out.size, (255, 255, 255))
-            out = Image.blend(out, white, flash)
-        for item in ([] if editor else state.get('images', [])):
+            ops.append(('flash', flash))
+        if not editor and state.get('images'):
+            ops.append(('pictures', list(state['images'])))
+        if state['dialogue'] and (not editor):
+            ops.append(('dialogue', state['dialogue'][0], state.get('choice'), state.get('typed')))
+        return dict(project=p, size=size, ops=ops)
+
+    def paint(self, plan):
+        p = plan['project']
+        size = plan['size']
+        w, h = size
+        out = None
+        for op in plan['ops']:
+            kind = op[0]
+            if kind == 'base':
+                _, plain, mid, box, below, x, y, sx, sy = op
+                im = self.backgrounds[mid]
+                if plain:
+                    out = self.cache.background(im, mid, size, box) if im is not None else Image.new('RGB', size, (34, 38, 46))
+                else:
+                    out = self.compose_below(mid, size, box, below, x, y, sx, sy)
+            elif kind == 'marks':
+                d = ImageDraw.Draw(out)
+                for rect in op[1]:
+                    d.rectangle(rect, outline=(245, 70, 70), width=2)
+            elif kind == 'grid':
+                d = ImageDraw.Draw(out)
+                for line in op[1]:
+                    d.line(line, fill=(100, 130, 150))
+            elif kind == 'put':
+                self.put(out, *op[1:])
+            elif kind == 'actor':
+                _, raw, left, top, dw, dh, alpha = op
+                sprite = self.cache.sprite(raw, (dw, dh))
+                if alpha >= 0.999:
+                    out.paste(sprite, (left, top), sprite)
+                else:
+                    self.blit(out, sprite, left, top, alpha)
+            elif kind == 'layer':
+                self.draw_layer(out, *op[1:])
+            elif kind == 'fade':
+                out = out.point([round(v * (1 - op[1])) for v in range(256)] * 3)
+            elif kind == 'flash':
+                white = Image.new('RGB', out.size, (255, 255, 255))
+                out = Image.blend(out, white, op[1])
+            elif kind == 'pictures':
+                self.paint_pictures(out, op[1], size)
+            elif kind == 'dialogue':
+                self.dialogue(out, p, op[1], op[2], op[3])
+        return out
+
+    def paint_pictures(self, out, items, size):
+        w, h = size
+        for item in items:
             picture, entry = self.media(item, size)
             pw, ph, px, py = self.picture_geometry(item, picture, size)
             if entry is not None:
@@ -490,13 +550,16 @@ class Scene:
                 out.paste(picture, (px, py), mask)
             else:
                 out.paste(picture, (px, py))
-        if state['dialogue'] and (not editor):
-            self.dialogue(out, p, state['dialogue'][0], state.get('choice'), state.get('typed'))
-        return out
+
+    def draw(self, p, state, size=(960, 540), origin=None, view=None, grid=False, marks=False, editor=False):
+        return self.paint(self.plan(p, state, size, origin, view, grid, marks, editor))
 
     def panel(self, image, box, radius, fill, edge, border, opacity):
         alpha = round(255 * opacity / 100)
         outline = edge if border else None
+        if image.mode == 'RGBA':
+            ImageDraw.Draw(image).rounded_rectangle(box, radius=radius, fill=fill + (alpha,), outline=outline + (255,) if outline else None, width=max(1, border))
+            return
         if alpha >= 255:
             ImageDraw.Draw(image).rounded_rectangle(box, radius=radius, fill=fill, outline=outline, width=max(1, border))
             return

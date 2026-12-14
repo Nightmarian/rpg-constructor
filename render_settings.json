@@ -1,0 +1,9 @@
+{
+  "backend": "gpu",
+  "fps_mode": "fixed",
+  "fps_value": 90,
+  "vsync": true,
+  "stats": false,
+  "ask": true,
+  "fullscreen": false
+}

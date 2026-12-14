@@ -12,8 +12,8 @@
         1920
       ],
       "spawn": [
-        581.4504182359196,
-        1309.3963238655638
+        837.1265233477941,
+        1349.0468582353687
       ],
       "blocked": [
         [
@@ -385,8 +385,8 @@
           ]
         },
         {
-          "id": "event_d0f4247cb5",
-          "name": "Переход в новый мир",
+          "id": "event_de0a6bb715",
+          "name": "Переход",
           "x": 7,
           "y": 7,
           "pages": [
@@ -406,8 +406,8 @@
                 {
                   "type": "transfer",
                   "target": "Переход",
-                  "tx": 6,
-                  "ty": 3,
+                  "tx": 5,
+                  "ty": 2,
                   "direction": 0,
                   "fade": true
                 }
@@ -417,6 +417,47 @@
           ],
           "w": 1,
           "h": 2
+        },
+        {
+          "id": "event_aa4f10a708",
+          "name": "Проверка переменной",
+          "x": 6,
+          "y": 5,
+          "pages": [
+            {
+              "name": "Основное",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "variable",
+                  "var": "var_001",
+                  "operation": "set",
+                  "value": 4
+                },
+                {
+                  "type": "and"
+                },
+                {
+                  "type": "text",
+                  "name": "Софка",
+                  "text": "Сейчас у тебя {var_001} очков рассудка..."
+                }
+              ],
+              "solid": false
+            }
+          ],
+          "w": 2,
+          "h": 2,
+          "oy": 1
         }
       ],
       "objects": [
@@ -916,7 +957,7 @@
   "switches": {},
   "speed": 240.0,
   "animation_fps": 10.0,
-  "camera_zoom": 0.82,
+  "camera_zoom": 1.0,
   "font": "..\\assets\\imported\\font_539eac37e2a1.ttf",
   "font_size": 22,
   "preview": "1080p",
@@ -1065,5 +1106,8 @@
   },
   "reach_object": 0.8,
   "reach_area": 1.0,
-  "faces": {}
+  "faces": {},
+  "variables": {
+    "var_001": "Рассудок"
+  }
 }

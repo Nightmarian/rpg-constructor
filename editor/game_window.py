@@ -61,9 +61,10 @@ def apply_icon(window):
         debug_write('APPLY_ERROR=' + repr(exc))
 
 class GameWindow:
-    def __init__(self, a, display_mode='fit'):
+    def __init__(self, a, display_mode='fit', fps=30, fullscreen=False):
         self.a = a
         self.display_mode = display_mode
+        self.fps = fps
         self.keys = set()
         self.running = True
         self.recording = False
@@ -73,6 +74,7 @@ class GameWindow:
         self.video = None
         self.video_active = False
         self.fullscreen = False
+        self.zoom = 1.0
         self.photo = None
         self.photo_size = None
         width, height = a.project['output_size']
@@ -102,10 +104,20 @@ class GameWindow:
         self.canvas.focus_set()
         self.window.protocol('WM_DELETE_WINDOW', self.close)
         self.window.bind('<KeyPress>', self.key_down)
+        self.window.bind('<MouseWheel>', lambda e: self.zoom_by(1.1 if e.delta > 0 else 1 / 1.1))
         self.window.bind('<KeyRelease>', lambda e: self.keys.discard(normalize(e.keysym, e.keycode)))
         self.window.bind('<FocusOut>', lambda e: self.keys.clear())
         self.a.world.video_callback = self.play_video
         self.window.after(30, self.tick)
+        if fullscreen:
+            self.window.after(150, self.toggle_fullscreen)
+
+    def view(self):
+        base = self.a.project['camera_zoom']
+        return (960 / base / self.zoom, 540 / base / self.zoom)
+
+    def zoom_by(self, factor):
+        self.zoom = max(0.5, min(3.0, self.zoom * factor))
 
     def open_screen_recorder(self):
         try:
@@ -167,6 +179,15 @@ class GameWindow:
         first = key not in self.keys
         self.keys.add(key)
         world = self.a.world
+        if key in ('plus', 'equal', 'kp_add'):
+            self.zoom_by(1.1)
+            return
+        if key in ('minus', 'kp_subtract'):
+            self.zoom_by(1 / 1.1)
+            return
+        if key in ('0', 'kp_0'):
+            self.zoom = 1.0
+            return
         if key == 'f11':
             if first:
                 self.toggle_fullscreen()
@@ -274,7 +295,7 @@ class GameWindow:
             draw_w = max(2, round(target_w * scale))
             draw_h = max(2, round(target_h * scale))
             render = (draw_w, draw_h) if draw_w <= target_w else (target_w, target_h)
-            frame = self.a.scene.draw(self.a.project, self.a.world.view_state(), render)
+            frame = self.a.scene.draw(self.a.project, self.a.world.view_state(), render, view=self.view())
             if frame.size != (draw_w, draw_h):
                 method = Image.Resampling.NEAREST if self.fullscreen else Image.Resampling.BILINEAR
                 frame = frame.resize((draw_w, draw_h), method)
@@ -285,5 +306,6 @@ class GameWindow:
             self.a.log.exception('Game window')
             self.close()
             return
-        delay = max(1, round(1000 / 30 - (time.perf_counter() - started) * 1000))
+        budget = 1000 / self.fps if self.fps else 0
+        delay = max(1, round(budget - (time.perf_counter() - started) * 1000))
         self.window.after(delay, self.tick)

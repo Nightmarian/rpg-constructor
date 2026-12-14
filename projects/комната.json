@@ -960,7 +960,7 @@
   "camera_zoom": 0.82,
   "font": "..\\assets\\imported\\font_539eac37e2a1.ttf",
   "font_size": 22,
-  "preview": "1080p",
+  "preview": "native",
   "output_size": [
     1920,
     1080

@@ -27,7 +27,7 @@ class App:
         self.records = records
         self.log_path = log_path
         self.window = tk.Tk()
-        self.window.title('RPG Constructor 1.3.1')
+        self.window.title('RPG Constructor 1.4.0')
         self.window.geometry('1320x870')
         self.window.minsize(1150, 650)
 
@@ -57,7 +57,7 @@ class App:
         self.grid = tk.BooleanVar(value=True)
         self.marks = tk.BooleanVar(value=True)
         self.obstacles = tk.BooleanVar(value=True)
-        self.collisions = tk.BooleanVar(value=False)
+        self.collisions = tk.BooleanVar(value=True)
         self.tool = tk.StringVar(value='event')
         self.status = tk.StringVar(value='Двойной щелчок по событию — страницы. Щелчок — выбрать, тянуть — переместить, голубые квадраты по углам — растянуть. Ctrl+C / Ctrl+V / Ctrl+D — копировать, вставить, дублировать. Delete — удалить.')
         self.playing = False

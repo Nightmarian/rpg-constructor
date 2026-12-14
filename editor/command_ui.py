@@ -19,7 +19,7 @@ def edit(a, p, old=None):
     result = [None]
     w = tk.Toplevel(a.window)
     w.title('Команда')
-    fit_dialog(w, 1300, 640)
+    fit_dialog(w, 1100, 640)
     footer = ttk.Frame(w, padding=8)
     footer.pack(side='bottom', fill='x')
     kind = tk.StringVar(value=next((k for k, v in TYPES.items() if v == c['type'])))
@@ -204,6 +204,17 @@ def edit(a, p, old=None):
         except Exception:
             pass
 
+    SIZES = {'text': (1100, 600), 'choice': (1100, 600), 'comment': (640, 400), 'and': (640, 360), 'if': (700, 420), 'transfer': (620, 340)}
+
+    def resize_for(t):
+        width, height = SIZES.get(t, (620, 280))
+        width = min(width, max(400, w.winfo_screenwidth() - 100))
+        height = min(height, max(260, w.winfo_screenheight() - 160))
+        w.minsize(min(520, width), min(260, height))
+        w.geometry(f'{width}x{height}')
+
+        
+
     def rebuild(*_):
         for child in body.winfo_children():
             child.destroy()
@@ -295,6 +306,7 @@ def edit(a, p, old=None):
             refresh_preview()
         else:
             preview_frame.pack_forget()
+        resize_for(t)
     kind.trace_add('write', rebuild)
     rebuild()
 

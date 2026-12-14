@@ -1,7 +1,7 @@
 {
   "backend": "gpu",
   "fps_mode": "fixed",
-  "fps_value": 90,
+  "fps_value": 60,
   "vsync": true,
   "stats": false,
   "ask": true,

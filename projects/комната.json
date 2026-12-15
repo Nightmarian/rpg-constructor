@@ -246,7 +246,7 @@
           "id": "event_de0a6bb715",
           "name": "Переход",
           "x": 7,
-          "y": 7,
+          "y": 6,
           "pages": [
             {
               "name": "Основное",
@@ -994,7 +994,7 @@
   "switches": {},
   "speed": 240.0,
   "animation_fps": 10.0,
-  "camera_zoom": 0.82,
+  "camera_zoom": 1.0,
   "font": "..\\assets\\imported\\font_539eac37e2a1.ttf",
   "font_size": 22,
   "preview": "native",

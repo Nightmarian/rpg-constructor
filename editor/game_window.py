@@ -160,10 +160,10 @@ class GameWindow:
         self.photo_size = None
         self.canvas.focus_set()
 
-    def play_video(self, file):
+    def play_video(self, file, fit='auto'):
         try:
             from engine.video_player import VideoWindow
-            self.video = VideoWindow(self.a, file, self.a.world.video_finished, parent=self.window, canvas=self.canvas, controller=self)
+            self.video = VideoWindow(self.a, file, self.a.world.video_finished, parent=self.window, canvas=self.canvas, controller=self, fit=fit)
         except Exception:
             self.a.log.exception('Game video')
             messagebox.showerror('Видео', 'Не удалось открыть видео. Смотри журнал.', parent=self.window)

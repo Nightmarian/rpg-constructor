@@ -130,6 +130,13 @@ def launch(a, settings):
 
 
 def open_game(a):
+    old = getattr(a, 'gpu', None)
+    if old is not None and old.running:
+        try:
+            old.window.focus()
+        except Exception:
+            pass
+        return
     settings = load(a.root)
     if settings['ask']:
         if not show(a, True):

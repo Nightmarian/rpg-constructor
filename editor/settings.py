@@ -14,13 +14,13 @@ def show(a):
     font = [a.project.get('font', '')]
     fields = [('camera_zoom', 'Масштаб сцены', a.project['camera_zoom']), ('speed', 'Скорость px/с', a.project['speed']), ('animation_fps', 'Кадров анимации/с', a.project['animation_fps']), ('font_size', 'Размер текста', a.project['font_size']), ('width', 'Ширина MP4', a.project['output_size'][0]), ('height', 'Высота MP4', a.project['output_size'][1])]
     for row, (key, text, value) in enumerate(fields):
-        ttk.Label(w, text=text).grid(row=row, column=0, padx=12, pady=6, sticky='w')
+        ttk.Label(w, text=text).grid(row=row, column=0, padx=12, pady=3, sticky='w')
         var = tk.StringVar(value=str(value))
         values[key] = var
-        ttk.Entry(w, textvariable=var).grid(row=row, column=1, padx=12, pady=6)
+        ttk.Entry(w, textvariable=var, width=18).grid(row=row, column=1, padx=12, pady=3)
     quality = tk.StringVar(value=a.project['preview'])
-    ttk.Label(w, text='Предпросмотр').grid(row=6, column=0)
-    ttk.Combobox(w, textvariable=quality, values=['native', 'economy', '1080p'], state='readonly').grid(row=6, column=1, pady=6)
+    ttk.Label(w, text='Предпросмотр').grid(row=6, column=0, padx=12, pady=3, sticky='w')
+    ttk.Combobox(w, textvariable=quality, values=['native', 'economy', '1080p'], state='readonly', width=16).grid(row=6, column=1, pady=3)
 
     def pick():
         path = filedialog.askopenfilename(parent=w, filetypes=[('Шрифты', '*.ttf *.otf')])
@@ -32,7 +32,7 @@ def show(a):
             except Exception as exc:
                 messagebox.showerror('Шрифт', str(exc), parent=w)
     label = tk.StringVar(value=font[0] or 'DejaVuSans')
-    ttk.Label(w, textvariable=label, wraplength=440).grid(row=7, column=0, columnspan=2, pady=8)
+    ttk.Label(w, textvariable=label, wraplength=330, justify='left').grid(row=7, column=0, columnspan=2, padx=12, pady=(6, 4), sticky='w')
     ttk.Button(w, text='Выбрать шрифт…', command=pick).grid(row=8, column=0)
     ttk.Button(w, text='Сбросить шрифт', command=lambda: (font.__setitem__(0, ''), label.set('DejaVuSans'))).grid(row=8, column=1)
 
@@ -60,7 +60,7 @@ def show(a):
             w.destroy()
         except Exception as exc:
             messagebox.showerror('Настройки', str(exc), parent=w)
-    ttk.Label(w, text='native — чётко по окну; economy — 960×540; 1080p — ограничение.\nВидео: любое соотношение от 4:3 до 21:9 (например, 1920×1200), чётные размеры до 3840×2160, 30 fps, без звука.').grid(row=9, column=0, columnspan=2, padx=10, pady=8)
-    ttk.Button(w, text='Применить', command=save).grid(row=10, column=0, pady=10)
-    ttk.Button(w, text='Отмена', command=w.destroy).grid(row=10, column=1, pady=10)
+    ttk.Label(w, text='native — чётко по окну; economy — 960×540; 1080p — ограничение.\nВидео: от 4:3 до 21:9, чётные размеры до 3840×2160, 30 к/с, без звука.', wraplength=330, justify='left').grid(row=9, column=0, columnspan=2, padx=12, pady=(4, 6), sticky='w')
+    ttk.Button(w, text='Применить', command=save).grid(row=10, column=0, pady=8)
+    ttk.Button(w, text='Отмена', command=w.destroy).grid(row=10, column=1, pady=8)
     wait(a, w)

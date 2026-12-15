@@ -133,6 +133,7 @@ class GpuGame:
         except Exception:
             self.a.log.exception('GPU font')
         a.log.info('GPU window started size=%s refresh=%s', self.size, self.rate)
+        self.lock_editor(True)
         a.window.after(1, self.tick)
 
     @property
@@ -170,9 +171,9 @@ class GpuGame:
             self.a.log.exception('Custom blend modes unavailable')
         return modes
 
-    def play_video(self, file):
+    def play_video(self, file, fit='auto'):
         try:
-            from engine.video_player import prepare_vlc
+            from engine.video_player import prepare_vlc, apply_fit
             vlc = prepare_vlc()
             hwnd = self.hwnd or ctypes.windll.user32.FindWindowW(None, 'Игра')
             if not hwnd:
@@ -186,7 +187,9 @@ class GpuGame:
             except Exception:
                 pass
             player.set_hwnd(hwnd)
-            player.set_media(instance.media_new(str(file)))
+            media = instance.media_new(str(file))
+            player.set_media(media)
+            apply_fit(vlc, player, media, fit, self.size, file)
             manager = player.event_manager()
             manager.event_attach(vlc.EventType.MediaPlayerEndReached, lambda event: ended.set())
             manager.event_attach(vlc.EventType.MediaPlayerEncounteredError, lambda event: ended.set())
@@ -424,6 +427,20 @@ class GpuGame:
     def zoom_by(self, factor):
         self.zoom = max(0.5, min(3.0, self.zoom * factor))
 
+    def hud_scale(self):
+        try:
+            physical = self.window.size
+            return max(1.0, min(physical[0] / self.size[0], physical[1] / self.size[1]))
+        except Exception:
+            return 1.0
+
+    def hud_font_for(self, scale):
+        size = max(14, round(17 * scale))
+        fonts = self.__dict__.setdefault('hud_fonts', {})
+        if size not in fonts:
+            fonts[size] = pygame.font.SysFont('segoeui,arial,tahoma', size)
+        return fonts[size]
+
     def draw_hud(self):
         if self.hud_font is None:
             return
@@ -432,29 +449,35 @@ class GpuGame:
             lines.append(self.hud_stats)
         if time.perf_counter() < self.hint_until:
             lines.append('F8 — запись экрана | F11 или Alt+Enter — полный экран | F3 — счётчик кадров | колесо или + / − — масштаб, 0 — сброс')
-        key = tuple(lines)
-        if not key:
+        scale = round(self.hud_scale(), 2)
+        key = (tuple(lines), scale)
+        if not lines:
             self.hud_key = None
             return
         if key != self.hud_key:
             try:
-                rendered = [self.hud_font.render(line, True, (255, 255, 255)) for line in lines]
-                width = max(s.get_width() for s in rendered) + 16
-                height = sum(s.get_height() for s in rendered) + 10
+                font = self.hud_font_for(scale)
+                shift = max(1, round(scale))
+                pad = round(8 * scale)
+                rendered = [(font.render(line, True, (255, 255, 255)), font.render(line, True, (0, 0, 0))) for line in lines]
+                width = max(s[0].get_width() for s in rendered) + pad * 2 + shift
+                height = sum(s[0].get_height() for s in rendered) + pad + shift
                 surface = pygame.Surface((width, height), pygame.SRCALPHA)
-                surface.fill((0, 0, 0, 150))
-                top = 5
-                for item in rendered:
-                    surface.blit(item, (8, top))
-                    top += item.get_height()
+                surface.fill((0, 0, 0, 175))
+                top = pad // 2
+                for light, dark in rendered:
+                    surface.blit(dark, (pad + shift, top + shift))
+                    surface.blit(light, (pad, top))
+                    top += light.get_height()
                 self.hud_texture = Texture.from_surface(self.renderer, surface)
                 self.hud_texture.blend_mode = pygame.BLENDMODE_BLEND
+                self.hud_box = (round(width / scale), round(height / scale))
                 self.hud_key = key
             except Exception:
                 self.a.log.exception('GPU hud')
                 self.hud_font = None
                 return
-        self.hud_texture.draw(dstrect=pygame.Rect(8, 8, self.hud_texture.width, self.hud_texture.height))
+        self.hud_texture.draw(dstrect=pygame.Rect(8, 8, self.hud_box[0], self.hud_box[1]))
 
     def open_screen_recorder(self):
         try:
@@ -530,10 +553,17 @@ class GpuGame:
             elif event.type == getattr(pygame, 'WINDOWFOCUSLOST', -1):
                 self.keys.clear()
 
+    def lock_editor(self, locked):
+        try:
+            self.a.window.attributes('-disabled', bool(locked))
+        except Exception:
+            pass
+
     def close(self):
         if not self.running:
             return
         self.running = False
+        self.lock_editor(False)
         if self.timer:
             try:
                 ctypes.windll.winmm.timeEndPeriod(1)

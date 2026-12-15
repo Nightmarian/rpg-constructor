@@ -228,6 +228,24 @@ class World:
     def _busy(self):
         return bool(self.dialogue or self.transition.active or self.hero_fade or time.monotonic() < self.wait_until)
 
+    def _run_instant(self, c):
+        kind = c.get('type')
+        if kind in ('switch', 'self_switch'):
+            states = self.flags if kind == 'switch' else self.self_flags
+            key = c['flag'] if kind == 'switch' else self.event_key + ':' + c['flag']
+            states[key] = not states.get(key, False) if c['operation'] == 'toggle' else c['operation'] == 'on'
+        elif kind == 'variable':
+            key = 'var:' + c['var']
+            current = self.flags.get(key, 0)
+            amount = int(c.get('value', 0))
+            if c['operation'] == 'set':
+                current = amount
+            elif c['operation'] == 'add':
+                current += amount
+            else:
+                current -= amount
+            self.flags[key] = max(-VAR_LIMIT, min(VAR_LIMIT, current))
+
     def advance(self):
         if self.wait_until and time.monotonic() >= self.wait_until:
             self.wait_until = 0.0
@@ -249,11 +267,13 @@ class World:
                 self.pending = instant + chain + self.pending
                 continue
             if c.get('type') == 'and':
+                while self.pending and self.pending[0].get('type') in PARALLEL_INSTANT:
+                    self._run_instant(self.pending.pop(0))
                 if not self.pending:
-                    raise ValueError('После «Одновременно (И)» должна идти ещё одна команда')
+                    continue
                 following = self.pending[0].get('type')
                 if following not in AND_TARGETS:
-                    raise ValueError('После «Одновременно (И)» используйте текст, выбор, звук, картинку, видео, героя или затемнение/осветление')
+                    raise ValueError('После «Одновременно (И)» используйте текст, выбор, звук, картинку, видео, героя или затемнение/осветление. Сейчас после неё идёт команда «' + str(following) + '»')
                 if following in ('text', 'choice'):
                     if self.dialogue:
                         raise ValueError('Нельзя показывать два текста одновременно')
@@ -307,7 +327,7 @@ class World:
                 self._play_sound(c)
             elif kind == 'show_video':
                 if self.video_callback:
-                    self.video_callback(c['file'])
+                    self.video_callback(c['file'], c.get('fit', 'auto'))
                 else:
                     item = dict(c)
                     item['shown_at'] = time.monotonic()

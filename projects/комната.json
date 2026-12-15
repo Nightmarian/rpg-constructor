@@ -213,6 +213,70 @@
           "h": 3
         },
         {
+          "id": "event_c5984655db",
+          "name": "Видео",
+          "x": 6,
+          "y": 12,
+          "pages": [
+            {
+              "name": "Видео",
+              "profile": "lever_red",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "show_video",
+                  "file": "D:/Записи Обски/2026-11-14 18-02-14.mp4",
+                  "transition": "fade",
+                  "duration": 0.5
+                }
+              ],
+              "solid": false
+            }
+          ]
+        },
+        {
+          "id": "event_de0a6bb715",
+          "name": "Переход",
+          "x": 7,
+          "y": 7,
+          "pages": [
+            {
+              "name": "Основное",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "transfer",
+                  "target": "Переход",
+                  "tx": 5,
+                  "ty": 2,
+                  "direction": 0,
+                  "fade": true
+                }
+              ],
+              "solid": false
+            }
+          ],
+          "w": 1,
+          "h": 2
+        },
+        {
           "id": "event_a90fed0402",
           "name": "Кровать",
           "x": 1,
@@ -285,9 +349,26 @@
                           "type": "hide_image"
                         }
                       ]
+                    },
+                    {
+                      "label": "похуй",
+                      "commands": [
+                        {
+                          "type": "text",
+                          "name": "Софка",
+                          "text": "Просто лягу спать"
+                        },
+                        {
+                          "type": "and"
+                        },
+                        {
+                          "type": "hide_image"
+                        }
+                      ]
                     }
                   ],
                   "style": {
+                    "position": "bottom",
                     "speed": 30
                   }
                 }
@@ -297,126 +378,6 @@
           ],
           "w": 2,
           "h": 3
-        },
-        {
-          "id": "event_9a7e4209d0",
-          "name": "Пер",
-          "x": 4,
-          "y": 13,
-          "pages": [
-            {
-              "name": "Основное",
-              "profile": "none",
-              "frame": 0,
-              "direction": 0,
-              "trigger": "action",
-              "condition": {
-                "switch": "",
-                "value": true,
-                "self": "",
-                "self_value": true
-              },
-              "commands": [
-                {
-                  "type": "show_image",
-                  "file": "D:/Фотошопные дела/Мини модельки/Комната/Дверь.png",
-                  "transition": "none",
-                  "duration": 0.5
-                },
-                {
-                  "type": "and"
-                },
-                {
-                  "type": "sound",
-                  "file": "D:/Фотошопные дела/Мини модельки/Комната/Звук двери закрытой.wav",
-                  "volume": 100
-                },
-                {
-                  "type": "wait",
-                  "seconds": 0.8
-                },
-                {
-                  "type": "text",
-                  "name": "Софка",
-                  "text": "Дверь заперта, мать в адеквате",
-                  "style": {
-                    "speed": 30
-                  }
-                },
-                {
-                  "type": "and"
-                },
-                {
-                  "type": "hide_image"
-                }
-              ],
-              "solid": false
-            }
-          ]
-        },
-        {
-          "id": "event_c5984655db",
-          "name": "Видео",
-          "x": 6,
-          "y": 12,
-          "pages": [
-            {
-              "name": "Видео",
-              "profile": "lever_red",
-              "frame": 0,
-              "direction": 0,
-              "trigger": "action",
-              "condition": {
-                "switch": "",
-                "value": true,
-                "self": "",
-                "self_value": true
-              },
-              "commands": [
-                {
-                  "type": "show_video",
-                  "file": "D:/Записи Обски/2026-11-14 18-02-14.mp4",
-                  "transition": "fade",
-                  "duration": 0.5
-                }
-              ],
-              "solid": false
-            }
-          ]
-        },
-        {
-          "id": "event_de0a6bb715",
-          "name": "Переход",
-          "x": 7,
-          "y": 7,
-          "pages": [
-            {
-              "name": "Основное",
-              "profile": "none",
-              "frame": 0,
-              "direction": 0,
-              "trigger": "action",
-              "condition": {
-                "switch": "",
-                "value": true,
-                "self": "",
-                "self_value": true
-              },
-              "commands": [
-                {
-                  "type": "transfer",
-                  "target": "Переход",
-                  "tx": 5,
-                  "ty": 2,
-                  "direction": 0,
-                  "fade": true
-                }
-              ],
-              "solid": false
-            }
-          ],
-          "w": 1,
-          "h": 2
         },
         {
           "id": "event_aa4f10a708",
@@ -438,18 +399,44 @@
               },
               "commands": [
                 {
-                  "type": "variable",
-                  "var": "var_001",
-                  "operation": "set",
-                  "value": 4
+                  "type": "if",
+                  "condition": {
+                    "switch": "",
+                    "value": true,
+                    "self": "",
+                    "self_value": true,
+                    "var": "var_002",
+                    "op": "<",
+                    "var_value": 7
+                  },
+                  "then": [
+                    {
+                      "type": "text",
+                      "text": "Иди доделывай...",
+                      "name": "Разум"
+                    }
+                  ],
+                  "else": []
                 },
                 {
-                  "type": "and"
-                },
-                {
-                  "type": "text",
-                  "name": "Софка",
-                  "text": "Сейчас у тебя {var_001} очков рассудка..."
+                  "type": "if",
+                  "condition": {
+                    "switch": "",
+                    "value": true,
+                    "self": "",
+                    "self_value": true,
+                    "var": "var_002",
+                    "op": ">=",
+                    "var_value": 7
+                  },
+                  "then": [
+                    {
+                      "type": "text",
+                      "text": "НУ И ЗАЧЕМ ТЫ ЭТО СДЕЛАЛА...",
+                      "name": "Разум"
+                    }
+                  ],
+                  "else": []
                 }
               ],
               "solid": false
@@ -458,6 +445,104 @@
           "w": 2,
           "h": 2,
           "oy": 1
+        },
+        {
+          "id": "event_3b777972bf",
+          "name": "Кнопка",
+          "x": 1,
+          "y": 8,
+          "pages": [
+            {
+              "name": "Основное",
+              "profile": "floor_button",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "text",
+                  "text": "Плюс одно нажатие. Число нажатий сейчас = {var_002}  ",
+                  "name": "Софка"
+                },
+                {
+                  "type": "and"
+                },
+                {
+                  "type": "variable",
+                  "var": "var_002",
+                  "operation": "add",
+                  "value": 1
+                }
+              ],
+              "solid": false
+            }
+          ]
+        },
+        {
+          "id": "event_9a7e4209d0",
+          "name": "Пер",
+          "x": 4,
+          "y": 13,
+          "pages": [
+            {
+              "name": "Основное",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "parallel",
+                  "commands": [
+                    {
+                      "type": "show_image",
+                      "file": "D:/Фотошопные дела/Мини модельки/Комната/Дверь.png",
+                      "transition": "none",
+                      "duration": 0.5
+                    },
+                    {
+                      "type": "sound",
+                      "file": "D:/Фотошопные дела/Мини модельки/Комната/Звук двери закрытой.wav",
+                      "volume": 100
+                    }
+                  ]
+                },
+                {
+                  "type": "wait",
+                  "seconds": 0.8
+                },
+                {
+                  "type": "parallel",
+                  "commands": [
+                    {
+                      "type": "text",
+                      "name": "Софка",
+                      "text": "Дверь заперта, мать в адеквате",
+                      "style": {
+                        "speed": 30
+                      }
+                    },
+                    {
+                      "type": "hide_image"
+                    }
+                  ]
+                }
+              ],
+              "solid": false
+            }
+          ]
         }
       ],
       "objects": [
@@ -756,22 +841,6 @@
         188
       ]
     },
-    "custom_7511312713f3": {
-      "name": "Стол с фоном",
-      "kind": "object",
-      "file": "..\\assets\\imported\\custom_7511312713f3.png",
-      "frame_size": [
-        311,
-        662
-      ],
-      "counts": [
-        1
-      ],
-      "anchor": [
-        155,
-        662
-      ]
-    },
     "custom_3815a91fc82a": {
       "name": "Софка",
       "kind": "character",
@@ -791,22 +860,6 @@
         294.0
       ],
       "scale": 1.0
-    },
-    "custom_16bcacd0c1be": {
-      "name": "Фон",
-      "kind": "object",
-      "file": "..\\assets\\imported\\custom_16bcacd0c1be.png",
-      "frame_size": [
-        311,
-        662
-      ],
-      "counts": [
-        1
-      ],
-      "anchor": [
-        155,
-        662
-      ]
     },
     "custom_bba0b8c51024": {
       "name": "Фон",
@@ -838,22 +891,6 @@
       "anchor": [
         89,
         340
-      ]
-    },
-    "custom_c5d1651154c3": {
-      "name": "Стол с ноутом",
-      "kind": "object",
-      "file": "..\\assets\\imported\\custom_c5d1651154c3.png",
-      "frame_size": [
-        262,
-        452
-      ],
-      "counts": [
-        1
-      ],
-      "anchor": [
-        131,
-        452
       ]
     },
     "custom_63bed8842944": {
@@ -1104,10 +1141,11 @@
       "z": 7
     }
   },
-  "reach_object": 0.8,
-  "reach_area": 1.0,
+  "reach_object": 0.6,
+  "reach_area": 0.5,
   "faces": {},
   "variables": {
-    "var_001": "Рассудок"
+    "var_001": "Рассудок",
+    "var_002": "Кнопки"
   }
 }

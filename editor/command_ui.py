@@ -12,18 +12,19 @@ from engine.dialogue_style import check as check_style
 MAX_CHOICES = 10
 POS_NAMES = {'bottom': 'Снизу', 'center': 'По центру', 'top': 'Сверху'}
 SIDE_NAMES = {'left': 'Слева', 'right': 'Справа'}
-TYPES = {'Показать текст': 'text', 'Выбор (варианты ответа)': 'choice', 'Общий переключатель': 'switch', 'Локальный переключатель': 'self_switch', 'Переменная (число)': 'variable', 'Перейти на локацию': 'transfer', 'Если / Иначе': 'if', 'Комментарий': 'comment', 'Разделитель': 'separator', 'Проиграть звук': 'sound', 'Показать картинку': 'show_image', 'Показать видео': 'show_video', 'Скрыть картинку': 'hide_image', 'Скрыть героя': 'hide_hero', 'Показать героя': 'show_hero', 'Затемнить экран': 'fade_out', 'Осветлить экран / вспышка': 'fade_in', 'Ожидание': 'wait', 'Одновременно (И)': 'and'}
+TYPES = {'Общий переключатель': 'switch', 'Локальный переключатель': 'self_switch', 'Переменная (число)': 'variable', 'Показать текст': 'text', 'Выбор (варианты ответа)': 'choice', 'Если / Иначе': 'if', 'Блок «Одновременно»': 'parallel', 'Перейти на локацию': 'transfer', 'Ожидание': 'wait', 'Проиграть звук': 'sound', 'Показать картинку': 'show_image', 'Показать видео': 'show_video', 'Скрыть картинку': 'hide_image', 'Скрыть героя': 'hide_hero', 'Показать героя': 'show_hero', 'Затемнить экран': 'fade_out', 'Осветлить экран / вспышка': 'fade_in', 'Одновременно (И)': 'and', 'Комментарий': 'comment', 'Разделитель': 'separator'}
 
 def edit(a, p, old=None):
-    c = copy.deepcopy(old) if old else dict(type='text', name='', text='')
+    c = copy.deepcopy(old) if old else dict(type=next(iter(TYPES.values())))
     result = [None]
     w = tk.Toplevel(a.window)
     w.title('Команда')
-    fit_dialog(w, 1100, 640)
+    fit_dialog(w, 620, 280)
     footer = ttk.Frame(w, padding=8)
     footer.pack(side='bottom', fill='x')
     kind = tk.StringVar(value=next((k for k, v in TYPES.items() if v == c['type'])))
-    ttk.Combobox(w, textvariable=kind, values=list(TYPES), state='readonly', width=40).pack(padx=10, pady=8)
+    combo = ttk.Combobox(w, textvariable=kind, values=list(TYPES), state='readonly', width=40)
+    combo.pack(padx=10, pady=8)
     scroll = ScrollPanel(w)
     scroll.pack(side='left', fill='both', expand=True)
     body = scroll.content
@@ -50,14 +51,15 @@ def edit(a, p, old=None):
     rows = [dict(var=tk.StringVar(value=o.get('label', '')), commands=copy.deepcopy(o.get('commands', []))) for o in c.get('options', [])]
     if not rows:
         rows = [dict(var=tk.StringVar(value='Да'), commands=[]), dict(var=tk.StringVar(value='Нет'), commands=[])]
+    else_on = tk.BooleanVar(value=bool(c.get('has_else', bool(c.get('else')))))
     cancel = dict(on=tk.BooleanVar(value=c.get('cancel') is not None), commands=copy.deepcopy(c.get('cancel') or []))
 
     def field(row, key, text, value, choices=None):
         ttk.Label(body, text=text).grid(row=row, column=0, sticky='w', pady=6)
         var = tk.StringVar(value=str(value))
         values[key] = var
-        widget = ttk.Combobox(body, textvariable=var, values=choices, state='readonly', width=38) if choices is not None else ttk.Entry(body, textvariable=var, width=41)
-        widget.grid(row=row, column=1, pady=6)
+        widget = ttk.Combobox(body, textvariable=var, values=choices, state='readonly', width=44) if choices is not None else ttk.Entry(body, textvariable=var, width=44)
+        widget.grid(row=row, column=1, pady=6, sticky='w')
         return widget
 
     def face_fields(row):
@@ -127,7 +129,7 @@ def edit(a, p, old=None):
         ttk.Label(body, text=text).grid(row=row, column=0, sticky='w', pady=6)
         var = tk.StringVar(value=str(value))
         values[key] = var
-        ttk.Entry(body, textvariable=var, width=41).grid(row=row, column=1, pady=6)
+        ttk.Entry(body, textvariable=var, width=44).grid(row=row, column=1, pady=6, sticky='w')
         def choose():
             name = filedialog.askopenfilename(parent=w, filetypes=patterns)
             if name:
@@ -140,13 +142,13 @@ def edit(a, p, old=None):
         for child in controls.winfo_children():
             child.destroy()
         for i, row in enumerate(rows):
-            ttk.Label(holder, text=str(i + 1) + '.').grid(row=i, column=0, padx=4)
-            ttk.Entry(holder, textvariable=row['var'], width=40).grid(row=i, column=1, pady=2)
+            ttk.Entry(holder, textvariable=row['var'], width=44).grid(row=i, column=1, pady=3)
             ttk.Button(holder, text='↑', width=3, command=lambda i=i: shift(i, -1, holder, controls)).grid(row=i, column=2, padx=2)
             ttk.Button(holder, text='↓', width=3, command=lambda i=i: shift(i, 1, holder, controls)).grid(row=i, column=3, padx=2)
             ttk.Button(holder, text='✕', width=3, command=lambda i=i: remove(i, holder, controls)).grid(row=i, column=4, padx=2)
         add = ttk.Button(controls, text='Добавить вариант', command=lambda: add_row(holder, controls))
         add.pack(side='left')
+        ttk.Label(controls, text='  (от 2 до ' + str(MAX_CHOICES) + ')').pack(side='left')
         if len(rows) >= MAX_CHOICES:
             add.state(['disabled'])
         for row in rows:
@@ -204,16 +206,18 @@ def edit(a, p, old=None):
         except Exception:
             pass
 
-    SIZES = {'text': (1100, 600), 'choice': (1100, 600), 'comment': (640, 400), 'and': (640, 360), 'if': (700, 420), 'transfer': (620, 340)}
-
     def resize_for(t):
-        width, height = SIZES.get(t, (620, 280))
-        width = min(width, max(400, w.winfo_screenwidth() - 100))
-        height = min(height, max(260, w.winfo_screenheight() - 160))
+        w.update_idletasks()
+        side = preview_frame.winfo_reqwidth() if t in ('text', 'choice') else 0
+        width = min(max(520, body.winfo_reqwidth() + side + 50), max(400, w.winfo_screenwidth() - 100))
+        height = min(max(260, body.winfo_reqheight() + combo.winfo_reqheight() + footer.winfo_reqheight() + 75), max(260, w.winfo_screenheight() - 160))
         w.minsize(min(520, width), min(260, height))
         w.geometry(f'{width}x{height}')
 
-        
+    def toggle_else():
+        if not else_on.get() and c.get('else'):
+            if not messagebox.askyesno('Команда', 'В ветке «ИНАЧЕ» есть команды. Убрать ветку вместе с ними?', parent=w):
+                else_on.set(True)
 
     def rebuild(*_):
         for child in body.winfo_children():
@@ -223,26 +227,30 @@ def edit(a, p, old=None):
         scroll.canvas.yview_moveto(0)
         t = TYPES[kind.get()]
         if t in ('text', 'comment'):
-            field(0, 'name', 'Имя', c.get('name', ''))
-            text = tk.Text(body, width=65, height=12, wrap='word', font=('Segoe UI', 11))
-            text.grid(row=1, column=0, columnspan=2)
+            if t == 'text':
+                field(0, 'name', 'Имя', c.get('name', ''))
+            ttk.Label(body, text='Текст' if t == 'text' else 'Заметка').grid(row=1, column=0, sticky='nw', pady=6, padx=(0, 8))
+            text = tk.Text(body, width=56, height=14, wrap='word', font=('Segoe UI', 11))
+            text.grid(row=1, column=1, columnspan=2, pady=6, sticky='w')
             text.insert('1.0', c.get('text', ''))
             extra[0] = text
             if t == 'text':
                 face_fields(2)
                 style_fields(5)
+            else:
+                ttk.Label(body, text='Заметка для автора: в игре не показывается и ничего не делает. Нужна, чтобы подписать кусок события (например, «Здесь начинается квест»).', wraplength=520, justify='left').grid(row=2, column=0, columnspan=3, sticky='w', pady=6)
         elif t == 'choice':
             field(0, 'name', 'Имя', c.get('name', ''))
-            ttk.Label(body, text='Вопрос или реплика').grid(row=1, column=0, sticky='nw', pady=6)
-            text = tk.Text(body, width=50, height=5, wrap='word', font=('Segoe UI', 11))
-            text.grid(row=1, column=1, columnspan=2, pady=6)
+            ttk.Label(body, text='Вопрос или реплика').grid(row=1, column=0, sticky='nw', pady=6, padx=(0, 8))
+            text = tk.Text(body, width=56, height=7, wrap='word', font=('Segoe UI', 11))
+            text.grid(row=1, column=1, columnspan=2, pady=6, sticky='w')
             text.insert('1.0', c.get('text', ''))
             extra[0] = text
-            ttk.Label(body, text='Варианты ответа (от 2 до ' + str(MAX_CHOICES) + ')').grid(row=2, column=0, columnspan=3, sticky='w', pady=4)
+            ttk.Label(body, text='Варианты ответа').grid(row=3, column=0, sticky='nw', pady=6, padx=(0, 8))
             holder = ttk.Frame(body)
-            holder.grid(row=3, column=0, columnspan=3, sticky='w')
+            holder.grid(row=3, column=1, sticky='w', pady=2)
             controls = ttk.Frame(body)
-            controls.grid(row=4, column=0, columnspan=3, sticky='w', pady=6)
+            controls.grid(row=4, column=1, sticky='w', pady=6)
             draw_rows(holder, controls)
             ttk.Checkbutton(body, text='Можно отменить (Escape)', variable=cancel['on']).grid(row=5, column=0, columnspan=3, sticky='w', pady=4)
             ttk.Label(body, text='Команды каждого варианта добавляются в списке команд под самим выбором: выберите строку «ВАРИАНТ …» и нажмите «Добавить». Чтобы запомнить выбор, включите в варианте локальный или общий переключатель.', wraplength=520, justify='left').grid(row=6, column=0, columnspan=3, sticky='w', pady=6)
@@ -291,12 +299,16 @@ def edit(a, p, old=None):
         elif t in ('fade_out', 'fade_in'):
             field(0, 'seconds', 'Длительность, сек (0 — мгновенно)', c.get('seconds', 0.5))
             ttk.Label(body, text='Затемнение держится, пока вы не добавите «Осветлить экран / вспышка» или не закончится событие.' if t == 'fade_out' else 'Если экран уже затемнён — плавно возвращает картинку. Если нет — делает белую вспышку.', wraplength=500).grid(row=1, column=0, columnspan=2, sticky='w', pady=8)
+        elif t == 'parallel':
+            ttk.Label(body, text='Блок «Одновременно» запускает все команды внутри разом, не нужно ставить «И» между ними.\n\nПосле «ОК» выберите строку «ВНУТРИ БЛОКА…» в списке команд и добавляйте команды как обычно. Можно класть: текст или выбор (только один), звук, картинку, видео, скрыть/показать героя, затемнение, переключатели и переменные.\n\nПереключатели и переменные меняются сразу, остальное начинается одновременно.', wraplength=520, justify='left').pack(pady=12)
         elif t == 'and':
             ttk.Label(body, text='«Одновременно (И)» связывает команду НАД ней с командой ПОД ней: они выполняются в один момент.\n\nПримеры:\nПоказать текст → И → Показать картинку\nПоказать картинку → И → Показать текст\nПоказать текст → И → Проиграть звук\nЗатемнить экран → И → Скрыть героя\nОсветлить экран → И → Показать героя\n\nКартинка, показанная вместе с текстом, остаётся на следующих репликах до команды «Скрыть картинку» или до конца события.', wraplength=560, justify='left').pack(pady=12)
         else:
             cond = Condition(body, p, c.get('condition', {}))
-            cond.frame.pack()
+            cond.frame.pack(fill='x')
             extra[0] = cond
+            ttk.Checkbutton(body, text='Добавить ветку «ИНАЧЕ» (если условие не выполнено)', variable=else_on, command=toggle_else).pack(anchor='w', pady=(10, 4))
+            ttk.Label(body, text='Без ветки «ИНАЧЕ» при невыполненном условии ничего не произойдёт.', wraplength=440, justify='left').pack(anchor='w')
         if t in ('text', 'choice'):
             preview_frame.pack(side='right', anchor='n')
             for var in values.values():
@@ -315,8 +327,9 @@ def edit(a, p, old=None):
             t = TYPES[kind.get()]
             n = dict(type=t)
             if t in ('text', 'comment'):
-                n.update(name=values['name'].get(), text=extra[0].get('1.0', 'end-1c'))
+                n.update(text=extra[0].get('1.0', 'end-1c'))
                 if t == 'text':
+                    n['name'] = values['name'].get()
                     face = read_face()
                     if face:
                         n['face'] = face
@@ -379,10 +392,12 @@ def edit(a, p, old=None):
                 if not 0 <= seconds <= 10:
                     raise ValueError('Длительность должна быть от 0 до 10 секунд')
                 n['seconds'] = seconds
+            elif t == 'parallel':
+                n['commands'] = copy.deepcopy(c.get('commands', []))
             elif t in ('hide_image', 'and'):
                 pass
             else:
-                n.update(condition=extra[0].get(), then=copy.deepcopy(c.get('then', [])), **{'else': copy.deepcopy(c.get('else', []))})
+                n.update(condition=extra[0].get(), then=copy.deepcopy(c.get('then', [])), has_else=bool(else_on.get()), **{'else': copy.deepcopy(c.get('else', [])) if else_on.get() else []})
             result[0] = n
             w.destroy()
         except Exception as exc:

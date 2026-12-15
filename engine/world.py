@@ -19,6 +19,7 @@ VAR_LIMIT = 999999
 VAR_TEXT = re.compile(r'\{(var_\d+)\}')
 AND_TARGETS = ('sound', 'show_image', 'show_video', 'hide_image', 'text', 'choice', 'hide_hero', 'show_hero', 'fade_out', 'fade_in')
 MEDIA_KINDS = ('show_image', 'show_video')
+PARALLEL_INSTANT = ('switch', 'self_switch', 'variable', 'comment', 'separator')
 AUTO_FADE_IN = 0.5
 
 class World:
@@ -236,6 +237,17 @@ class World:
             if processed > 10000:
                 raise RuntimeError('Too many event commands in one interaction')
             c = self.pending.pop(0)
+            if c.get('type') == 'parallel':
+                instant = [copy.deepcopy(i) for i in c['commands'] if i.get('type') in PARALLEL_INSTANT]
+                chain = []
+                for item in c['commands']:
+                    if item.get('type') in PARALLEL_INSTANT:
+                        continue
+                    if chain:
+                        chain.append(dict(type='and'))
+                    chain.append(copy.deepcopy(item))
+                self.pending = instant + chain + self.pending
+                continue
             if c.get('type') == 'and':
                 if not self.pending:
                     raise ValueError('После «Одновременно (И)» должна идти ещё одна команда')

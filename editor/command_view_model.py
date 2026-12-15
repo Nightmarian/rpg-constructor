@@ -1,4 +1,4 @@
-BRANCHING = ('if', 'choice')
+BRANCHING = ('if', 'choice', 'parallel')
 OPS = {'==': '=', '!=': '≠', '>': '>', '>=': '≥', '<': '<', '<=': '≤'}
 
 def wrap_text(text, width, measure):
@@ -23,8 +23,13 @@ def wrap_text(text, width, measure):
     return result or ['']
 
 def branches(c):
+    if c['type'] == 'parallel':
+        return [('inside', 'ВНУТРИ БЛОКА — всё запускается одновременно', c['commands'])]
     if c['type'] == 'if':
-        return [('then', 'ТО — условие выполнено', c['then']), ('else', 'ИНАЧЕ — условие не выполнено', c['else'])]
+        result = [('then', 'ТО — условие выполнено', c['then'])]
+        if c.get('has_else', bool(c['else'])):
+            result.append(('else', 'ИНАЧЕ — условие не выполнено', c['else']))
+        return result
     result = [('o' + str(i), 'ВАРИАНТ ' + str(i + 1) + ': ' + o['label'], o['commands']) for i, o in enumerate(c['options'])]
     if c.get('cancel') is not None:
         result.append(('cancel', 'ОТМЕНА (Escape)', c['cancel']))
@@ -74,6 +79,8 @@ def describe(c, p):
         return 'Осветлить экран / вспышка: ' + seconds_text(c)
     if kind == 'and':
         return 'Одновременно (И)'
+    if kind == 'parallel':
+        return 'Блок «Одновременно»: ' + str(len(c['commands'])) + ' шт.'
     if kind == 'choice':
         labels = ' | '.join((o['label'] for o in c['options']))
         head = c.get('name', '') + ' — ' if c.get('name') else ''
@@ -119,9 +126,15 @@ def build_rows(items, p, width, measure):
 
     def fill(parent, commands, path, depth):
         roles = bracket_roles(commands)
+        number = 0
         for i, c in enumerate(commands):
             key = 'c' + path + str(i)
             kind = c['type']
+            if kind in ('comment', 'separator'):
+                numbered = ''
+            else:
+                number += 1
+                numbered = str(number) + '. '
             branching = kind in BRANCHING
             if kind == 'and':
                 tag = 'and'
@@ -132,7 +145,7 @@ def build_rows(items, p, width, measure):
             prefix = roles.get(i, '') if not branching else ''
             available = max(40, width - 44 - depth * 20 - (20 if branching else 0) - measure('    ') - measure('├─ '))
             label = and_label(commands, i, p) if kind == 'and' else describe(c, p)
-            lines = wrap_text(str(i + 1) + '. ' + label, available, measure)
+            lines = wrap_text(numbered + label, available, measure)
             for part, line in enumerate(lines):
                 text = prefix + line if part == 0 else '    ' + ('│  ' if prefix else '') + line
                 rows.append(dict(key=key if part == 0 else key + '_line' + str(part), parent=parent if part == 0 or not branching else key, text=text, items=commands, index=i, branch=False, command=c, tag=tag, owner=key))

@@ -3,6 +3,7 @@ import operator
 
 COMPARE = {'==': operator.eq, '!=': operator.ne, '>': operator.gt, '>=': operator.ge, '<': operator.lt, '<=': operator.le}
 VAR_LIMIT = 999999
+PARALLEL_OK = ('sound', 'show_image', 'show_video', 'hide_image', 'text', 'choice', 'hide_hero', 'show_hero', 'fade_out', 'fade_in', 'switch', 'self_switch', 'variable', 'comment', 'separator')
 
 def page(name='Состояние', profile='none', frame=0, commands=None, condition=None):
     return dict(name=name, profile=profile, frame=frame, direction=0, trigger='action', condition=condition or {}, commands=commands or [])
@@ -94,6 +95,15 @@ def validate(p):
                     if type(cancel) is not list:
                         raise ValueError('Invalid choice cancel branch')
                     commands(cancel, depth + 1)
+            elif kind == 'parallel':
+                inner = c.get('commands')
+                if type(inner) is not list or len(inner) > 30:
+                    raise ValueError('Invalid parallel block')
+                if any((i.get('type') not in PARALLEL_OK for i in inner)):
+                    raise ValueError('Unsupported command inside parallel block')
+                if sum((1 for i in inner if i.get('type') in ('text', 'choice'))) > 1:
+                    raise ValueError('Only one text or choice is allowed in a parallel block')
+                commands(inner, depth + 1)
             elif kind == 'text':
                 if 'style' in c:
                     check_style(c['style'], True)

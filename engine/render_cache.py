@@ -4,6 +4,19 @@ import math
 
 MB = 1024 * 1024
 
+def smooth_resize(image, size):
+    sw, sh = image.size
+    w, h = size
+    if w >= sw and h >= sh:
+        kx = math.ceil(w / sw)
+        ky = math.ceil(h / sh)
+        if kx * sw == w and ky * sh == h:
+            return image.resize(size, Image.Resampling.NEAREST)
+        if sw * kx * sh * ky > 8000000:
+            return image.resize(size, Image.Resampling.BILINEAR)
+        return image.resize((sw * kx, sh * ky), Image.Resampling.NEAREST).resize(size, Image.Resampling.BILINEAR)
+    return image.resize(size, Image.Resampling.LANCZOS)
+
 class ImageCache:
 
     def __init__(self, budget=48 * MB):
@@ -61,4 +74,4 @@ class RenderCache:
     def sprite(self, image, size):
         if image.size == size:
             return image
-        return self.sprites.get((id(image), size), lambda: image.resize(size, Image.Resampling.NEAREST))
+        return self.sprites.get((id(image), size), lambda: smooth_resize(image, size))

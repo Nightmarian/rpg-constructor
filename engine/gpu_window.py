@@ -399,9 +399,14 @@ class GpuGame:
                 for x0, y0, x1, y1 in op[1]:
                     renderer.draw_line((x0, y0), (x1, y1))
             elif kind == 'put':
-                self.sprite(*op[1:])
+                image, left, top, width, height = op[1:6]
+                if width * height <= 4000000 and image.size != (width, height):
+                    image = self.scene.cache.sprite(image, (width, height))
+                self.sprite(image, left, top, width, height, *op[6:])
             elif kind == 'actor':
                 _, image, left, top, width, height, alpha = op
+                if width * height <= 4000000 and image.size != (width, height):
+                    image = self.scene.cache.sprite(image, (width, height))
                 self.sprite(image, left, top, width, height, alpha)
             elif kind == 'layer':
                 self.layer(op)

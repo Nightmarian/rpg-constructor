@@ -140,9 +140,19 @@ class Scene:
             return self.video(item, size)
         return self.image(item), None
 
+    def resolve_fit(self, item, picture, size):
+        fit = item.get('fit', 'auto')
+        if fit != 'auto':
+            return fit
+        w, h = size
+        ratio = (picture.width / max(1, picture.height)) / (w / max(1, h))
+        return 'cover' if abs(ratio - 1.0) <= 0.15 else 'fit'
+
     def picture_geometry(self, item, picture, size):
         w, h = size
-        fit = item.get('fit', 'fit')
+        fit = self.resolve_fit(item, picture, size)
+        if fit == 'stretch':
+            return w, h, 0, 0
         if fit == 'cover':
             factor = max(w / picture.width, h / picture.height)
         else:
@@ -331,7 +341,7 @@ class Scene:
         self.animate = not editor
         m = p['maps'][mid]
         player = state['player']
-        vw, vh = view or (960 / p['camera_zoom'], 540 / p['camera_zoom'])
+        vw, vh = view or (960 / p['camera_zoom'], 960 * h / w / p['camera_zoom'])
         bw, bh = self.size(p, mid)
         focus_y = player['y']
         hero_sprite, hero_anchor = self.resources.sprite(p['hero'], player['direction'], 0)
@@ -510,6 +520,7 @@ class Scene:
         for item in items:
             picture, entry = self.media(item, size)
             pw, ph, px, py = self.picture_geometry(item, picture, size)
+            fit = self.resolve_fit(item, picture, size)
             if entry is not None:
                 if entry.get('size') == (pw, ph) and entry.get('resized') is not None:
                     picture = entry['resized']
@@ -519,7 +530,7 @@ class Scene:
                     entry['resized'] = picture
                     entry['size'] = (pw, ph)
             else:
-                key = (item['file'], pw, ph, item.get('fit', 'fit'))
+                key = (item['file'], pw, ph, fit)
                 cached = self.picture_cache.get(key)
                 if cached is None:
                     if picture.size != (pw, ph):
@@ -528,7 +539,7 @@ class Scene:
                         cached = picture
                 self.picture_cache[key] = cached
                 picture = cached
-            if item.get('fit', 'fit') == 'cover' and (pw > w or ph > h):
+            if fit == 'cover' and (pw > w or ph > h):
                 left = max(0, (pw - w) // 2)
                 top = max(0, (ph - h) // 2)
                 picture = picture.crop((left, top, left + min(w, pw), top + min(h, ph)))
@@ -588,7 +599,7 @@ class Scene:
             self.fonts[key] = ImageFont.truetype(*key)
         font = self.fonts[key]
         margin = round(style['margin'] * factor)
-        box_h = round(style['height'] * h / 540)
+        box_h = round(style['height'] * factor)
         if style['position'] == 'top':
             top = margin
         elif style['position'] == 'center':
@@ -606,7 +617,7 @@ class Scene:
         text_x = margin + round(24 * factor)
         face = page.get('face')
         if face:
-            scale = h / 540
+            scale = factor
             size = max(8, round(min(style.get('face_size', 120), style['height'] - 24) * scale))
             picture = self.face(face, size)
             face_top = top + round(12 * scale)

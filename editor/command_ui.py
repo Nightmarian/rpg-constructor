@@ -10,6 +10,7 @@ from editor.conditions import Condition, options, get_key, label, var_options, v
 from engine.dialogue_style import check as check_style
 
 MAX_CHOICES = 10
+FIT_NAMES = {'auto': 'Авто (по пропорциям экрана)', 'fit': 'Вписать целиком', 'cover': 'Заполнить экран (края обрежутся)', 'stretch': 'Растянуть на весь экран'}
 POS_NAMES = {'bottom': 'Снизу', 'center': 'По центру', 'top': 'Сверху'}
 SIDE_NAMES = {'left': 'Слева', 'right': 'Справа'}
 TYPES = {'Общий переключатель': 'switch', 'Локальный переключатель': 'self_switch', 'Переменная (число)': 'variable', 'Показать текст': 'text', 'Выбор (варианты ответа)': 'choice', 'Если / Иначе': 'if', 'Блок «Одновременно»': 'parallel', 'Перейти на локацию': 'transfer', 'Ожидание': 'wait', 'Проиграть звук': 'sound', 'Показать картинку': 'show_image', 'Показать видео': 'show_video', 'Скрыть картинку': 'hide_image', 'Скрыть героя': 'hide_hero', 'Показать героя': 'show_hero', 'Затемнить экран': 'fade_out', 'Осветлить экран / вспышка': 'fade_in', 'Одновременно (И)': 'and', 'Комментарий': 'comment', 'Разделитель': 'separator'}
@@ -284,10 +285,14 @@ def edit(a, p, old=None):
             file_field(0, 'file', 'Картинка или GIF', c.get('file', ''), [('Картинка или GIF', '*.png *.jpg *.jpeg *.gif')])
             field(1, 'transition', 'Появление', 'Плавно' if c.get('transition', 'fade') == 'fade' else 'Сразу', ['Плавно', 'Сразу'])
             field(2, 'duration', 'Длительность перехода, сек', c.get('duration', 0.5))
+            field(3, 'fit', 'Размещение', FIT_NAMES.get(c.get('fit', 'auto'), FIT_NAMES['auto']), list(FIT_NAMES.values()))
+            ttk.Label(body, text='Авто: если пропорции картинки близки к экрану, она заполняет его (края чуть обрезаются), иначе вписывается целиком.', wraplength=520, justify='left').grid(row=4, column=0, columnspan=3, sticky='w', pady=6)
         elif t == 'show_video':
             file_field(0, 'file', 'Видео MP4/WebM', c.get('file', ''), [('Видео', '*.mp4 *.webm *.avi')])
             field(1, 'transition', 'Появление', 'Плавно' if c.get('transition', 'fade') == 'fade' else 'Сразу', ['Плавно', 'Сразу'])
             field(2, 'duration', 'Длительность перехода, сек', c.get('duration', 0.5))
+            field(3, 'fit', 'Размещение', FIT_NAMES.get(c.get('fit', 'auto'), FIT_NAMES['auto']), list(FIT_NAMES.values()))
+            ttk.Label(body, text='Авто: если пропорции видео близки к экрану, оно заполняет его (края чуть обрезаются), иначе вписывается целиком.', wraplength=520, justify='left').grid(row=4, column=0, columnspan=3, sticky='w', pady=6)
         elif t == 'hide_image':
             ttk.Label(body, text='Убирает последнюю показанную картинку или видео.').pack(pady=12)
         elif t in ('hide_hero', 'show_hero'):
@@ -386,7 +391,7 @@ def edit(a, p, old=None):
                 duration = float(values['duration'].get())
                 if not 0.05 <= duration <= 5:
                     raise ValueError('Длительность перехода должна быть от 0,05 до 5 секунд')
-                n.update(file=file, transition='fade' if values['transition'].get() == 'Плавно' else 'none', duration=duration)
+                n.update(file=file, transition='fade' if values['transition'].get() == 'Плавно' else 'none', duration=duration, fit=next((k for k, v in FIT_NAMES.items() if v == values['fit'].get()), 'auto'))
             elif t in ('hide_hero', 'show_hero', 'wait', 'fade_out', 'fade_in'):
                 seconds = float(values['seconds'].get().replace(',', '.'))
                 if not 0 <= seconds <= 10:

@@ -60,7 +60,7 @@ def show(a):
             w.destroy()
         except Exception as exc:
             messagebox.showerror('Настройки', str(exc), parent=w)
-    ttk.Label(w, text='native — чётко по окну; economy — 960×540; 1080p — ограничение.\nВидео: 16:9, чётные размеры до 3840×2160, 30 fps, без звука.').grid(row=9, column=0, columnspan=2, padx=10, pady=8)
+    ttk.Label(w, text='native — чётко по окну; economy — 960×540; 1080p — ограничение.\nВидео: любое соотношение от 4:3 до 21:9 (например, 1920×1200), чётные размеры до 3840×2160, 30 fps, без звука.').grid(row=9, column=0, columnspan=2, padx=10, pady=8)
     ttk.Button(w, text='Применить', command=save).grid(row=10, column=0, pady=10)
     ttk.Button(w, text='Отмена', command=w.destroy).grid(row=10, column=1, pady=10)
     wait(a, w)

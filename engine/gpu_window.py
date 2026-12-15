@@ -74,8 +74,15 @@ class GpuGame:
         self.old_video_callback = a.world.video_callback
         a.world.video_callback = self.play_video
         width, height = a.project['output_size']
-        self.size = (width, height)
         pygame.display.init()
+        try:
+            screen_w, screen_h = pygame.display.get_desktop_sizes()[0]
+            ratio = min(1.0, (screen_w - 40) / width, (screen_h - 120) / height)
+            width = max(320, int(width * ratio))
+            height = max(180, int(height * ratio))
+        except Exception:
+            pass
+        self.size = (width, height)
         try:
             self.window = Window('Игра', size=(width, height), resizable=True, hidden=True)
             self.hidden = True
@@ -411,7 +418,8 @@ class GpuGame:
 
     def view(self):
         base = self.a.project['camera_zoom']
-        return (960 / base / self.zoom, 540 / base / self.zoom)
+        width, height = self.size
+        return (960 / base / self.zoom, 960 * height / width / base / self.zoom)
 
     def zoom_by(self, factor):
         self.zoom = max(0.5, min(3.0, self.zoom * factor))

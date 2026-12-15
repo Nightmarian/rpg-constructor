@@ -45,7 +45,7 @@ def validate(p):
     if 'faces' in p:
         check_faces(p['faces'])
     w, h = p['output_size']
-    if type(w) is not int or type(h) is not int or (not (320 <= w <= 3840 and 180 <= h <= 2160)) or w % 2 or h % 2 or (w * 9 != h * 16):
+    if type(w) is not int or type(h) is not int or (not (320 <= w <= 3840 and 180 <= h <= 2160)) or w % 2 or h % 2 or (not 1.2 <= w / h <= 2.4):
         raise ValueError('Invalid video dimensions')
     if p['hero'] not in p['profiles'] or p['profiles'][p['hero']]['kind'] != 'character':
         raise ValueError('Invalid hero profile')

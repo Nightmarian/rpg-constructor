@@ -1,6 +1,6 @@
 {
   "backend": "gpu",
-  "fps_mode": "fixed",
+  "fps_mode": "unlimited",
   "fps_value": 60,
   "vsync": true,
   "stats": false,

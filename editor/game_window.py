@@ -78,6 +78,8 @@ class GameWindow:
         self.photo = None
         self.photo_size = None
         width, height = a.project['output_size']
+        width = min(width, a.window.winfo_screenwidth() - 40)
+        height = min(height, a.window.winfo_screenheight() - 140)
         self.window = tk.Toplevel(a.window)
         self.window.title('Игра')
         self.window.geometry(f'{width}x{height}')
@@ -114,7 +116,8 @@ class GameWindow:
 
     def view(self):
         base = self.a.project['camera_zoom']
-        return (960 / base / self.zoom, 540 / base / self.zoom)
+        width, height = self.a.project['output_size']
+        return (960 / base / self.zoom, 960 * height / width / base / self.zoom)
 
     def zoom_by(self, factor):
         self.zoom = max(0.5, min(3.0, self.zoom * factor))
@@ -149,6 +152,8 @@ class GameWindow:
             self.bar.pack_forget()
         else:
             width, height = self.a.project['output_size']
+            width = min(width, self.window.winfo_screenwidth() - 40)
+            height = min(height, self.window.winfo_screenheight() - 140)
             self.window.geometry(f'{width}x{height}')
             self.bar.pack(side='bottom', fill='x')
         self.photo = None

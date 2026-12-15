@@ -404,24 +404,34 @@ class World:
         p = self.player
         t = self.map['tile_size']
         vx, vy = {0: (0, 1), 1: (-1, 0), 2: (1, 0), 3: (0, -1)}[p.direction]
-        candidates = []
+        cx = int((p.x - vx) // t)
+        cy = int((p.y - vy) // t)
+        front = (cx + vx, cy + vy)
+        ahead_x = p.x + vx * t * 0.3
+        ahead_y = p.y + vy * t * 0.3
+        in_front = []
+        underfoot = []
         for e in self.map['events']:
             pg = active_page(e, self.flags, self.self_flags, self.map_id + ':' + e['id'])
             if not pg or pg['trigger'] != 'action':
                 continue
             ex, ey = self.npcs.position(e)
+            origin = (int(ex // t), int(ey // t))
+            distance = math.hypot(ex - p.x, ey - p.y)
             if is_area(e):
-                dx, dy = offset(e, int(ex // t), int(ey // t), t, p.x, p.y)
-                reach = t * self.project.get('reach_area', AREA_REACH)
-            else:
-                dx = ex - p.x
-                dy = ey - p.y
-                reach = t * self.project.get('reach_object', OBJECT_REACH)
-            distance = math.hypot(dx, dy)
-            if distance <= reach and dx * vx + dy * vy >= -t * 0.3:
-                candidates.append((distance, e))
-        if candidates:
-            event = min(candidates, key=lambda pair: pair[0])[1]
+                if covers(e, origin[0], origin[1], front[0], front[1]):
+                    in_front.append((distance, e))
+                else:
+                    left, top, right, bottom = rect(e, origin[0], origin[1], t)
+                    if left <= ahead_x < right and top <= ahead_y < bottom:
+                        underfoot.append((distance, e))
+            elif origin == front:
+                in_front.append((distance, e))
+            elif origin == (cx, cy) and (distance <= t * 0.6 or (ex - p.x) * vx + (ey - p.y) * vy >= -t * 0.15):
+                underfoot.append((distance, e))
+        pool = in_front or underfoot
+        event = min(pool, key=lambda item: item[0])[1] if pool else None
+        if event is not None:
             key = self.map_id + ':' + event['id']
             if self.images and self.images[-1].get('event') == key:
                 for index in range(len(self.images) - 1, -1, -1):

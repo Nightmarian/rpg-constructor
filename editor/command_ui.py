@@ -13,7 +13,7 @@ MAX_CHOICES = 10
 FIT_NAMES = {'auto': 'Авто (по пропорциям экрана)', 'fit': 'Вписать целиком', 'cover': 'Заполнить экран (края обрежутся)', 'stretch': 'Растянуть на весь экран'}
 POS_NAMES = {'bottom': 'Снизу', 'center': 'По центру', 'top': 'Сверху'}
 SIDE_NAMES = {'left': 'Слева', 'right': 'Справа'}
-TYPES = {'Общий переключатель': 'switch', 'Локальный переключатель': 'self_switch', 'Переменная (число)': 'variable', 'Показать текст': 'text', 'Выбор (варианты ответа)': 'choice', 'Если / Иначе': 'if', 'Блок «Одновременно»': 'parallel', 'Перейти на локацию': 'transfer', 'Ожидание': 'wait', 'Проиграть звук': 'sound', 'Показать картинку': 'show_image', 'Показать видео': 'show_video', 'Скрыть картинку': 'hide_image', 'Скрыть героя': 'hide_hero', 'Показать героя': 'show_hero', 'Затемнить экран': 'fade_out', 'Осветлить экран / вспышка': 'fade_in', 'Одновременно (И)': 'and', 'Комментарий': 'comment', 'Разделитель': 'separator'}
+TYPES = {'Общий переключатель': 'switch', 'Локальный переключатель': 'self_switch', 'Переменная (число)': 'variable', 'Показать текст': 'text', 'Выбор (варианты ответа)': 'choice', 'Если / Иначе': 'if', 'Блок «Одновременно»': 'parallel', 'Перейти на локацию': 'transfer', 'Ожидание': 'wait', 'Проиграть звук': 'sound', 'Показать картинку': 'show_image', 'Показать видео': 'show_video', 'Скрыть картинку': 'hide_image', 'Скрыть героя': 'hide_hero', 'Показать героя': 'show_hero', 'Затемнить экран': 'fade_out', 'Осветлить экран / вспышка': 'fade_in', 'Сохранить игру': 'save_game', 'Одновременно (И)': 'and', 'Комментарий': 'comment', 'Разделитель': 'separator'}
 
 def edit(a, p, old=None):
     c = copy.deepcopy(old) if old else dict(type=next(iter(TYPES.values())))
@@ -298,6 +298,10 @@ def edit(a, p, old=None):
         elif t in ('hide_hero', 'show_hero'):
             field(0, 'seconds', 'Длительность, сек (0 — мгновенно)', c.get('seconds', 1.0))
             ttk.Label(body, text='Герой плавно исчезнет за указанное время и перестанет двигаться.' if t == 'hide_hero' else 'Герой плавно появится за указанное время.', wraplength=500).grid(row=1, column=0, columnspan=2, sticky='w', pady=8)
+        elif t == 'save_game':
+            field(0, 'mode', 'Как сохранять', 'Сразу в слот' if c.get('mode') == 'auto' else 'Окно выбора слота', ['Окно выбора слота', 'Сразу в слот'])
+            field(1, 'slot', 'Слот для «Сразу в слот» (1–30)', c.get('slot', 1))
+            ttk.Label(body, text='Игра ставится на паузу: откроется окно выбора слота или сохранение пройдёт тихо. После этого событие продолжится. После загрузки событие заново не запускается, поэтому ставьте сохранение в конце события. Для работы нужно включить меню игры.', wraplength=520, justify='left').grid(row=2, column=0, columnspan=3, sticky='w', pady=8)
         elif t == 'wait':
             field(0, 'seconds', 'Длительность, сек', c.get('seconds', 1.0))
             ttk.Label(body, text='Пауза перед следующей командой. Например: «Скрыть героя» → «Ожидание 1 с» → «Показать героя».', wraplength=500).grid(row=1, column=0, columnspan=2, sticky='w', pady=8)
@@ -392,6 +396,11 @@ def edit(a, p, old=None):
                 if not 0.05 <= duration <= 5:
                     raise ValueError('Длительность перехода должна быть от 0,05 до 5 секунд')
                 n.update(file=file, transition='fade' if values['transition'].get() == 'Плавно' else 'none', duration=duration, fit=next((k for k, v in FIT_NAMES.items() if v == values['fit'].get()), 'auto'))
+            elif t == 'save_game':
+                slot = int(values['slot'].get())
+                if not 1 <= slot <= 30:
+                    raise ValueError('Слот должен быть от 1 до 30')
+                n.update(mode='auto' if values['mode'].get() == 'Сразу в слот' else 'window', slot=slot)
             elif t in ('hide_hero', 'show_hero', 'wait', 'fade_out', 'fade_in'):
                 seconds = float(values['seconds'].get().replace(',', '.'))
                 if not 0 <= seconds <= 10:

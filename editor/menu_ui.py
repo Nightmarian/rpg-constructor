@@ -71,35 +71,61 @@ def open_editor(a):
         if state['job'] is None:
             state['job'] = win.after_idle(redraw)
 
+    class OverrideRef:
+        def __init__(self, screen, key, base):
+            self.store = cfg.setdefault('overrides', {}).setdefault(screen, {})
+            self.key = key
+            self.base = base
+
+        def __getitem__(self, name):
+            return self.base[name]
+
+        def get(self, name, default=None):
+            return self.base.get(name, default)
+
+        def __setitem__(self, name, value):
+            self.store.setdefault(self.key, {})[name] = value
+            self.base[name] = value
+
+        def __contains__(self, name):
+            return name in self.base
+
     def elements():
         screen = state['screen']
-        if screen not in ('title', 'pause'):
-            return []
-        result = [dict(kind='heading', ref=cfg['title'])]
-        result += [dict(kind='button', ref=b) for b in cfg['screens'][screen]]
-        result += [dict(kind='label', ref=item) for item in cfg['labels'][screen]]
+        if screen in ('title', 'pause'):
+            head = cfg['title'] if screen == 'title' else cfg['pause_head']
+            result = [dict(kind='heading', ref=head, item=head, sub='heading')]
+            for b in cfg['screens'][screen]:
+                result.append(dict(kind='button', ref=b, item=b, sub='main'))
+        else:
+            base = view.heading(screen, 'load', True)
+            result = [dict(kind='heading', ref=OverrideRef(screen, 'heading', base), item=base, sub='heading')]
+            for item in view.items(screen, SAMPLE_SLOTS if screen == 'slots' else None, everything=True):
+                key = 'card%d' % ((item['number'] - 1) % 6 + 1) if item.get('kind') == 'card' else item['id']
+                result.append(dict(kind='button', ref=OverrideRef(screen, key, item), item=item, sub=item.get('kind', 'button')))
+        for item in cfg['labels'].get(screen, []):
+            result.append(dict(kind='label', ref=item, item=item, sub='label'))
         return result
 
     def current():
         items = elements()
         return items[state['sel']] if 0 <= state['sel'] < len(items) else None
 
-    def heading_text():
-        return cfg['title']['text'] if state['screen'] == 'title' else cfg['pause_title']
-
     def element_name(el):
         if el['kind'] == 'heading':
-            return 'Название игры' if state['screen'] == 'title' else 'Заголовок паузы'
+            return 'Название: ' + el['ref']['text'].replace('\n', ' ')[:24]
         if el['kind'] == 'button':
-            return 'Кнопка: ' + el['ref']['text']
+            if el['sub'] == 'card':
+                return 'Карточка слота %d' % ((el['item']['number'] - 1) % 6 + 1)
+            return 'Кнопка: ' + el['item']['text']
         return 'Текст: ' + el['ref']['text'].replace('\n', ' ')[:28]
 
     def element_rect(el):
         size = (pw, ph)
         if el['kind'] == 'heading':
-            return view.heading_rect(dict(text=heading_text(), x=cfg['title']['x'], y=cfg['title']['y'], size=cfg['title']['size'] if state['screen'] == 'title' else max(16, round(cfg['title']['size'] * 0.75))), size)
+            return view.heading_rect(dict(text=el['ref']['text'], x=el['ref']['x'], y=el['ref']['y'], size=el['ref']['size']), size)
         if el['kind'] == 'button':
-            return view.rects([el['ref']], size)[0]
+            return view.rects([el['item']], size)[0]
         return view.label_rect(el['ref'], size)
 
     def redraw():
@@ -110,10 +136,11 @@ def open_editor(a):
         el = current()
         index = -1
         if el is not None and el['kind'] == 'button':
-            index = next((i for i, b in enumerate(cfg['screens'][screen]) if b is el['ref']), -1)
-        elif screen not in ('title', 'pause'):
-            index = 0
-        labels = view.visible_labels(screen) if screen in ('title', 'pause') else None
+            if screen in ('title', 'pause'):
+                index = next((i for i, b in enumerate(cfg['screens'][screen]) if b is el['ref']), -1)
+            else:
+                index = next((i for i, b in enumerate(items) if b['id'] == el['item']['id']), -1)
+        labels = view.visible_labels(screen)
         image = view.render(items, index, (pw, ph), screen != 'pause', view.heading(screen), '', True, labels)
         if screen == 'pause':
             base = Image.new('RGBA', (pw, ph), (74, 88, 112, 255))
@@ -227,8 +254,8 @@ def open_editor(a):
 
     box = section('Общее', 'main')
     check(box, 'Показывать меню в игре (главное при запуске, пауза по Esc)', lambda: cfg['enabled'], put(cfg, 'enabled'))
+    check(box, 'Разрешить сохранение из меню паузы (иначе — только командой в событии)', lambda: cfg['allow_save'], put(cfg, 'allow_save'))
     entry(box, 'Название игры', lambda: cfg['title']['text'], put(cfg['title'], 'text'))
-    entry(box, 'Заголовок паузы', lambda: cfg['pause_title'], put(cfg, 'pause_title'))
     entry(box, 'Размер названия', lambda: cfg['title']['size'], put(cfg['title'], 'size'), ranged(8, 400, True))
     entry(box, 'Название: X, %', lambda: round(cfg['title']['x'] * 100, 1), lambda v: cfg['title'].__setitem__('x', v / 100), ranged(-100, 200))
     entry(box, 'Название: Y, %', lambda: round(cfg['title']['y'] * 100, 1), lambda v: cfg['title'].__setitem__('y', v / 100), ranged(-100, 200))
@@ -319,8 +346,7 @@ def open_editor(a):
         el = current()
         ref = el['ref']
         if key == 'text':
-            value = heading_text() if el['kind'] == 'heading' else ref['text']
-            return value.replace('\n', '\\n')
+            return ref['text'].replace('\n', '\\n')
         if key in ('x', 'y', 'w', 'h'):
             return str(round(ref[key] * 100, 1))
         return str(ref.get(key, ''))
@@ -331,14 +357,7 @@ def open_editor(a):
             return
         ref = el['ref']
         if key == 'text':
-            value = value.replace('\\n', '\n')
-            if el['kind'] == 'heading':
-                if state['screen'] == 'title':
-                    ref['text'] = value
-                else:
-                    cfg['pause_title'] = value
-            else:
-                ref['text'] = value
+            ref['text'] = value.replace('\\n', '\n')
             refresh_list(False)
         else:
             ref[key] = value
@@ -413,19 +432,27 @@ def open_editor(a):
             touch()
     visible_var.trace_add('write', on_visible)
 
-    ORDER = {'button': ('text', 'x', 'y', 'w', 'h', 'image', 'image_hover', 'visible'), 'label': ('text', 'x', 'y', 'size', 'color', 'visible'), 'heading': ('text', 'x', 'y', 'size', 'color', 'visible')}
+    def fields_for(el):
+        if el['kind'] in ('heading', 'label'):
+            return ('text', 'x', 'y', 'size', 'color', 'visible')
+        sub = el['sub']
+        if sub == 'card' or (sub == 'button' and el['item'].get('id') == 'slot_action'):
+            return ('x', 'y', 'w', 'h', 'visible')
+        if sub in ('slider', 'choice', 'keys'):
+            return ('text', 'x', 'y', 'w', 'h', 'visible')
+        return ('text', 'x', 'y', 'w', 'h', 'image', 'image_hover', 'visible')
 
     def load_fields():
         el = current()
         for row in rows.values():
             row.pack_forget()
         if el is None:
-            note.config(text='В этом окне элементы расставляются автоматически, оформление берётся из общего стиля кнопок.' if state['screen'] not in ('title', 'pause') else '')
+            note.config(text='')
             return
         note.config(text='')
         loading[0] = True
         try:
-            for key in ORDER[el['kind']]:
+            for key in fields_for(el):
                 if key == 'visible':
                     visible_var.set(bool(el['ref'].get('visible', True)))
                 elif key == 'color':
@@ -443,7 +470,7 @@ def open_editor(a):
         loading[0] = True
         try:
             for key in ('x', 'y', 'w', 'h'):
-                if key in ORDER[el['kind']] and vars_[key].get() != get_field(key):
+                if key in fields_for(el) and vars_[key].get() != get_field(key):
                     vars_[key].set(get_field(key))
         finally:
             loading[0] = False
@@ -485,9 +512,7 @@ def open_editor(a):
 
     def add_label():
         screen = state['screen']
-        if screen not in ('title', 'pause'):
-            return
-        cfg['labels'][screen].append(dict(text='Новый текст', x=0.5, y=0.9, size=24, color='#ffffff', visible=True))
+        cfg['labels'].setdefault(screen, []).append(dict(text='Новый текст', x=0.5, y=0.9, size=24, color='#ffffff', visible=True))
         select(len(elements()) - 1)
         a.dirty = True
 
@@ -505,10 +530,11 @@ def open_editor(a):
 
     def reset_screen():
         screen = state['screen']
-        if screen not in ('title', 'pause'):
-            return
-        if messagebox.askyesno('Сброс', 'Вернуть кнопки этого экрана к начальным (текст, положение, видимость)?', parent=win):
-            cfg['screens'][screen] = stack(screen)
+        if messagebox.askyesno('Сброс', 'Вернуть все элементы этого экрана к начальным (текст, положение, размер, видимость)?', parent=win):
+            if screen in ('title', 'pause'):
+                cfg['screens'][screen] = stack(screen)
+            else:
+                cfg.setdefault('overrides', {})[screen] = {}
             state['sel'] = 0
             a.dirty = True
             refresh_list()
@@ -517,7 +543,7 @@ def open_editor(a):
     ttk.Button(actions, text='Показать / скрыть', command=toggle_visible).pack(side='left', padx=2)
     ttk.Button(actions, text='Добавить текст', command=add_label).pack(side='left', padx=2)
     ttk.Button(actions, text='Удалить текст', command=delete_label).pack(side='left', padx=2)
-    ttk.Button(actions, text='Сбросить кнопки', command=reset_screen).pack(side='left', padx=2)
+    ttk.Button(actions, text='Сбросить экран', command=reset_screen).pack(side='left', padx=2)
 
     def change_screen(*_):
         state['screen'] = next((k for k, v in SCREENS.items() if v == screen_var.get()), 'title')
@@ -537,8 +563,6 @@ def open_editor(a):
     def press(event):
         canvas.focus_set()
         state['mode'] = None
-        if state['screen'] not in ('title', 'pause'):
-            return
         if handle_hit(event.x, event.y):
             state['mode'] = ('resize',)
             return

@@ -52,6 +52,7 @@ class World:
         self.interact_cooldown = 0.0
         self.event_cooldown = {}
         self.wait_until = 0.0
+        self.save_request = None
         self.npcs = NPCs(self)
         self.transition = Transition()
 
@@ -260,7 +261,7 @@ class World:
         return not (self.dialogue and self.pending[1].get('type') == 'hide_image')
 
     def _busy(self):
-        return bool(self.dialogue or self.transition.active or self.hero_fade or time.monotonic() < self.wait_until)
+        return bool(self.dialogue or self.transition.active or self.hero_fade or self.save_request is not None or time.monotonic() < self.wait_until)
 
     def _run_instant(self, c):
         kind = c.get('type')
@@ -359,6 +360,9 @@ class World:
                 self.player.moving = False
             elif kind == 'sound':
                 self._play_sound(c)
+            elif kind == 'save_game':
+                self.player.moving = False
+                self.save_request = dict(mode=c.get('mode', 'window'), slot=int(c.get('slot', 1)))
             elif kind == 'show_video':
                 if self.video_callback:
                     self.video_callback(c['file'], c.get('fit', 'auto'))
@@ -397,8 +401,9 @@ class World:
     def _play_sound(self, c):
         try:
             from engine.menu import play_file, level
-            if level('sfx') < 0.999:
-                play_file(c['file'], 'sfx')
+            gain = max(0, min(100, int(c.get('volume', 100)))) / 100
+            if level('sfx') * gain < 0.999:
+                play_file(c['file'], 'sfx', gain)
                 return
             if os.name == 'nt':
                 import winsound

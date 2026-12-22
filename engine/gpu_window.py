@@ -1,5 +1,6 @@
 import ctypes
 import math
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -149,6 +150,17 @@ class GpuGame:
             self.hud_font = pygame.font.SysFont('segoeui,arial,tahoma', 16)
         except Exception:
             self.a.log.exception('GPU font')
+        try:
+            import faulthandler
+            if getattr(sys, 'frozen', False):
+                folder = Path(os.environ.get('APPDATA') or Path.home()) / 'RPG-Constructor'
+            else:
+                folder = Path(a.log_path).parent
+            folder.mkdir(parents=True, exist_ok=True)
+            self.crash_log = open(folder / 'native_crash.log', 'a', encoding='utf-8')
+            faulthandler.enable(self.crash_log, all_threads=True)
+        except Exception:
+            pass
         self.mouse_pos = (0, 0)
         self.focused = True
         self.clip_at = 0.0
@@ -239,7 +251,7 @@ class GpuGame:
             manager.event_attach(vlc.EventType.MediaPlayerEndReached, lambda event: ended.set())
             manager.event_attach(vlc.EventType.MediaPlayerEncounteredError, lambda event: ended.set())
             self.keys.clear()
-            self.video = dict(player=player, instance=instance, ended=ended)
+            self.video = dict(player=player, instance=instance, ended=ended, started=time.perf_counter())
             player.play()
             apply_volume(player, self.a.window)
         except Exception:
@@ -552,8 +564,11 @@ class GpuGame:
 
     def capture_frame(self):
         try:
-            surface = self.renderer.to_surface()
-            return Image.frombytes('RGB', surface.get_size(), pygame.image.tobytes(surface, 'RGB'))
+            a = self.a
+            width, height = self.size
+            k = min(1.0, 480 / width)
+            size = (max(2, round(width * k)), max(2, round(height * k)))
+            return a.scene.draw(a.project, a.world.view_state(), size, view=self.view())
         except Exception:
             self.a.log.exception('GPU screenshot')
             return None
@@ -847,12 +862,22 @@ class GpuGame:
             if self.video is not None:
                 if self.video['ended'].is_set():
                     self.stop_video()
+                elif time.perf_counter() - self.video.get('started', 0.0) < 6.0:
+                    from engine.video_player import apply_volume_now
+                    apply_volume_now(self.video['player'])
                 self.last = time.perf_counter()
                 self.a.window.after(30, self.tick)
                 return
             a = self.a
             menu = self.menu
             fx = menu.advance() if menu is not None else None
+            if a.world.save_request is not None:
+                request = a.world.save_request
+                if menu is None:
+                    a.world.save_request = None
+                elif not menu.active and menu.trans is None:
+                    a.world.save_request = None
+                    menu.save_point(request)
             showing = menu is not None and menu.active
             if showing != self.menu_shown:
                 self.menu_shown = showing
@@ -873,6 +898,9 @@ class GpuGame:
                 self.render(plan)
             if showing and menu.want_shot and not menu.opaque():
                 menu.set_shot(self.capture_frame())
+            elif menu is not None and menu.auto_pending is not None and not showing:
+                menu.set_shot(self.capture_frame())
+                menu.auto_save()
             if showing:
                 self.draw_menu()
             if fx is not None:

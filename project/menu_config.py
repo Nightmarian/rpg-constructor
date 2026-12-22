@@ -3,6 +3,8 @@ import math
 import re
 
 SCREENS = ('title', 'pause')
+ALL_SCREENS = ('title', 'pause', 'slots', 'settings', 'audio', 'video', 'keys')
+OVERRIDE_KEYS = ('text', 'x', 'y', 'w', 'h', 'size', 'color', 'image', 'image_hover', 'visible')
 BUTTONS = {
     'title': [('new', 'Новая игра'), ('continue', 'Продолжить'), ('load', 'Загрузить'), ('settings', 'Настройки'), ('exit', 'Выход')],
     'pause': [('resume', 'Продолжить'), ('save', 'Сохранить'), ('load', 'Загрузить'), ('settings', 'Настройки'), ('title', 'В главное меню'), ('exit', 'Выход')],
@@ -23,8 +25,11 @@ def stack(screen):
 def default_menu():
     return {
         'enabled': False,
+        'allow_save': True,
         'title': {'text': 'Моя игра', 'x': 0.5, 'y': 0.2, 'size': 64, 'color': '#ffffff', 'visible': True},
-        'labels': {'title': [], 'pause': []},
+        'pause_head': {'text': 'Пауза', 'x': 0.5, 'y': 0.2, 'size': 48, 'color': '#ffffff', 'visible': True},
+        'labels': {name: [] for name in ('title', 'pause', 'slots', 'settings', 'audio', 'video', 'keys')},
+        'overrides': {},
         'transition': {'effect': 'fade', 'duration': 1.0, 'color': '#000000'},
         'pause_title': 'Пауза',
         'font': '',
@@ -59,6 +64,9 @@ def ensure(project):
     menu = project.get('menu')
     if menu is not None and menu is _done['menu']:
         return menu
+    if isinstance(menu, dict) and 'pause_head' not in menu:
+        t = menu.get('title') if isinstance(menu.get('title'), dict) else {}
+        menu['pause_head'] = dict(text=menu.get('pause_title', 'Пауза'), x=t.get('x', 0.5), y=t.get('y', 0.2), size=max(16, round(t.get('size', 64) * 0.75)), color=t.get('color', '#ffffff'), visible=t.get('visible', True))
     if not isinstance(menu, dict):
         menu = project['menu'] = default_menu()
     merge(menu, {k: v for k, v in default_menu().items() if k != 'screens'})
@@ -94,7 +102,7 @@ def text_ok(v, limit=120):
 def check(menu):
     if not isinstance(menu, dict):
         raise ValueError('Invalid menu')
-    if type(menu.get('enabled', False)) is not bool:
+    if type(menu.get('enabled', False)) is not bool or type(menu.get('allow_save', True)) is not bool:
         raise ValueError('Invalid menu switch')
     title = menu.get('title', {})
     if not text_ok(title.get('text', '')) or not number(title.get('x', 0.5), -1, 2) or not number(title.get('y', 0.2), -1, 2) or not number(title.get('size', 64), 8, 400) or not COLOR.match(str(title.get('color', '#ffffff'))):
@@ -103,13 +111,33 @@ def check(menu):
         st = menu.get(name, {})
         if not number(st.get('outline', 0), 0, 30) or not number(st.get('shadow', 0), 0, 60) or not number(st.get('shadow_blur', 0), 0, 40) or not number(st.get('shadow_opacity', 0.6), 0, 1) or not COLOR.match(str(st.get('outline_color', '#000000'))) or not COLOR.match(str(st.get('shadow_color', '#000000'))):
             raise ValueError('Invalid text style: ' + name)
+    head = menu.get('pause_head', {})
+    if not text_ok(head.get('text', ''), 300) or not number(head.get('x', 0.5), -1, 2) or not number(head.get('y', 0.2), -1, 2) or not number(head.get('size', 48), 6, 400) or not COLOR.match(str(head.get('color', '#ffffff'))) or type(head.get('visible', True)) is not bool:
+        raise ValueError('Invalid pause heading')
+    for screen, table in menu.get('overrides', {}).items():
+        if screen not in ALL_SCREENS or not isinstance(table, dict):
+            raise ValueError('Invalid menu overrides')
+        for key, ov in table.items():
+            if not text_ok(key, 40) or not isinstance(ov, dict):
+                raise ValueError('Invalid override')
+            for name, value in ov.items():
+                if name not in OVERRIDE_KEYS:
+                    raise ValueError('Invalid override field')
+                if name in ('text', 'image', 'image_hover') and not text_ok(value, 1000):
+                    raise ValueError('Invalid override text')
+                if name == 'color' and not COLOR.match(str(value)):
+                    raise ValueError('Invalid override color')
+                if name == 'visible' and type(value) is not bool:
+                    raise ValueError('Invalid override flag')
+                if name in ('x', 'y', 'w', 'h', 'size') and not number(value, -1, 400):
+                    raise ValueError('Invalid override number')
     fx = menu.get('transition', {})
     if fx.get('effect', 'fade') not in EFFECTS or not number(fx.get('duration', 1.0), 0, 10) or not COLOR.match(str(fx.get('color', '#000000'))):
         raise ValueError('Invalid transition')
     if type(title.get('visible', True)) is not bool:
         raise ValueError('Invalid title flag')
     for screen, items in menu.get('labels', {}).items():
-        if screen not in SCREENS or not isinstance(items, list) or len(items) > 60:
+        if screen not in ALL_SCREENS or not isinstance(items, list) or len(items) > 60:
             raise ValueError('Invalid menu labels')
         for item in items:
             if not isinstance(item, dict) or not text_ok(item.get('text', ''), 300) or not number(item.get('x', 0.5), -1, 2) or not number(item.get('y', 0.5), -1, 2) or not number(item.get('size', 24), 6, 400) or not COLOR.match(str(item.get('color', '#ffffff'))) or type(item.get('visible', True)) is not bool:

@@ -144,6 +144,9 @@ def validate(p):
                     raise ValueError('Invalid media duration')
             elif kind in ('hide_image', 'and', 'hide_hero', 'show_hero'):
                 pass
+            elif kind == 'save_game':
+                if c.get('mode', 'window') not in ('window', 'auto') or type(c.get('slot', 1)) is not int or not 1 <= c.get('slot', 1) <= 30:
+                    raise ValueError('Invalid save command')
             elif kind == 'wait':
                 if not seconds_ok(c.get('seconds', 1.0)):
                     raise ValueError('Invalid wait duration')

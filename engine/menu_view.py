@@ -157,6 +157,26 @@ class MenuView:
         return self.images[file]
 
     def items(self, screen, labels=None, everything=False):
+        result = self.items_raw(screen, labels, everything)
+        if screen in ('title', 'pause'):
+            return result
+        table = self.cfg.get('overrides', {}).get(screen, {})
+        final = []
+        for item in result:
+            key = 'card%d' % ((item['number'] - 1) % PER_PAGE + 1) if item.get('kind') == 'card' else item['id']
+            ov = table.get(key, {})
+            for name in ('text', 'x', 'y', 'w', 'h', 'image', 'image_hover'):
+                if name in ov and not (name == 'text' and (item.get('kind') == 'card' or item['id'] == 'slot_action')):
+                    item[name] = ov[name]
+            item['visible'] = ov.get('visible', True)
+            if not item['visible']:
+                if not everything:
+                    continue
+                item['enabled'] = False
+            final.append(item)
+        return final
+
+    def items_raw(self, screen, labels=None, everything=False):
         cfg = self.cfg
         if screen in ('title', 'pause'):
             result = []
@@ -222,18 +242,19 @@ class MenuView:
                 return name
         return 'row'
 
-    def heading(self, screen, slot_mode='load'):
+    def heading(self, screen, slot_mode='load', force=False):
         cfg = self.cfg
         title = cfg['title']
-        if screen in ('title', 'pause') and not title.get('visible', True):
-            return None
         if screen == 'title':
-            return dict(text=title['text'], x=title['x'], y=title['y'], size=title['size'], color=title['color'])
-        if screen == 'pause':
-            return dict(text=cfg['pause_title'], x=title['x'], y=title['y'], size=max(16, round(title['size'] * 0.75)), color=title['color'])
-        if screen in SETTINGS_SCREENS:
-            return dict(text=SETTINGS_TITLES[screen], x=0.5, y=0.1, size=max(16, round(title['size'] * 0.6)), color=title['color'])
-        return dict(text='Загрузка' if slot_mode == 'load' else 'Сохранение', x=0.5, y=0.07, size=max(16, round(title['size'] * 0.6)), color=title['color'])
+            source = title
+        elif screen == 'pause':
+            source = cfg['pause_head']
+        else:
+            source = dict(text=SETTINGS_TITLES[screen] if screen in SETTINGS_SCREENS else ('Загрузка' if slot_mode == 'load' else 'Сохранение'), x=0.5, y=0.1 if screen in SETTINGS_SCREENS else 0.07, size=max(16, round(title['size'] * 0.6)), color=title['color'], visible=True)
+            source.update({k: v for k, v in cfg.get('overrides', {}).get(screen, {}).get('heading', {}).items() if k in ('text', 'x', 'y', 'size', 'color', 'visible')})
+        if not source.get('visible', True) and not force:
+            return None
+        return dict(text=source['text'], x=source['x'], y=source['y'], size=source['size'], color=source['color'], visible=source.get('visible', True))
 
     def visible_labels(self, screen):
         return [item for item in self.cfg['labels'].get(screen, []) if item.get('visible', True)]

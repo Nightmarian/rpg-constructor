@@ -54,11 +54,21 @@ def apply_volume(player, window=None):
             pass
     set_now()
     if window is not None:
-        for delay in (200, 800):
+        for delay in (200, 800, 1600, 3000):
             try:
                 window.after(delay, set_now)
             except Exception:
                 pass
+
+
+def apply_volume_now(player):
+    try:
+        from engine.menu import level
+        target = int(round(level('video') * 100))
+        if player.audio_get_volume() != target:
+            player.audio_set_volume(target)
+    except Exception:
+        pass
 
 
 def video_size(vlc, media, file):

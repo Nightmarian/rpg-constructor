@@ -77,6 +77,8 @@ def describe(c, p):
         return 'Затемнить экран: ' + seconds_text(c)
     if kind == 'fade_in':
         return 'Осветлить экран / вспышка: ' + seconds_text(c)
+    if kind == 'save_game':
+        return 'Сохранить игру: ' + ('сразу в слот ' + str(c.get('slot', 1)) if c.get('mode') == 'auto' else 'окно выбора слота')
     if kind == 'and':
         return 'Одновременно (И)'
     if kind == 'parallel':

@@ -34,15 +34,50 @@ def mixer():
     return pygame
 
 
-def play_file(file, kind='ui'):
+_converted = {}
+
+
+def convert_audio(file):
+    if file in _converted:
+        return _converted[file]
+    result = None
+    try:
+        import subprocess
+        import tempfile
+        from imageio_ffmpeg import get_ffmpeg_exe
+        handle = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
+        handle.close()
+        run = subprocess.run([get_ffmpeg_exe(), '-y', '-nostdin', '-i', file, '-vn', '-acodec', 'pcm_s16le', '-ar', '44100', '-ac', '2', handle.name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        if run.returncode == 0:
+            result = handle.name
+    except Exception:
+        result = None
+    _converted[file] = result
+    return result
+
+
+def load_sound(file):
+    pygame = mixer()
+    sound = _sounds.get(file)
+    if sound is None:
+        try:
+            sound = pygame.mixer.Sound(file)
+        except Exception:
+            converted = convert_audio(file)
+            if not converted:
+                raise
+            sound = pygame.mixer.Sound(converted)
+        _sounds[file] = sound
+    return sound
+
+
+def play_file(file, kind='ui', gain=1.0):
     if not file or not os.path.isfile(file):
         return
     try:
-        pygame = mixer()
-        sound = _sounds.get(file)
-        if sound is None:
-            sound = _sounds[file] = pygame.mixer.Sound(file)
-        sound.set_volume(level(kind))
+        sound = load_sound(file)
+        volume = level(kind) * gain
+        sound.set_volume(max(0.012, volume) if volume > 0 else 0.0)
         sound.play()
         return
     except Exception:
@@ -58,7 +93,13 @@ def play_file(file, kind='ui'):
 def music_play(file):
     try:
         pygame = mixer()
-        pygame.mixer.music.load(file)
+        try:
+            pygame.mixer.music.load(file)
+        except Exception:
+            converted = convert_audio(file)
+            if not converted:
+                return
+            pygame.mixer.music.load(converted)
         pygame.mixer.music.set_volume(level('music'))
         pygame.mixer.music.play(-1, fade_ms=600)
     except Exception:
@@ -159,6 +200,8 @@ class Menu:
         self.last_card = 1
         self.page = 0
         self.trans = None
+        self.point = False
+        self.auto_pending = None
         self.pending_delete = None
         self.prefs = clean_prefs(saves.settings())
         self.bindings = Bindings(self.prefs['keys'])
@@ -205,7 +248,7 @@ class Menu:
             file = self.cfg['sounds'].get(kind, '')
             if file and os.path.isfile(file) and file not in _sounds:
                 try:
-                    _sounds[file] = mixer().mixer.Sound(file)
+                    load_sound(file)
                 except Exception:
                     pass
 
@@ -264,6 +307,25 @@ class Menu:
         self.infos = self.saves.infos()
         self.thumbs = [str(self.saves.thumb_path(n)) if self.infos[n - 1] and self.saves.thumb_path(n).is_file() else None for n in range(1, SLOTS + 1)]
 
+    def save_point(self, request):
+        if request.get('mode') == 'auto':
+            self.auto_pending = max(1, min(SLOTS, int(request.get('slot', 1))))
+            return
+        self.open('pause')
+        self.point = True
+        self.go_slots('save')
+
+    def auto_save(self):
+        slot = self.auto_pending
+        self.auto_pending = None
+        if slot is None:
+            return
+        try:
+            self.saves.write(slot, self.world.save_state(), self.world.map_id, self.shot)
+            play_file(self.cfg['sounds'].get('save', ''), 'ui')
+        except Exception:
+            pass
+
     def set_shot(self, image):
         self.want_shot = False
         if image is None:
@@ -308,6 +370,8 @@ class Menu:
     def items(self):
         if self.screen in ('title', 'pause'):
             items = self.view.items(self.screen)
+            if self.screen == 'pause' and not self.cfg.get('allow_save', True):
+                items = [i for i in items if i['id'] != 'save']
             have = any(self.infos)
             for item in items:
                 if item['id'] in ('continue', 'load'):
@@ -354,6 +418,7 @@ class Menu:
         self.capturing = None
         self.dragging = None
         self.pending_delete = None
+        self.point = False
         if screen == 'pause':
             self.want_shot = True
         else:
@@ -363,6 +428,7 @@ class Menu:
         self.changed()
 
     def close(self):
+        self.point = False
         self.screen = None
         self.notice = ''
         self.capturing = None
@@ -681,7 +747,10 @@ class Menu:
             self.changed()
         elif self.screen in ('slots', 'settings'):
             self.sound('back')
-            self.open(self.origin)
+            if self.point:
+                self.close()
+            else:
+                self.open(self.origin)
         elif self.screen == 'pause':
             self.sound('back')
             self.close()
@@ -722,6 +791,9 @@ class Menu:
             self.refresh()
             self.notice = 'Сохранено в слот %d' % number
             play_file(self.cfg['sounds'].get('save', ''), 'ui')
+            if self.point:
+                self.close()
+                return
         except Exception as exc:
             self.notice = 'Не удалось сохранить: ' + str(exc)[:60]
         self.changed()
@@ -795,6 +867,6 @@ class Menu:
             heading = self.view.heading(self.screen, self.slot_mode)
             if self.screen == 'slots' and heading:
                 heading['text'] += '  (стр. %d/%d)' % (self.page + 1, PAGES)
-            labels = self.view.visible_labels(self.screen) if self.screen in ('title', 'pause') else None
+            labels = self.view.visible_labels(self.screen)
             self.cache = (key, self.view.render(items, self.index, size, self.opaque(), heading, self.notice, not flat, labels))
         return self.cache[1]

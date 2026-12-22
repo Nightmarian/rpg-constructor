@@ -426,6 +426,13 @@ class GameWindow:
             height = max(1, self.canvas.winfo_height())
             menu = self.menu
             fx = menu.advance() if menu is not None else None
+            if self.a.world.save_request is not None:
+                request = self.a.world.save_request
+                if menu is None:
+                    self.a.world.save_request = None
+                elif not menu.active and menu.trans is None:
+                    self.a.world.save_request = None
+                    menu.save_point(request)
             showing = menu is not None and menu.active
             if showing != self.menu_shown:
                 self.menu_shown = showing
@@ -451,6 +458,9 @@ class GameWindow:
                     frame = frame.resize((draw_w, draw_h), method)
             if showing and menu.want_shot and not menu.opaque():
                 menu.set_shot(frame)
+            elif menu is not None and menu.auto_pending is not None and not showing:
+                menu.set_shot(frame)
+                menu.auto_save()
             if showing:
                 frame = self.menu_frame(frame, width, height)
             if fx is not None:

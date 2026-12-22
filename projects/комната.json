@@ -543,6 +543,127 @@
               "solid": false
             }
           ]
+        },
+        {
+          "id": "event_2dc337edd0",
+          "name": "Ковер",
+          "x": 4,
+          "y": 8,
+          "pages": [
+            {
+              "name": "Основное",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "text",
+                  "text": "Классный ковер",
+                  "name": "София",
+                  "style": {
+                    "speed": 10
+                  }
+                },
+                {
+                  "type": "self_switch",
+                  "flag": "A",
+                  "operation": "on"
+                }
+              ],
+              "solid": false
+            },
+            {
+              "name": "Тяжело",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "A",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "text",
+                  "text": "...",
+                  "name": "София"
+                }
+              ],
+              "solid": false
+            }
+          ],
+          "w": 1,
+          "h": 3
+        },
+        {
+          "id": "event_abeb84c434",
+          "name": "Сохранение",
+          "x": 4,
+          "y": 6,
+          "pages": [
+            {
+              "name": "Основное",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "save_game",
+                  "mode": "window",
+                  "slot": 1
+                },
+                {
+                  "type": "and"
+                },
+                {
+                  "type": "self_switch",
+                  "flag": "A",
+                  "operation": "on"
+                }
+              ],
+              "solid": false
+            },
+            {
+              "name": "Новое состояние",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "A",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "text",
+                  "text": "Ты уже сохранилась",
+                  "name": "Разум",
+                  "style": {
+                    "speed": 13
+                  }
+                }
+              ],
+              "solid": false
+            }
+          ]
         }
       ],
       "objects": [
@@ -1155,14 +1276,15 @@
     "enabled": true,
     "title": {
       "text": "Комната",
-      "x": 0.5,
-      "y": 0.2,
+      "x": 0.7956,
+      "y": 0.1271,
       "size": 64,
-      "color": "#ffffff"
+      "color": "#ffffff",
+      "visible": true
     },
     "pause_title": "Пауза",
     "background": {
-      "file": "D:/Фотошопные дела/Материял для фотошопа/Софийские Слезы/Красивые Сохраненки/Nightmar На фоне разбитого дома.png",
+      "file": "D:/Фотошопные дела/Мини модельки/Комната/anime-girl-smile-happy.gif",
       "color": "#1c2230",
       "fit": "auto"
     },
@@ -1245,10 +1367,10 @@
         {
           "id": "exit",
           "text": "Выход",
-          "x": 0.7765,
-          "y": 0.8729,
-          "w": 0.3,
-          "h": 0.085,
+          "x": 0.8721,
+          "y": 0.8988,
+          "w": 0.1558,
+          "h": 0.0801,
           "image": "",
           "image_hover": "",
           "visible": true
@@ -1341,6 +1463,43 @@
       "shadow_blur": 0,
       "shadow_color": "#000000",
       "shadow_opacity": 0.6
-    }
+    },
+    "pause_head": {
+      "text": "Пауза",
+      "x": 0.4985,
+      "y": 0.1788,
+      "size": 48,
+      "color": "#ffffff",
+      "visible": true
+    },
+    "labels": {
+      "title": [],
+      "pause": [],
+      "slots": [],
+      "settings": [],
+      "audio": [],
+      "video": [],
+      "keys": []
+    },
+    "overrides": {
+      "slots": {},
+      "settings": {
+        "audio": {
+          "text": "Звук"
+        },
+        "video": {
+          "text": "Экран"
+        },
+        "keys": {
+          "text": "Управление"
+        }
+      }
+    },
+    "transition": {
+      "effect": "noise",
+      "duration": 2.0,
+      "color": "#000000"
+    },
+    "allow_save": true
   }
 }

@@ -45,6 +45,22 @@ def prepare_vlc():
         os.chdir(previous)
     return vlc
 
+def apply_volume(player, window=None):
+    def set_now():
+        try:
+            from engine.menu import level
+            player.audio_set_volume(int(round(level('video') * 100)))
+        except Exception:
+            pass
+    set_now()
+    if window is not None:
+        for delay in (200, 800):
+            try:
+                window.after(delay, set_now)
+            except Exception:
+                pass
+
+
 def video_size(vlc, media, file):
     try:
         import imageio.v2 as imageio
@@ -125,6 +141,7 @@ class VideoWindow:
         apply_fit(vlc, self.player, media, fit, (width, height), file)
         self.player.event_manager().event_attach(vlc.EventType.MediaPlayerEndReached, lambda event: app.window.after(0, self.close))
         self.player.play()
+        apply_volume(self.player, app.window)
 
     def close(self):
         if self.closed:

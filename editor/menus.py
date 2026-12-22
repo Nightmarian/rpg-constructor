@@ -13,6 +13,10 @@ def open_variables(a):
     from editor.conditions import manage_variables
     manage_variables(a, a.project)
 
+def open_menu_editor(a):
+    from editor.menu_ui import open_editor
+    open_editor(a)
+
 def open_play_settings(a):
     from editor.play_settings import show
     show(a, False)
@@ -35,6 +39,7 @@ def build(a):
         if text == 'Сцена':
             sub.add_command(label='Переменные (числа)…', command=lambda: open_variables(a))
             sub.add_command(label='Настройки игры (кадры, видеокарта)…', command=lambda: open_play_settings(a))
+            sub.add_command(label='Меню игры (главное, пауза)…', command=lambda: open_menu_editor(a))
             sub.add_checkbutton(label='Проверять препятствия', variable=a.collisions)
             sub.add_separator()
             sub.add_command(label='Размер события… (или тянуть за угол)', command=lambda: a.event_command('size'))

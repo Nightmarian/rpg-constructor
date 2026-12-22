@@ -130,6 +130,40 @@ class World:
         self.pending = list(branch) + self.pending
         self.advance()
 
+    def is_idle(self):
+        return not (self.pending or self.dialogue or self.choice is not None or self.transition.active or self.transition.holding or self.hero_fade or time.monotonic() < self.wait_until)
+
+    def new_game(self):
+        callback = self.video_callback
+        self.__init__(self.root, self.project)
+        self.video_callback = callback
+
+    def save_state(self):
+        p = self.player
+        return dict(map_id=self.map_id, x=p.x, y=p.y, direction=p.direction, pose=p.pose, flags=dict(self.flags), self_flags=dict(self.self_flags), hero_hidden=bool(self.hero_hidden), hero_alpha=float(self.hero_alpha))
+
+    def load_state(self, state):
+        if state.get('map_id') not in self.project['maps']:
+            raise ValueError('карта не найдена')
+        callback = self.video_callback
+        self.__init__(self.root, self.project)
+        self.video_callback = callback
+        self.map_id = state['map_id']
+        player = Player([float(state['x']), float(state['y'])])
+        player.direction = int(state.get('direction', 0)) % 4
+        pose = state.get('pose')
+        player.pose = pose if pose in (4, 5, 6, 7) else None
+        self.player = player
+        for key, value in state.get('flags', {}).items():
+            if type(value) in (bool, int):
+                self.flags[key] = value
+        self.self_flags = {k: v for k, v in state.get('self_flags', {}).items() if type(v) is bool}
+        self.hero_hidden = bool(state.get('hero_hidden', False))
+        self.hero_alpha = float(state.get('hero_alpha', 0.0 if self.hero_hidden else 1.0))
+        t = self.map['tile_size']
+        self.touch_lock = (self.map_id, int(player.x // t), int(player.y // t))
+        self.touching = self.touch_cover(self.touch_lock[1], self.touch_lock[2])
+
     def snapshot(self, t):
         return dict(t=t, map_id=self.map_id, player=self.player.state(), hero_hidden=self.hero_hidden, hero_alpha=self.hero_alpha, flags=copy.deepcopy(self.flags), self_flags=copy.deepcopy(self.self_flags), dialogue=copy.deepcopy(self.dialogue), choice=self.choice_view(), typed=self.typed_chars(), actors=self.npcs.snapshot(), fade=self.transition.alpha, flash=self.transition.flash_alpha, images=copy.deepcopy(self.images))
 
@@ -362,6 +396,10 @@ class World:
 
     def _play_sound(self, c):
         try:
+            from engine.menu import play_file, level
+            if level('sfx') < 0.999:
+                play_file(c['file'], 'sfx')
+                return
             if os.name == 'nt':
                 import winsound
                 flags = winsound.SND_FILENAME | winsound.SND_ASYNC
@@ -381,7 +419,8 @@ class World:
             if result.returncode != 0:
                 raise RuntimeError((result.stderr or '').strip()[-500:])
             self.video_audio = handle.name
-            if os.name == 'nt':
+            from engine.menu import play_video_audio
+            if not play_video_audio(handle.name) and os.name == 'nt':
                 import winsound
                 winsound.PlaySound(handle.name, winsound.SND_FILENAME | winsound.SND_ASYNC)
         except Exception as exc:
@@ -392,6 +431,8 @@ class World:
         if not self.video_audio:
             return
         try:
+            from engine.menu import stop_video_audio
+            stop_video_audio()
             if os.name == 'nt':
                 import winsound
                 winsound.PlaySound(None, 0)

@@ -246,7 +246,7 @@
           "id": "event_de0a6bb715",
           "name": "Переход",
           "x": 7,
-          "y": 6,
+          "y": 9,
           "pages": [
             {
               "name": "Основное",
@@ -274,7 +274,7 @@
             }
           ],
           "w": 1,
-          "h": 2
+          "h": 3
         },
         {
           "id": "event_a90fed0402",
@@ -585,8 +585,8 @@
         {
           "id": "obj_dff1e807_bf524e",
           "def": "obj_dff1e807",
-          "x": 962.3,
-          "y": 1191.74
+          "x": 959.86,
+          "y": 1156.98
         },
         {
           "id": "obj_176deb78_a765fe",
@@ -969,10 +969,10 @@
         113
       ]
     },
-    "custom_85d1102715f2": {
-      "name": "София",
+    "custom_38b99bbd979a": {
+      "name": "Софиша",
       "kind": "character",
-      "file": "..\\assets\\imported\\custom_85d1102715f2.png",
+      "file": "..\\assets\\imported\\custom_38b99bbd979a.png",
       "frame_size": [
         124,
         295
@@ -993,10 +993,10 @@
       ]
     }
   },
-  "hero": "custom_85d1102715f2",
+  "hero": "custom_38b99bbd979a",
   "switches": {},
-  "speed": 100.0,
-  "animation_fps": 1.0,
+  "speed": 200.0,
+  "animation_fps": 9.0,
   "camera_zoom": 1.0,
   "font": "..\\assets\\imported\\font_539eac37e2a1.ttf",
   "font_size": 22,
@@ -1081,10 +1081,10 @@
       "frame": 0,
       "zones": [
         [
-          -80.6,
+          -81.7,
           -408.9,
-          151.2,
-          426.6
+          148.1,
+          439.1
         ]
       ],
       "z": 1
@@ -1150,5 +1150,181 @@
   "variables": {
     "var_001": "Рассудок",
     "var_002": "Кнопки"
+  },
+  "menu": {
+    "enabled": true,
+    "title": {
+      "text": "Комната",
+      "x": 0.5,
+      "y": 0.2,
+      "size": 64,
+      "color": "#ffffff"
+    },
+    "pause_title": "Пауза",
+    "background": {
+      "file": "D:/Фотошопные дела/Материял для фотошопа/Софийские Слезы/Красивые Сохраненки/Nightmar На фоне разбитого дома.png",
+      "color": "#1c2230",
+      "fit": "auto"
+    },
+    "pause_dim": 0.55,
+    "font_size": 30,
+    "colors": {
+      "text": "#ffffff",
+      "text_hover": "#ffffff",
+      "button": "#2b3342",
+      "button_hover": "#9282ff",
+      "border": "#6a7a99",
+      "disabled": "#7b8394"
+    },
+    "button_style": {
+      "radius": 14,
+      "border": 2,
+      "opacity": 1.0
+    },
+    "sounds": {
+      "hover": "D:/Фотошопные дела/Мини модельки/Комната/Наведение.mp3",
+      "click": "",
+      "back": "",
+      "load": "",
+      "save": ""
+    },
+    "cursor": {
+      "file": "D:/Фотошопные дела/Мини модельки/Комната/Мышка (2).png",
+      "hotspot": [
+        0,
+        0
+      ],
+      "scale": 0.1
+    },
+    "screens": {
+      "title": [
+        {
+          "id": "new",
+          "text": "Новая игра",
+          "x": 0.175,
+          "y": 0.4588,
+          "w": 0.3,
+          "h": 0.085,
+          "image": "",
+          "image_hover": "",
+          "visible": true
+        },
+        {
+          "id": "continue",
+          "text": "Продолжить",
+          "x": 0.175,
+          "y": 0.5576,
+          "w": 0.3,
+          "h": 0.085,
+          "image": "",
+          "image_hover": "",
+          "visible": true
+        },
+        {
+          "id": "load",
+          "text": "Загрузить",
+          "x": 0.1765,
+          "y": 0.6588,
+          "w": 0.3,
+          "h": 0.085,
+          "image": "",
+          "image_hover": "",
+          "visible": true
+        },
+        {
+          "id": "settings",
+          "text": "Настройки",
+          "x": 0.1765,
+          "y": 0.7647,
+          "w": 0.3,
+          "h": 0.085,
+          "image": "",
+          "image_hover": "",
+          "visible": true
+        },
+        {
+          "id": "exit",
+          "text": "Выход",
+          "x": 0.7765,
+          "y": 0.8729,
+          "w": 0.3,
+          "h": 0.085,
+          "image": "",
+          "image_hover": "",
+          "visible": true
+        }
+      ],
+      "pause": [
+        {
+          "id": "resume",
+          "text": "Продолжить",
+          "x": 0.5,
+          "y": 0.3176,
+          "w": 0.3,
+          "h": 0.085,
+          "image": "",
+          "image_hover": "",
+          "visible": true
+        },
+        {
+          "id": "save",
+          "text": "Сохранить",
+          "x": 0.5,
+          "y": 0.4071,
+          "w": 0.3,
+          "h": 0.085,
+          "image": "",
+          "image_hover": "",
+          "visible": true
+        },
+        {
+          "id": "load",
+          "text": "Загрузить",
+          "x": 0.5,
+          "y": 0.5035,
+          "w": 0.3,
+          "h": 0.085,
+          "image": "",
+          "image_hover": "",
+          "visible": true
+        },
+        {
+          "id": "settings",
+          "text": "Настройки",
+          "x": 0.5,
+          "y": 0.6,
+          "w": 0.3,
+          "h": 0.085,
+          "image": "",
+          "image_hover": "",
+          "visible": true
+        },
+        {
+          "id": "title",
+          "text": "В главное меню",
+          "x": 0.5,
+          "y": 0.6941,
+          "w": 0.3,
+          "h": 0.085,
+          "image": "",
+          "image_hover": "",
+          "visible": true
+        },
+        {
+          "id": "exit",
+          "text": "Выход",
+          "x": 0.5,
+          "y": 0.7882,
+          "w": 0.3,
+          "h": 0.085,
+          "image": "",
+          "image_hover": "",
+          "visible": true
+        }
+      ]
+    },
+    "font": "D:/Фотошопные дела/Мини модельки/Комната/FOT-AokaneStd-EB-Cyr.otf",
+    "music": "D:/Фотошопные дела/Мини модельки/Комната/Zapad-81_-_Tak_i_nado_instrumental_(Zvyki.com).mp3",
+    "music_pause": ""
   }
 }

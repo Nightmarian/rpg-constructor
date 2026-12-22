@@ -60,6 +60,22 @@ def key_name(event):
     return pygame.key.name(event.key).lower()
 
 
+def clip_cursor(hwnd):
+    try:
+        user32 = ctypes.windll.user32
+        if hwnd:
+            rect = wintypes.RECT()
+            user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+            user32.GetWindowRect(hwnd, ctypes.byref(rect))
+            user32.ClipCursor.argtypes = [ctypes.POINTER(wintypes.RECT)]
+            user32.ClipCursor(ctypes.byref(rect))
+        else:
+            user32.ClipCursor.argtypes = [ctypes.c_void_p]
+            user32.ClipCursor(None)
+    except Exception:
+        pass
+
+
 class GpuGame:
 
     def __init__(self, a, settings=None):
@@ -83,6 +99,7 @@ class GpuGame:
         except Exception:
             pass
         self.size = (width, height)
+        self.base_size = (width, height)
         try:
             self.window = Window('Игра', size=(width, height), resizable=True, hidden=True)
             self.hidden = True
@@ -132,6 +149,28 @@ class GpuGame:
             self.hud_font = pygame.font.SysFont('segoeui,arial,tahoma', 16)
         except Exception:
             self.a.log.exception('GPU font')
+        self.mouse_pos = (0, 0)
+        self.focused = True
+        self.clip_at = 0.0
+        self.bg_textures = {}
+        self.menu_shown = False
+        self.menu_key = None
+        self.menu_texture = None
+        self.cursor_image = None
+        self.cursor_texture = None
+        self.menu = None
+        try:
+            from project.menu_config import ensure
+            if ensure(a.project).get('enabled'):
+                from engine.menu import Menu
+                from engine.saves import Saves
+                self.menu = Menu(a.root, a.project, a.world, Saves(a.root, getattr(a, 'path', None)), self.close)
+                self.menu.host = self
+                self.menu.start()
+                self.menu.open('title')
+        except Exception:
+            a.log.exception('GPU menu')
+            self.menu = None
         a.log.info('GPU window started size=%s refresh=%s', self.size, self.rate)
         self.lock_editor(True)
         a.window.after(1, self.tick)
@@ -155,6 +194,11 @@ class GpuGame:
             self.frame_time = 0.0
         else:
             self.frame_time = 1.0 / self.rate
+        limit = getattr(self, 'fps_limit', 0)
+        if limit == -1:
+            self.frame_time = 0.0
+        elif limit > 0:
+            self.frame_time = 1.0 / limit
         self.rate_check = time.perf_counter() + 2.0
 
     def make_modes(self):
@@ -173,7 +217,7 @@ class GpuGame:
 
     def play_video(self, file, fit='auto'):
         try:
-            from engine.video_player import prepare_vlc, apply_fit
+            from engine.video_player import prepare_vlc, apply_fit, apply_volume
             vlc = prepare_vlc()
             hwnd = self.hwnd or ctypes.windll.user32.FindWindowW(None, 'Игра')
             if not hwnd:
@@ -196,6 +240,7 @@ class GpuGame:
             self.keys.clear()
             self.video = dict(player=player, instance=instance, ended=ended)
             player.play()
+            apply_volume(player, self.a.window)
         except Exception:
             self.a.log.exception('GPU video')
             self.video = None
@@ -502,9 +547,43 @@ class GpuGame:
             self.window.set_fullscreen(desktop=True)
         else:
             self.window.set_windowed()
+        self.grab(self.fullscreen)
+
+    def capture_frame(self):
+        try:
+            surface = self.renderer.to_surface()
+            return Image.frombytes('RGB', surface.get_size(), pygame.image.tobytes(surface, 'RGB'))
+        except Exception:
+            self.a.log.exception('GPU screenshot')
+            return None
+
+    def grab(self, on):
+        if not on:
+            clip_cursor(0)
+        try:
+            self.window.mouse_grab = bool(on)
+        except Exception:
+            try:
+                pygame.event.set_grab(bool(on))
+            except Exception:
+                pass
+
+    def set_fps_limit(self, value):
+        self.fps_limit = value
+        self.update_rate()
 
     def key_down(self, event):
-        key = key_name(event)
+        raw = key_name(event)
+        menu = self.menu
+        if menu is not None and menu.capturing is not None:
+            menu.capture(raw)
+            return
+        key = menu.translate(raw) if menu is not None else raw
+        if key is None:
+            return
+        if raw == 'Return' and event.mod & pygame.KMOD_ALT:
+            self.toggle_fullscreen()
+            return
         first = key not in self.keys
         self.keys.add(key)
         world = self.a.world
@@ -512,7 +591,10 @@ class GpuGame:
             if first and key in ('space', 'Return', 'Escape'):
                 self.stop_video()
             return
-        if event.key in (pygame.K_EQUALS, pygame.K_PLUS, pygame.K_KP_PLUS):
+        menu_open = self.menu is not None and self.menu.active
+        if menu_open:
+            pass
+        elif event.key in (pygame.K_EQUALS, pygame.K_PLUS, pygame.K_KP_PLUS):
             self.zoom_by(1.1)
         elif event.key in (pygame.K_MINUS, pygame.K_KP_MINUS):
             self.zoom_by(1 / 1.1)
@@ -529,8 +611,13 @@ class GpuGame:
             self.hud_key = None
             if not self.hud_on:
                 self.hud_stats = ''
+        elif menu_open:
+            self.menu.key(key)
         elif key == 'Escape' and world.choice_cancelable():
             world.cancel_choice()
+        elif key == 'Escape' and self.menu is not None:
+            self.keys.clear()
+            self.menu.open('pause')
         elif key == 'Escape':
             if self.fullscreen:
                 self.toggle_fullscreen()
@@ -549,14 +636,121 @@ class GpuGame:
             if event.type == pygame.QUIT or event.type == getattr(pygame, 'WINDOWCLOSE', -1):
                 self.close()
                 return
-            if event.type == pygame.MOUSEWHEEL and self.video is None:
+            if event.type == pygame.MOUSEMOTION:
+                self.mouse_pos = tuple(event.pos)
+                if self.menu is not None and self.menu.active and self.video is None:
+                    if self.menu.dragging is not None:
+                        self.menu.drag(self.mouse_pos, self.size)
+                    else:
+                        self.menu.hover(self.mouse_pos, self.size)
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                self.mouse_pos = tuple(event.pos)
+                if self.menu is not None and self.menu.active and self.video is None:
+                    self.menu.click(self.mouse_pos, self.size)
+            elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+                if self.menu is not None:
+                    self.menu.release()
+            elif event.type == pygame.MOUSEWHEEL and self.video is None and not (self.menu is not None and self.menu.active):
                 self.zoom_by(1.1 ** event.y)
             elif event.type == pygame.KEYDOWN:
                 self.key_down(event)
             elif event.type == pygame.KEYUP:
-                self.keys.discard(key_name(event))
+                raw = key_name(event)
+                self.keys.discard(self.menu.translate(raw) if self.menu is not None else raw)
             elif event.type == getattr(pygame, 'WINDOWFOCUSLOST', -1):
                 self.keys.clear()
+                self.focused = False
+                self.grab(False)
+            elif event.type == getattr(pygame, 'WINDOWFOCUSGAINED', -1):
+                self.focused = True
+                self.grab(self.fullscreen)
+                self.clip_at = 0.0
+
+    def resolution_options(self):
+        out_w, out_h = self.a.project['output_size']
+        try:
+            screen_w, screen_h = pygame.display.get_desktop_sizes()[0]
+        except Exception:
+            screen_w, screen_h = out_w, out_h
+        sizes = []
+        for height in (540, 720, 900, 1080, 1200, 1440, 1800, 2160):
+            width = round(height * out_w / out_h / 2) * 2
+            if width <= 3840:
+                sizes.append((width, height))
+        return sizes
+
+    def default_resolution(self):
+        return self.base_size
+
+    def set_resolution(self, width, height):
+        self.size = (width, height)
+        self.renderer.logical_size = (width, height)
+        if not self.fullscreen:
+            try:
+                screen_w, screen_h = pygame.display.get_desktop_sizes()[0]
+                ratio = min(1.0, (screen_w - 40) / width, (screen_h - 120) / height)
+            except Exception:
+                ratio = 1.0
+            self.window.size = (max(320, int(width * ratio)), max(180, int(height * ratio)))
+        self.overlay_key = None
+        self.menu_key = None
+        self.hud_key = None
+
+    def toggle_hud(self):
+        self.hud_on = not self.hud_on
+        self.hud_key = None
+        if not self.hud_on:
+            self.hud_stats = ''
+
+    def draw_menu_background(self):
+        renderer = self.renderer
+        renderer.draw_blend_mode = pygame.BLENDMODE_NONE
+        menu = self.menu
+        if not menu.animated():
+            renderer.draw_color = (0, 0, 0, 255)
+            renderer.clear()
+            return
+        from engine.menu_view import rgb
+        bg = menu.cfg['background']
+        renderer.draw_color = rgb(bg['color']) + (255,)
+        renderer.clear()
+        index, picture = menu.background_frame()
+        key = (bg['file'], index)
+        texture = self.bg_textures.get(key)
+        if texture is None:
+            if len(self.bg_textures) > 40:
+                self.bg_textures.clear()
+            texture = self.temporary(picture)
+            self.bg_textures[key] = texture
+        src, dst = menu.view.fit_rects(picture.size, self.size, bg.get('fit', 'auto'))
+        texture.blend_mode = pygame.BLENDMODE_NONE
+        texture.draw(srcrect=pygame.Rect(*src), dstrect=pygame.Rect(*dst))
+
+    def menu_cursor(self):
+        try:
+            menu = self.menu
+            custom = menu is not None and menu.has_cursor()
+            pygame.mouse.set_visible(not (menu is not None and (custom or not menu.active)))
+        except Exception:
+            pass
+
+    def draw_menu(self):
+        menu = self.menu
+        key = (menu.version, self.size)
+        if key != self.menu_key or self.menu_texture is None:
+            self.menu_texture = self.temporary(menu.render(self.size))
+            self.menu_texture.blend_mode = pygame.BLENDMODE_BLEND
+            self.menu_key = key
+        self.menu_texture.draw(dstrect=pygame.Rect(0, 0, self.size[0], self.size[1]))
+        sprite = menu.cursor_sprite(self.size)
+        if sprite is not None:
+            image, hot = sprite
+            if self.cursor_image is not image:
+                self.cursor_image = image
+                self.cursor_texture = self.temporary(image)
+                self.cursor_texture.blend_mode = pygame.BLENDMODE_BLEND
+            x, y = self.mouse_pos
+            self.cursor_texture.draw(dstrect=pygame.Rect(x - hot[0], y - hot[1], image.width, image.height))
 
     def lock_editor(self, locked):
         try:
@@ -569,6 +763,13 @@ class GpuGame:
             return
         self.running = False
         self.lock_editor(False)
+        self.grab(False)
+        if self.menu is not None:
+            self.menu.shutdown()
+        try:
+            pygame.mouse.set_visible(True)
+        except Exception:
+            pass
         if self.timer:
             try:
                 ctypes.windll.winmm.timeEndPeriod(1)
@@ -608,6 +809,9 @@ class GpuGame:
             self.events()
             if not self.running:
                 return
+            if self.fullscreen and self.focused and started >= self.clip_at:
+                clip_cursor(self.hwnd or ctypes.windll.user32.FindWindowW(None, 'Игра'))
+                self.clip_at = started + 0.5
             if self.video is not None:
                 if self.video['ended'].is_set():
                     self.stop_video()
@@ -615,12 +819,29 @@ class GpuGame:
                 self.a.window.after(30, self.tick)
                 return
             a = self.a
-            a.world.update(self.keys, dt, a.scene.size(a.project, a.world.map_id), a.collisions.get())
+            menu = self.menu
+            showing = menu is not None and menu.active
+            if showing != self.menu_shown:
+                self.menu_shown = showing
+                self.keys.clear()
+                self.last = time.perf_counter()
+                dt = 0.0
+                self.menu_cursor()
+            if not showing:
+                a.world.update(self.keys, dt, a.scene.size(a.project, a.world.map_id), a.collisions.get())
             planned = time.perf_counter()
-            plan = self.scene.plan(a.project, a.world.view_state(), self.size, view=self.view())
-            built = time.perf_counter()
-            self.renderer.draw_blend_mode = pygame.BLENDMODE_NONE
-            self.render(plan)
+            if showing and menu.opaque():
+                built = time.perf_counter()
+                self.draw_menu_background()
+            else:
+                plan = self.scene.plan(a.project, a.world.view_state(), self.size, view=self.view())
+                built = time.perf_counter()
+                self.renderer.draw_blend_mode = pygame.BLENDMODE_NONE
+                self.render(plan)
+            if showing and menu.want_shot and not menu.opaque():
+                menu.set_shot(self.capture_frame())
+            if showing:
+                self.draw_menu()
             self.draw_hud()
             drawn = time.perf_counter()
             self.renderer.present()

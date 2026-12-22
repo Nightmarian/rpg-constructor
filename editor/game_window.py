@@ -65,7 +65,9 @@ class GameWindow:
         self.a = a
         self.display_mode = display_mode
         self.fps = fps
+        self.base_fps = fps
         self.keys = set()
+        self.raw_down = set()
         self.running = True
         self.recording = False
         self.samples = []
@@ -80,6 +82,7 @@ class GameWindow:
         width, height = a.project['output_size']
         width = min(width, a.window.winfo_screenwidth() - 40)
         height = min(height, a.window.winfo_screenheight() - 140)
+        self.base_size = (width, height)
         self.window = tk.Toplevel(a.window)
         self.window.title('Игра')
         self.window.geometry(f'{width}x{height}')
@@ -107,12 +110,96 @@ class GameWindow:
         self.window.protocol('WM_DELETE_WINDOW', self.close)
         self.window.bind('<KeyPress>', self.key_down)
         self.window.bind('<MouseWheel>', lambda e: self.zoom_by(1.1 if e.delta > 0 else 1 / 1.1))
-        self.window.bind('<KeyRelease>', lambda e: self.keys.discard(normalize(e.keysym, e.keycode)))
-        self.window.bind('<FocusOut>', lambda e: self.keys.clear())
+        self.window.bind('<KeyRelease>', self.key_up)
+        self.window.bind('<FocusOut>', lambda e: (self.keys.clear(), self.raw_down.clear(), self.confine(False)))
+        self.window.bind('<FocusIn>', lambda e: self.confine(self.fullscreen))
         self.a.world.video_callback = self.play_video
+        self.pointer = (0, 0)
+        self.draw_size = (1, 1)
+        self.menu_shown = False
+        self.menu = self.make_menu()
+        self.canvas.bind('<Motion>', self.mouse_move)
+        self.canvas.bind('<Button-1>', self.mouse_click)
+        self.canvas.bind('<ButtonRelease-1>', self.mouse_release)
         self.window.after(30, self.tick)
         if fullscreen:
             self.window.after(150, self.toggle_fullscreen)
+
+    def make_menu(self):
+        try:
+            from project.menu_config import ensure
+            if not ensure(self.a.project).get('enabled'):
+                return None
+            from engine.menu import Menu
+            from engine.saves import Saves
+            menu = Menu(self.a.root, self.a.project, self.a.world, Saves(self.a.root, getattr(self.a, 'path', None)), self.close)
+            menu.host = self
+            menu.start()
+            menu.open('title')
+            return menu
+        except Exception:
+            self.a.log.exception('Game menu')
+            return None
+
+    def key_up(self, e):
+        raw = normalize(e.keysym, e.keycode)
+        self.raw_down.discard(raw)
+        self.keys.discard(self.menu.translate(raw) if self.menu is not None else raw)
+
+    def resolution_options(self):
+        out_w, out_h = self.a.project['output_size']
+        screen_w = self.a.window.winfo_screenwidth()
+        screen_h = self.a.window.winfo_screenheight()
+        sizes = []
+        for height in (540, 720, 900, 1080, 1200, 1440, 1800, 2160):
+            width = round(height * out_w / out_h / 2) * 2
+            if width <= 3840:
+                sizes.append((width, height))
+        return sizes
+
+    def default_resolution(self):
+        return self.base_size
+
+    def set_resolution(self, width, height):
+        if self.fullscreen:
+            return
+        self.window.update_idletasks()
+        ratio = min(1.0, (self.a.window.winfo_screenwidth() - 40) / width, (self.a.window.winfo_screenheight() - 140) / height)
+        self.window.geometry('%dx%d' % (int(width * ratio), int(height * ratio) + self.bar.winfo_height()))
+
+    def mouse_release(self, e):
+        if self.menu is not None:
+            self.menu.release()
+
+    def local(self, e):
+        width = max(1, self.canvas.winfo_width())
+        height = max(1, self.canvas.winfo_height())
+        w, h = self.draw_size
+        return (e.x - (width - w) // 2, e.y - (height - h) // 2)
+
+    def mouse_move(self, e):
+        self.pointer = (e.x, e.y)
+        if self.menu is not None and self.menu.active and not self.video_active:
+            if self.menu.dragging is not None:
+                self.menu.drag(self.local(e), self.draw_size)
+            else:
+                self.menu.hover(self.local(e), self.draw_size)
+
+    def mouse_click(self, e):
+        self.canvas.focus_set()
+        if self.menu is not None and self.menu.active and not self.video_active:
+            self.menu.click(self.local(e), self.draw_size)
+
+    def menu_frame(self, frame, width, height):
+        overlay = self.menu.render(frame.size)
+        frame = Image.alpha_composite(frame.convert('RGBA'), overlay).convert('RGB')
+        sprite = self.menu.cursor_sprite(frame.size)
+        if sprite is not None:
+            image, hot = sprite
+            x = self.pointer[0] - (width - frame.width) // 2 - hot[0]
+            y = self.pointer[1] - (height - frame.height) // 2 - hot[1]
+            frame.paste(image, (x, y), image)
+        return frame
 
     def view(self):
         base = self.a.project['camera_zoom']
@@ -148,6 +235,7 @@ class GameWindow:
     def toggle_fullscreen(self):
         self.fullscreen = not self.fullscreen
         self.window.attributes('-fullscreen', self.fullscreen)
+        self.window.after(250, lambda: self.confine(self.fullscreen))
         if self.fullscreen:
             self.bar.pack_forget()
         else:
@@ -159,6 +247,24 @@ class GameWindow:
         self.photo = None
         self.photo_size = None
         self.canvas.focus_set()
+
+    def confine(self, on):
+        try:
+            import ctypes
+            from ctypes import wintypes
+            if on and self.running:
+                self.window.update_idletasks()
+                x = self.window.winfo_rootx()
+                y = self.window.winfo_rooty()
+                rect = wintypes.RECT(x, y, x + self.window.winfo_width(), y + self.window.winfo_height())
+                ctypes.windll.user32.ClipCursor(ctypes.byref(rect))
+            else:
+                ctypes.windll.user32.ClipCursor(None)
+        except Exception:
+            pass
+
+    def set_fps_limit(self, value):
+        self.fps = self.base_fps if value == 0 else (0 if value == -1 else value)
 
     def play_video(self, file, fit='auto'):
         try:
@@ -180,10 +286,28 @@ class GameWindow:
             self.samples.append(self.a.world.snapshot(time.perf_counter() - self.record_start))
 
     def key_down(self, e):
-        key = normalize(e.keysym, e.keycode)
+        raw = normalize(e.keysym, e.keycode)
+        menu = self.menu
+        if menu is not None and menu.capturing is not None:
+            if raw not in self.raw_down:
+                self.raw_down.add(raw)
+                menu.capture(raw)
+            return
+        self.raw_down.add(raw)
+        key = menu.translate(raw) if menu is not None else raw
+        if key is None:
+            return
         first = key not in self.keys
         self.keys.add(key)
         world = self.a.world
+        menu = self.menu
+        if menu is not None and menu.active:
+            if key == 'f11':
+                if first:
+                    self.toggle_fullscreen()
+            elif first:
+                menu.key(key)
+            return
         if key in ('plus', 'equal', 'kp_add'):
             self.zoom_by(1.1)
             return
@@ -201,6 +325,11 @@ class GameWindow:
             if first:
                 world.cancel_choice()
                 self.sample_now()
+            return
+        if key == 'Escape' and menu is not None:
+            if first:
+                self.keys.clear()
+                menu.open('pause')
             return
         if key == 'Escape':
             if self.fullscreen:
@@ -266,6 +395,9 @@ class GameWindow:
         if self.recording:
             self.stop_record()
         self.running = False
+        self.confine(False)
+        if self.menu is not None:
+            self.menu.shutdown()
         self.a.keys.clear()
         try:
             self.window.destroy()
@@ -292,18 +424,34 @@ class GameWindow:
         try:
             width = max(1, self.canvas.winfo_width())
             height = max(1, self.canvas.winfo_height())
-            self.a.world.update(self.keys, dt, self.a.scene.size(self.a.project, self.a.world.map_id), self.a.collisions.get())
-            if self.recording:
-                self.samples.append(self.a.world.snapshot(started - self.record_start))
+            menu = self.menu
+            showing = menu is not None and menu.active
+            if showing != self.menu_shown:
+                self.menu_shown = showing
+                self.keys.clear()
+                hidden = menu is not None and (not showing or menu.has_cursor())
+                self.canvas.config(cursor='none' if hidden else '')
+            if not showing:
+                self.a.world.update(self.keys, dt, self.a.scene.size(self.a.project, self.a.world.map_id), self.a.collisions.get())
+                if self.recording:
+                    self.samples.append(self.a.world.snapshot(started - self.record_start))
             target_w, target_h = self.a.project['output_size']
             scale = min(width / target_w, height / target_h)
             draw_w = max(2, round(target_w * scale))
             draw_h = max(2, round(target_h * scale))
-            render = (draw_w, draw_h) if draw_w <= target_w else (target_w, target_h)
-            frame = self.a.scene.draw(self.a.project, self.a.world.view_state(), render, view=self.view())
-            if frame.size != (draw_w, draw_h):
-                method = Image.Resampling.NEAREST if self.fullscreen else Image.Resampling.BILINEAR
-                frame = frame.resize((draw_w, draw_h), method)
+            self.draw_size = (draw_w, draw_h)
+            if showing and menu.opaque():
+                frame = menu.background_image((draw_w, draw_h)) if menu.animated() else Image.new('RGB', (draw_w, draw_h))
+            else:
+                render = (draw_w, draw_h) if draw_w <= target_w else (target_w, target_h)
+                frame = self.a.scene.draw(self.a.project, self.a.world.view_state(), render, view=self.view())
+                if frame.size != (draw_w, draw_h):
+                    method = Image.Resampling.NEAREST if self.fullscreen else Image.Resampling.BILINEAR
+                    frame = frame.resize((draw_w, draw_h), method)
+            if showing and menu.want_shot and not menu.opaque():
+                menu.set_shot(frame)
+            if showing:
+                frame = self.menu_frame(frame, width, height)
             self.show_frame(frame, width, height)
             if self.recording:
                 self.status.set(f'ЗАПИСЬ {started - self.record_start:.1f} с | Стоп → MP4')

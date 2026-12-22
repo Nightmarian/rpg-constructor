@@ -44,6 +44,9 @@ def validate(p):
         check_style(p['dialogue_style'])
     if 'faces' in p:
         check_faces(p['faces'])
+    if 'menu' in p:
+        from project.menu_config import check as check_menu
+        check_menu(p['menu'])
     w, h = p['output_size']
     if type(w) is not int or type(h) is not int or (not (320 <= w <= 3840 and 180 <= h <= 2160)) or w % 2 or h % 2 or (not 1.2 <= w / h <= 2.4):
         raise ValueError('Invalid video dimensions')

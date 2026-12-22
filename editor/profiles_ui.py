@@ -1,5 +1,6 @@
 import tkinter as tk
-from tkinter import ttk, messagebox, simpledialog
+from tkinter import ttk, messagebox, simpledialog, filedialog
+from PIL import Image
 from editor.modal import wait
 from editor.scroll_panel import fit_dialog
 from editor import profile_tools as tools
@@ -85,6 +86,33 @@ def manage(a):
         edit(a, p, key)
         a.dirty = True
 
+    def replace():
+        key = need()
+        if key is None:
+            return
+        spec = p['profiles'][key]
+        source = filedialog.askopenfilename(parent=w, title='Новая картинка для «' + spec['name'] + '»', filetypes=[('Изображения', '*.png *.webp *.bmp'), ('Все файлы', '*.*')])
+        if not source:
+            return
+        try:
+            image = Image.open(source).convert('RGBA')
+            fw, fh = spec['frame_size']
+            need_w = max(spec['counts']) * fw
+            need_h = len(spec['counts']) * fh
+            if image.width < need_w or image.height < need_h:
+                raise ValueError(f'Картинка {image.width}×{image.height} не подходит: нужно не меньше {need_w}×{need_h} (кадр {fw}×{fh}, строк {len(spec["counts"])}).')
+            folder = a.root / 'assets' / 'imported'
+            folder.mkdir(parents=True, exist_ok=True)
+            dest = folder / (key + '.png')
+            image.save(dest)
+            spec['file'] = str(dest.resolve())
+        except Exception as exc:
+            a.log.exception('Replace graphic')
+            messagebox.showerror('Обновить картинку', str(exc), parent=w)
+            return
+        a.dirty = True
+        messagebox.showinfo('Обновить картинку', 'Картинка заменена. Размер кадра, число кадров и опора остались прежними.', parent=w)
+
     def delete():
         key = need()
         if key is None:
@@ -105,6 +133,7 @@ def manage(a):
 
     ttk.Button(footer, text='Закрыть', command=w.destroy).pack(side='right', padx=6)
     ttk.Button(footer, text='Удалить', command=delete).pack(side='right', padx=6)
+    ttk.Button(footer, text='Обновить картинку…', command=replace).pack(side='right', padx=6)
     ttk.Button(footer, text='Размер и опора…', command=resize).pack(side='right', padx=6)
     ttk.Button(footer, text='Сделать героем', command=hero).pack(side='right', padx=6)
     ttk.Button(footer, text='Переименовать', command=rename).pack(side='right', padx=6)

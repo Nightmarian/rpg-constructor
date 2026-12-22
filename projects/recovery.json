@@ -246,7 +246,7 @@
           "id": "event_de0a6bb715",
           "name": "Переход",
           "x": 7,
-          "y": 7,
+          "y": 6,
           "pages": [
             {
               "name": "Основное",
@@ -841,26 +841,6 @@
         188
       ]
     },
-    "custom_3815a91fc82a": {
-      "name": "Софка",
-      "kind": "character",
-      "file": "..\\assets\\imported\\custom_3815a91fc82a.png",
-      "frame_size": [
-        124,
-        295
-      ],
-      "counts": [
-        8,
-        8,
-        8,
-        8
-      ],
-      "anchor": [
-        60.0,
-        294.0
-      ],
-      "scale": 1.0
-    },
     "custom_bba0b8c51024": {
       "name": "Фон",
       "kind": "object",
@@ -988,13 +968,36 @@
         46,
         113
       ]
+    },
+    "custom_85d1102715f2": {
+      "name": "София",
+      "kind": "character",
+      "file": "..\\assets\\imported\\custom_85d1102715f2.png",
+      "frame_size": [
+        124,
+        295
+      ],
+      "counts": [
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        8
+      ],
+      "anchor": [
+        62,
+        295
+      ]
     }
   },
-  "hero": "custom_3815a91fc82a",
+  "hero": "custom_85d1102715f2",
   "switches": {},
-  "speed": 240.0,
-  "animation_fps": 10.0,
-  "camera_zoom": 0.82,
+  "speed": 100.0,
+  "animation_fps": 1.0,
+  "camera_zoom": 1.0,
   "font": "..\\assets\\imported\\font_539eac37e2a1.ttf",
   "font_size": 22,
   "preview": "native",

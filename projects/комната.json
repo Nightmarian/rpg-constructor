@@ -246,7 +246,7 @@
           "id": "event_de0a6bb715",
           "name": "Переход",
           "x": 7,
-          "y": 6,
+          "y": 9,
           "pages": [
             {
               "name": "Основное",
@@ -274,7 +274,7 @@
             }
           ],
           "w": 1,
-          "h": 2
+          "h": 3
         },
         {
           "id": "event_a90fed0402",
@@ -585,8 +585,8 @@
         {
           "id": "obj_dff1e807_bf524e",
           "def": "obj_dff1e807",
-          "x": 962.3,
-          "y": 1191.74
+          "x": 959.86,
+          "y": 1156.98
         },
         {
           "id": "obj_176deb78_a765fe",
@@ -841,26 +841,6 @@
         188
       ]
     },
-    "custom_3815a91fc82a": {
-      "name": "Софка",
-      "kind": "character",
-      "file": "..\\assets\\imported\\custom_3815a91fc82a.png",
-      "frame_size": [
-        124,
-        295
-      ],
-      "counts": [
-        8,
-        8,
-        8,
-        8
-      ],
-      "anchor": [
-        60.0,
-        294.0
-      ],
-      "scale": 1.0
-    },
     "custom_bba0b8c51024": {
       "name": "Фон",
       "kind": "object",
@@ -988,12 +968,35 @@
         46,
         113
       ]
+    },
+    "custom_38b99bbd979a": {
+      "name": "Софиша",
+      "kind": "character",
+      "file": "..\\assets\\imported\\custom_38b99bbd979a.png",
+      "frame_size": [
+        124,
+        295
+      ],
+      "counts": [
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        8,
+        8
+      ],
+      "anchor": [
+        62,
+        295
+      ]
     }
   },
-  "hero": "custom_3815a91fc82a",
+  "hero": "custom_38b99bbd979a",
   "switches": {},
-  "speed": 240.0,
-  "animation_fps": 10.0,
+  "speed": 200.0,
+  "animation_fps": 9.0,
   "camera_zoom": 1.0,
   "font": "..\\assets\\imported\\font_539eac37e2a1.ttf",
   "font_size": 22,
@@ -1078,10 +1081,10 @@
       "frame": 0,
       "zones": [
         [
-          -80.6,
+          -81.7,
           -408.9,
-          151.2,
-          426.6
+          148.1,
+          439.1
         ]
       ],
       "z": 1

@@ -23,11 +23,25 @@ def clear(m, walls, foot, x, y, nx, ny):
                 return False
     return True
 
+POSES = {(1, 1): 4, (1, -1): 5, (-1, 1): 6, (-1, -1): 7}
+
+def has_diagonals(settings):
+    spec = settings.get('profiles', {}).get(settings.get('hero'))
+    return bool(spec) and spec.get('kind') == 'character' and len(spec.get('counts', [])) in (6, 8)
+
+def facing(current, dx, dy):
+    horizontal = 2 if dx > 0 else 1
+    vertical = 0 if dy > 0 else 3
+    if dx and dy:
+        return current if current in (horizontal, vertical) else horizontal
+    return horizontal if dx else vertical
+
 class Player:
 
     def __init__(self, pos):
         self.x, self.y = pos
         self.direction = 0
+        self.pose = None
         self.phase = 0.0
         self.moving = False
 
@@ -38,7 +52,8 @@ class Player:
             self.moving = False
             self.phase = 0.0
             return
-        self.direction = (2 if dx > 0 else 1) if dx else 0 if dy > 0 else 3
+        self.direction = facing(self.direction, dx, dy)
+        self.pose = POSES[(dx, dy)] if dx and dy and has_diagonals(settings) else None
         start_x, start_y = self.x, self.y
         distance = settings['speed'] * dt
         steps = max(1, math.ceil(distance / max(1, m['tile_size'] / 4)))
@@ -60,4 +75,4 @@ class Player:
             self.phase = 0.0
 
     def state(self):
-        return dict(x=self.x, y=self.y, direction=self.direction, phase=self.phase, moving=self.moving)
+        return dict(x=self.x, y=self.y, direction=self.pose if self.pose is not None else self.direction, phase=self.phase, moving=self.moving)

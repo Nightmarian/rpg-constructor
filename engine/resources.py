@@ -1,4 +1,6 @@
-from PIL import Image
+from PIL import Image, ImageOps
+
+FALLBACK = {4: 2, 5: 2, 6: 1, 7: 1}
 
 class Resources:
 
@@ -16,6 +18,9 @@ class Resources:
             scale = spec.get('scale', 1.0)
             if scale != 1:
                 rows = [[im.resize((max(1, round(im.width * scale)), max(1, round(im.height * scale))), Image.Resampling.NEAREST) for im in row] for row in rows]
+            if spec['kind'] == 'character' and len(rows) == 6:
+                rows.append([ImageOps.mirror(im) for im in rows[4]])
+                rows.append([ImageOps.mirror(im) for im in rows[5]])
             self.images[key] = rows
 
     def sprite(self, key, direction=0, frame=0):
@@ -23,5 +28,8 @@ class Resources:
             return (None, (0, 0))
         spec = self.specs[key]
         row = direction if spec['kind'] == 'character' else 0
-        frames = self.images[key][row]
+        rows = self.images[key]
+        if row >= len(rows):
+            row = FALLBACK.get(row, 0)
+        frames = rows[row]
         return (frames[int(frame) % len(frames)], tuple((v * spec.get('scale', 1.0) for v in spec['anchor'])))

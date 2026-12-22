@@ -16,7 +16,7 @@ def check(p):
             raise ValueError('Invalid frame size')
         if len(s['anchor']) != 2 or not all((number(v, 0, limit) for v, limit in zip(s['anchor'], (w, h)))):
             raise ValueError('Invalid anchor')
-        if s['kind'] not in ('character', 'object') or len(s['counts']) != (4 if s['kind'] == 'character' else 1) or any((type(v) is not int or v < 1 for v in s['counts'])):
+        if s['kind'] not in ('character', 'object') or len(s['counts']) not in ((4, 6, 8) if s['kind'] == 'character' else (1,)) or any((type(v) is not int or v < 1 for v in s['counts'])):
             raise ValueError('Invalid sprite rows')
     for m in p['maps'].values():
         for edge in m.get('edges', []):

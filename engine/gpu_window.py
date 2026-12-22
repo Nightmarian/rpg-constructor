@@ -153,6 +153,7 @@ class GpuGame:
         self.focused = True
         self.clip_at = 0.0
         self.bg_textures = {}
+        self.noise_textures = []
         self.menu_shown = False
         self.menu_key = None
         self.menu_texture = None
@@ -601,6 +602,8 @@ class GpuGame:
         elif event.key in (pygame.K_0, pygame.K_KP_0):
             self.zoom = 1.0
         if not first:
+            if menu_open and menu.capturing is None and key in ('Left', 'Right', 'a', 'd'):
+                menu.key(key)
             return
         if key == 'f11' or (key == 'Return' and event.mod & pygame.KMOD_ALT):
             self.toggle_fullscreen()
@@ -702,6 +705,30 @@ class GpuGame:
         if not self.hud_on:
             self.hud_stats = ''
 
+    def draw_fx(self, fx):
+        alpha = fx['alpha']
+        if alpha <= 0:
+            return
+        renderer = self.renderer
+        area = pygame.Rect(0, 0, self.size[0], self.size[1])
+        renderer.draw_blend_mode = pygame.BLENDMODE_BLEND
+        if fx['effect'] == 'noise':
+            renderer.draw_color = (0, 0, 0, int(255 * alpha * 0.5))
+            renderer.fill_rect(area)
+            if not self.noise_textures:
+                for _ in range(6):
+                    texture = self.temporary(Image.effect_noise((192, 108), 90).convert('RGB'))
+                    texture.blend_mode = pygame.BLENDMODE_BLEND
+                    self.noise_textures.append(texture)
+            texture = self.noise_textures[int(time.perf_counter() * 24) % 6]
+            texture.alpha = int(255 * min(1.0, alpha * 0.9))
+            texture.draw(dstrect=area)
+            return
+        from engine.menu_view import rgb
+        color = (255, 255, 255) if fx['effect'] == 'flash' else rgb(fx['color'])
+        renderer.draw_color = color + (int(255 * alpha),)
+        renderer.fill_rect(area)
+
     def draw_menu_background(self):
         renderer = self.renderer
         renderer.draw_blend_mode = pygame.BLENDMODE_NONE
@@ -731,6 +758,10 @@ class GpuGame:
             menu = self.menu
             custom = menu is not None and menu.has_cursor()
             pygame.mouse.set_visible(not (menu is not None and (custom or not menu.active)))
+            if menu is not None and menu.active:
+                pygame.key.set_repeat(400, 45)
+            else:
+                pygame.key.set_repeat()
         except Exception:
             pass
 
@@ -768,6 +799,7 @@ class GpuGame:
             self.menu.shutdown()
         try:
             pygame.mouse.set_visible(True)
+            pygame.key.set_repeat()
         except Exception:
             pass
         if self.timer:
@@ -820,6 +852,7 @@ class GpuGame:
                 return
             a = self.a
             menu = self.menu
+            fx = menu.advance() if menu is not None else None
             showing = menu is not None and menu.active
             if showing != self.menu_shown:
                 self.menu_shown = showing
@@ -842,6 +875,8 @@ class GpuGame:
                 menu.set_shot(self.capture_frame())
             if showing:
                 self.draw_menu()
+            if fx is not None:
+                self.draw_fx(fx)
             self.draw_hud()
             drawn = time.perf_counter()
             self.renderer.present()

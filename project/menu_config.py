@@ -7,9 +7,10 @@ BUTTONS = {
     'title': [('new', 'Новая игра'), ('continue', 'Продолжить'), ('load', 'Загрузить'), ('settings', 'Настройки'), ('exit', 'Выход')],
     'pause': [('resume', 'Продолжить'), ('save', 'Сохранить'), ('load', 'Загрузить'), ('settings', 'Настройки'), ('title', 'В главное меню'), ('exit', 'Выход')],
 }
-SLOT_COUNT = 6
+SLOT_COUNT = 30
 COLOR = re.compile(r'^#[0-9a-fA-F]{6}$')
 FITS = ('auto', 'fit', 'cover', 'stretch')
+EFFECTS = ('none', 'fade', 'flash', 'noise')
 
 
 def stack(screen):
@@ -22,7 +23,9 @@ def stack(screen):
 def default_menu():
     return {
         'enabled': False,
-        'title': {'text': 'Моя игра', 'x': 0.5, 'y': 0.2, 'size': 64, 'color': '#ffffff'},
+        'title': {'text': 'Моя игра', 'x': 0.5, 'y': 0.2, 'size': 64, 'color': '#ffffff', 'visible': True},
+        'labels': {'title': [], 'pause': []},
+        'transition': {'effect': 'fade', 'duration': 1.0, 'color': '#000000'},
         'pause_title': 'Пауза',
         'font': '',
         'text_style': {'outline': 0, 'outline_color': '#000000', 'shadow': 0, 'shadow_blur': 0, 'shadow_color': '#000000', 'shadow_opacity': 0.6},
@@ -100,6 +103,17 @@ def check(menu):
         st = menu.get(name, {})
         if not number(st.get('outline', 0), 0, 30) or not number(st.get('shadow', 0), 0, 60) or not number(st.get('shadow_blur', 0), 0, 40) or not number(st.get('shadow_opacity', 0.6), 0, 1) or not COLOR.match(str(st.get('outline_color', '#000000'))) or not COLOR.match(str(st.get('shadow_color', '#000000'))):
             raise ValueError('Invalid text style: ' + name)
+    fx = menu.get('transition', {})
+    if fx.get('effect', 'fade') not in EFFECTS or not number(fx.get('duration', 1.0), 0, 10) or not COLOR.match(str(fx.get('color', '#000000'))):
+        raise ValueError('Invalid transition')
+    if type(title.get('visible', True)) is not bool:
+        raise ValueError('Invalid title flag')
+    for screen, items in menu.get('labels', {}).items():
+        if screen not in SCREENS or not isinstance(items, list) or len(items) > 60:
+            raise ValueError('Invalid menu labels')
+        for item in items:
+            if not isinstance(item, dict) or not text_ok(item.get('text', ''), 300) or not number(item.get('x', 0.5), -1, 2) or not number(item.get('y', 0.5), -1, 2) or not number(item.get('size', 24), 6, 400) or not COLOR.match(str(item.get('color', '#ffffff'))) or type(item.get('visible', True)) is not bool:
+                raise ValueError('Invalid menu label')
     if not text_ok(menu.get('music', ''), 1000) or not text_ok(menu.get('music_pause', ''), 1000) or not text_ok(menu.get('font', ''), 1000) or not text_ok(menu.get('pause_title', '')):
         raise ValueError('Invalid pause title')
     bg = menu.get('background', {})

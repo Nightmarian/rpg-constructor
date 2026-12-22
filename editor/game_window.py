@@ -305,7 +305,7 @@ class GameWindow:
             if key == 'f11':
                 if first:
                     self.toggle_fullscreen()
-            elif first:
+            elif first or (menu.capturing is None and key in ('Left', 'Right', 'a', 'd')):
                 menu.key(key)
             return
         if key in ('plus', 'equal', 'kp_add'):
@@ -425,6 +425,7 @@ class GameWindow:
             width = max(1, self.canvas.winfo_width())
             height = max(1, self.canvas.winfo_height())
             menu = self.menu
+            fx = menu.advance() if menu is not None else None
             showing = menu is not None and menu.active
             if showing != self.menu_shown:
                 self.menu_shown = showing
@@ -452,6 +453,8 @@ class GameWindow:
                 menu.set_shot(frame)
             if showing:
                 frame = self.menu_frame(frame, width, height)
+            if fx is not None:
+                frame = menu.apply_fx(frame, fx)
             self.show_frame(frame, width, height)
             if self.recording:
                 self.status.set(f'ЗАПИСЬ {started - self.record_start:.1f} с | Стоп → MP4')

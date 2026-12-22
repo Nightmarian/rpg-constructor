@@ -12,7 +12,7 @@ FIT_NAMES = {'auto': 'Авто', 'fit': 'Вписать целиком', 'cover'
 COLOR_NAMES = [('text', 'Текст'), ('text_hover', 'Текст выбранной кнопки'), ('button', 'Кнопка'), ('button_hover', 'Выбранная кнопка'), ('border', 'Рамка'), ('disabled', 'Недоступная кнопка')]
 IMAGES = [('Картинки', '*.png *.webp *.jpg *.jpeg *.bmp *.gif'), ('Все файлы', '*.*')]
 SOUNDS = [('Звуки', '*.wav *.ogg *.mp3'), ('Все файлы', '*.*')]
-SAMPLE_SLOTS = [dict(title='1. Комната', sub='19.12.2026 14:03', thumb=None, enabled=True, empty=False, chosen=True)] + [dict(title='%d. Пусто' % n, sub='', thumb=None, enabled=True, empty=True) for n in range(2, 7)]
+SAMPLE_SLOTS = [dict(number=1, title='1. Комната', sub='19.12.2026 14:03', thumb=None, enabled=True, empty=False, chosen=True)] + [dict(number=n, title='%d. Пусто' % n, sub='', thumb=None, enabled=True, empty=True) for n in range(2, 7)]
 
 
 def ranged(lo, hi, integer=False):
@@ -39,7 +39,7 @@ def open_editor(a):
     out_w, out_h = a.project['output_size']
     pw = 680
     ph = round(pw * out_h / out_w)
-    state = dict(screen='title', index=0, drag=False, photo=None, job=None, items=[])
+    state = dict(screen='title', sel=0, mode=None, photo=None, job=None, items=[])
     loading = [False]
 
     footer = ttk.Frame(win, padding=8)
@@ -49,7 +49,7 @@ def open_editor(a):
     book = ttk.Notebook(win)
     book.pack(side='left', fill='both', expand=True, padx=8, pady=8)
     tabs = {}
-    for tab_key, tab_name in (('main', 'Общее'), ('style', 'Фон и кнопки'), ('text', 'Текст'), ('sound', 'Звук и музыка'), ('cursor', 'Курсор'), ('button', 'Выбранная кнопка')):
+    for tab_key, tab_name in (('main', 'Общее'), ('style', 'Фон и кнопки'), ('text', 'Текст'), ('sound', 'Звук и музыка'), ('cursor', 'Курсор'), ('button', 'Элементы')):
         frame = ttk.Frame(book, padding=6)
         book.add(frame, text=tab_name)
         tabs[tab_key] = frame
@@ -63,29 +63,58 @@ def open_editor(a):
     canvas = tk.Canvas(left, width=pw, height=ph, bg='#161a22', highlightthickness=1)
     canvas.pack()
     shot = canvas.create_image(0, 0, anchor='nw')
-    hint = ttk.Label(left, text='Нажмите на кнопку в превью, чтобы выбрать. Перетащите мышью, чтобы переместить. Точные значения справа.', wraplength=pw, justify='left')
+    hint = ttk.Label(left, text='Нажмите на элемент в превью, чтобы выбрать. Перетащите мышью, чтобы переместить; за угол кнопки — изменить размер; стрелки — подвинуть.', wraplength=pw, justify='left')
     hint.pack(anchor='w', pady=6)
 
     def touch():
         a.dirty = True
-        if state['job'] is not None:
-            win.after_cancel(state['job'])
-        state['job'] = win.after(60, redraw)
+        if state['job'] is None:
+            state['job'] = win.after_idle(redraw)
 
-    def button():
+    def elements():
         screen = state['screen']
         if screen not in ('title', 'pause'):
-            return None
-        items = cfg['screens'][screen]
-        return items[state['index']] if 0 <= state['index'] < len(items) else None
+            return []
+        result = [dict(kind='heading', ref=cfg['title'])]
+        result += [dict(kind='button', ref=b) for b in cfg['screens'][screen]]
+        result += [dict(kind='label', ref=item) for item in cfg['labels'][screen]]
+        return result
+
+    def current():
+        items = elements()
+        return items[state['sel']] if 0 <= state['sel'] < len(items) else None
+
+    def heading_text():
+        return cfg['title']['text'] if state['screen'] == 'title' else cfg['pause_title']
+
+    def element_name(el):
+        if el['kind'] == 'heading':
+            return 'Название игры' if state['screen'] == 'title' else 'Заголовок паузы'
+        if el['kind'] == 'button':
+            return 'Кнопка: ' + el['ref']['text']
+        return 'Текст: ' + el['ref']['text'].replace('\n', ' ')[:28]
+
+    def element_rect(el):
+        size = (pw, ph)
+        if el['kind'] == 'heading':
+            return view.heading_rect(dict(text=heading_text(), x=cfg['title']['x'], y=cfg['title']['y'], size=cfg['title']['size'] if state['screen'] == 'title' else max(16, round(cfg['title']['size'] * 0.75))), size)
+        if el['kind'] == 'button':
+            return view.rects([el['ref']], size)[0]
+        return view.label_rect(el['ref'], size)
 
     def redraw():
         state['job'] = None
         screen = state['screen']
         items = view.items(screen, SAMPLE_SLOTS if screen == 'slots' else None, everything=True)
         state['items'] = items
-        index = min(state['index'], len(items) - 1) if screen in ('title', 'pause') else 0
-        image = view.render(items, index, (pw, ph), screen != 'pause', view.heading(screen), '')
+        el = current()
+        index = -1
+        if el is not None and el['kind'] == 'button':
+            index = next((i for i, b in enumerate(cfg['screens'][screen]) if b is el['ref']), -1)
+        elif screen not in ('title', 'pause'):
+            index = 0
+        labels = view.visible_labels(screen) if screen in ('title', 'pause') else None
+        image = view.render(items, index, (pw, ph), screen != 'pause', view.heading(screen), '', True, labels)
         if screen == 'pause':
             base = Image.new('RGBA', (pw, ph), (74, 88, 112, 255))
             base.alpha_composite(image)
@@ -95,8 +124,19 @@ def open_editor(a):
             cursor_image, hot = sprite
             image = image.copy()
             composite(image, cursor_image, round(pw * 0.62) - hot[0], round(ph * 0.5) - hot[1])
-        state['photo'] = ImageTk.PhotoImage(image.convert('RGB'))
-        canvas.itemconfig(shot, image=state['photo'])
+        rgb_image = image.convert('RGB')
+        if state['photo'] is None:
+            state['photo'] = ImageTk.PhotoImage(rgb_image)
+            canvas.itemconfig(shot, image=state['photo'])
+        else:
+            state['photo'].paste(rgb_image)
+        canvas.delete('sel')
+        if el is not None:
+            l, t, r, b = element_rect(el)
+            canvas.create_rectangle(l - 2, t - 2, r + 2, b + 2, outline='#ffd35e', width=2, dash=(4, 3), tags='sel')
+            if el['kind'] == 'button':
+                for hx, hy in ((l, t), (r, t), (l, b), (r, b)):
+                    canvas.create_rectangle(hx - 5, hy - 5, hx + 5, hy + 5, fill='#ffd35e', outline='#202020', tags='sel')
 
     def entry(parent, label, get, set_, cast=str, width=24):
         row = ttk.Frame(parent)
@@ -197,6 +237,18 @@ def open_editor(a):
     entry(box, 'Размер текста кнопок', lambda: cfg['font_size'], put(cfg, 'font_size'), ranged(6, 200, True))
     entry(box, 'Затемнение при паузе, %', lambda: round(cfg['pause_dim'] * 100), lambda v: cfg.__setitem__('pause_dim', v / 100), ranged(0, 100))
 
+    box = section('Переход при запуске игры', 'main')
+    effect_names = {'none': 'Нет', 'fade': 'Затемнение', 'flash': 'Белая вспышка', 'noise': 'Помехи (телевизор)'}
+    row = ttk.Frame(box)
+    row.pack(fill='x', pady=2)
+    ttk.Label(row, text='Эффект', width=28).pack(side='left')
+    effect_var = tk.StringVar(value=effect_names.get(cfg['transition']['effect'], 'Затемнение'))
+    ttk.Combobox(row, textvariable=effect_var, values=list(effect_names.values()), state='readonly', width=22).pack(side='left')
+    effect_var.trace_add('write', lambda *_: (cfg['transition'].__setitem__('effect', next((k for k, v in effect_names.items() if v == effect_var.get()), 'fade')), touch()))
+    entry(box, 'Длительность, сек', lambda: cfg['transition']['duration'], put(cfg['transition'], 'duration'), ranged(0, 10))
+    color(box, 'Цвет затемнения', lambda: cfg['transition']['color'], put(cfg['transition'], 'color'))
+    ttk.Label(box, text='Эффект играет при новой игре и при загрузке сохранения: экран гаснет, игра подменяется, затем проявляется.', wraplength=430, justify='left').pack(anchor='w', pady=4)
+
     box = section('Фон главного меню', 'style')
     pick(box, 'Картинка', lambda: cfg['background']['file'], put(cfg['background'], 'file'), IMAGES)
     color(box, 'Цвет фона', lambda: cfg['background']['color'], put(cfg['background'], 'color'))
@@ -245,143 +297,303 @@ def open_editor(a):
     entry(box, 'Точка клика Y', lambda: cfg['cursor']['hotspot'][1], lambda v: cfg['cursor']['hotspot'].__setitem__(1, v), ranged(-2000, 2000, True))
     entry(box, 'Масштаб', lambda: cfg['cursor']['scale'], put(cfg['cursor'], 'scale'), ranged(0.1, 8))
 
-    selected_box = section('Выбранная кнопка', 'button')
-    note = ttk.Label(selected_box, text='', wraplength=420, justify='left')
+    box = section('Элементы экрана', 'button')
+    note = ttk.Label(box, text='', wraplength=430, justify='left')
     note.pack(anchor='w')
-    fields = ttk.Frame(selected_box)
-    fields.pack(fill='x')
-    name = tk.StringVar()
-    pos = dict(x=tk.StringVar(), y=tk.StringVar(), w=tk.StringVar(), h=tk.StringVar())
-    image_var = tk.StringVar()
-    hover_var = tk.StringVar()
+    list_frame = ttk.Frame(box)
+    list_frame.pack(fill='x')
+    lb = tk.Listbox(list_frame, height=9, exportselection=False, activestyle='none')
+    lb.pack(fill='x', pady=4)
+    actions = ttk.Frame(box)
+    actions.pack(fill='x', pady=2)
+    form = ttk.LabelFrame(box, text='Свойства', padding=6)
+    form.pack(fill='x', pady=6)
+    rows = {}
+    vars_ = {key: tk.StringVar() for key in ('text', 'x', 'y', 'w', 'h', 'size', 'image', 'image_hover')}
     visible_var = tk.BooleanVar(value=True)
+    color_image = tk.PhotoImage(width=60, height=16)
+    keep.append(color_image)
+    guard = [False]
 
-    def set_button(key, value):
-        item = button()
-        if item is not None and not loading[0]:
-            item[key] = value
-            touch()
+    def get_field(key):
+        el = current()
+        ref = el['ref']
+        if key == 'text':
+            value = heading_text() if el['kind'] == 'heading' else ref['text']
+            return value.replace('\n', '\\n')
+        if key in ('x', 'y', 'w', 'h'):
+            return str(round(ref[key] * 100, 1))
+        return str(ref.get(key, ''))
 
-    def line(label, var, cast, key, scale=None):
-        row = ttk.Frame(fields)
-        row.pack(fill='x', pady=2)
-        ttk.Label(row, text=label, width=28).pack(side='left')
-        ttk.Entry(row, textvariable=var, width=24).pack(side='left')
+    def set_field(key, value):
+        el = current()
+        if el is None or loading[0]:
+            return
+        ref = el['ref']
+        if key == 'text':
+            value = value.replace('\\n', '\n')
+            if el['kind'] == 'heading':
+                if state['screen'] == 'title':
+                    ref['text'] = value
+                else:
+                    cfg['pause_title'] = value
+            else:
+                ref['text'] = value
+            refresh_list(False)
+        else:
+            ref[key] = value
+        touch()
+
+    def form_row(key, label, cast=None, scale=None, browse=False):
+        row = ttk.Frame(form)
+        ttk.Label(row, text=label, width=26).pack(side='left')
+        var = vars_[key]
+        ttk.Entry(row, textvariable=var, width=22, state='readonly' if browse else 'normal').pack(side='left')
+        if browse:
+            def choose():
+                path = filedialog.askopenfilename(parent=win, filetypes=IMAGES)
+                if path:
+                    var.set(path)
+            ttk.Button(row, text='…', width=3, command=choose).pack(side='left', padx=2)
+            ttk.Button(row, text='✕', width=3, command=lambda: var.set('')).pack(side='left')
 
         def write(*_):
             if loading[0]:
                 return
             try:
-                value = cast(var.get())
+                value = cast(var.get()) if cast else var.get()
             except (ValueError, TypeError):
                 return
-            set_button(key, value / scale if scale else value)
-        var.trace_add('write', write)
-
-    line('Текст', name, lambda s: s[:60], 'text')
-    line('Центр X, %', pos['x'], ranged(-50, 150), 'x', 100)
-    line('Центр Y, %', pos['y'], ranged(-50, 150), 'y', 100)
-    line('Ширина, % экрана', pos['w'], ranged(2, 200), 'w', 100)
-    line('Высота, % экрана', pos['h'], ranged(2, 200), 'h', 100)
-
-    def file_line(label, var, key):
-        row = ttk.Frame(fields)
-        row.pack(fill='x', pady=2)
-        ttk.Label(row, text=label, width=28).pack(side='left')
-        ttk.Entry(row, textvariable=var, width=18, state='readonly').pack(side='left')
-
-        def choose():
-            path = filedialog.askopenfilename(parent=win, filetypes=IMAGES)
-            if path:
-                var.set(path)
-        ttk.Button(row, text='…', width=3, command=choose).pack(side='left', padx=2)
-        ttk.Button(row, text='✕', width=3, command=lambda: var.set('')).pack(side='left')
-
-        def write(*_):
-            if not loading[0]:
+            if browse:
                 view.clear()
-                set_button(key, var.get())
+            set_field(key, value / scale if scale else value)
         var.trace_add('write', write)
+        rows[key] = row
 
-    file_line('Картинка кнопки', image_var, 'image')
-    file_line('Картинка при наведении', hover_var, 'image_hover')
-    visible_row = ttk.Checkbutton(fields, text='Показывать кнопку в игре', variable=visible_var)
-    visible_row.pack(anchor='w', pady=2)
-    visible_var.trace_add('write', lambda *_: set_button('visible', bool(visible_var.get())))
+    form_row('text', 'Текст (\\n — новая строка)')
+    form_row('x', 'Центр X, %', ranged(-50, 150), 100)
+    form_row('y', 'Центр Y, %', ranged(-50, 150), 100)
+    form_row('w', 'Ширина, % экрана', ranged(2, 200), 100)
+    form_row('h', 'Высота, % экрана', ranged(2, 200), 100)
+    form_row('size', 'Размер текста', ranged(6, 400, True))
+    form_row('image', 'Картинка кнопки', browse=True)
+    form_row('image_hover', 'Картинка при наведении', browse=True)
+    color_row = ttk.Frame(form)
+    ttk.Label(color_row, text='Цвет текста', width=26).pack(side='left')
 
-    def load_button():
-        item = button()
+    def choose_text_color():
+        el = current()
+        if el is None:
+            return
+        picked = colorchooser.askcolor(color=el['ref']['color'], parent=win)
+        if picked and picked[1]:
+            el['ref']['color'] = picked[1]
+            paint_color()
+            touch()
+    color_button = ttk.Button(color_row, image=color_image, text='', compound='left', width=14, command=choose_text_color)
+    color_button.pack(side='left')
+    rows['color'] = color_row
+    visible_row = ttk.Checkbutton(form, text='Показывать в игре', variable=visible_var)
+    rows['visible'] = visible_row
+
+    def paint_color():
+        el = current()
+        if el is not None and 'color' in el['ref']:
+            try:
+                color_image.put(el['ref']['color'], to=(0, 0, 60, 16))
+            except tk.TclError:
+                pass
+            color_button.config(text=el['ref']['color'])
+
+    def on_visible(*_):
+        el = current()
+        if el is not None and not loading[0]:
+            el['ref']['visible'] = bool(visible_var.get())
+            refresh_list(False)
+            touch()
+    visible_var.trace_add('write', on_visible)
+
+    ORDER = {'button': ('text', 'x', 'y', 'w', 'h', 'image', 'image_hover', 'visible'), 'label': ('text', 'x', 'y', 'size', 'color', 'visible'), 'heading': ('text', 'x', 'y', 'size', 'color', 'visible')}
+
+    def load_fields():
+        el = current()
+        for row in rows.values():
+            row.pack_forget()
+        if el is None:
+            note.config(text='В этом окне элементы расставляются автоматически, оформление берётся из общего стиля кнопок.' if state['screen'] not in ('title', 'pause') else '')
+            return
+        note.config(text='')
         loading[0] = True
         try:
-            if item is None:
-                note.config(text='В этом окне выбирать и двигать нечего: строки расставляются автоматически, оформление берётся из стиля кнопок.')
-                fields.pack_forget()
-            else:
-                note.config(text='')
-                fields.pack(fill='x', before=reset_btn)
-                name.set(item['text'])
-                for key in ('x', 'y', 'w', 'h'):
-                    pos[key].set(str(round(item[key] * 100, 1)))
-                image_var.set(item.get('image', ''))
-                hover_var.set(item.get('image_hover', ''))
-                visible_var.set(item.get('visible', True))
+            for key in ORDER[el['kind']]:
+                if key == 'visible':
+                    visible_var.set(bool(el['ref'].get('visible', True)))
+                elif key == 'color':
+                    paint_color()
+                else:
+                    vars_[key].set(get_field(key))
+                rows[key].pack(fill='x', pady=2, anchor='w')
         finally:
             loading[0] = False
+
+    def sync_fields():
+        el = current()
+        if el is None:
+            return
+        loading[0] = True
+        try:
+            for key in ('x', 'y', 'w', 'h'):
+                if key in ORDER[el['kind']] and vars_[key].get() != get_field(key):
+                    vars_[key].set(get_field(key))
+        finally:
+            loading[0] = False
+
+    def refresh_list(select=True):
+        guard[0] = True
+        try:
+            lb.delete(0, 'end')
+            for el in elements():
+                lb.insert('end', ('[x] ' if el['ref'].get('visible', True) else '[  ] ') + element_name(el))
+            if lb.size() and 0 <= state['sel'] < lb.size():
+                lb.selection_clear(0, 'end')
+                lb.selection_set(state['sel'])
+        finally:
+            guard[0] = False
+
+    def select(index):
+        state['sel'] = index
+        refresh_list()
+        load_fields()
+        redraw()
+
+    def on_list(event):
+        if guard[0]:
+            return
+        picked = lb.curselection()
+        if picked:
+            select(picked[0])
+    lb.bind('<<ListboxSelect>>', on_list)
+
+    def toggle_visible():
+        el = current()
+        if el is None:
+            return
+        el['ref']['visible'] = not el['ref'].get('visible', True)
+        refresh_list()
+        load_fields()
+        touch()
+
+    def add_label():
+        screen = state['screen']
+        if screen not in ('title', 'pause'):
+            return
+        cfg['labels'][screen].append(dict(text='Новый текст', x=0.5, y=0.9, size=24, color='#ffffff', visible=True))
+        select(len(elements()) - 1)
+        a.dirty = True
+
+    def delete_label():
+        el = current()
+        if el is None or el['kind'] != 'label':
+            messagebox.showinfo('Удаление', 'Удалять можно только добавленные тексты. Кнопки и название можно скрыть.', parent=win)
+            return
+        cfg['labels'][state['screen']].remove(el['ref'])
+        state['sel'] = max(0, state['sel'] - 1)
+        a.dirty = True
+        refresh_list()
+        load_fields()
+        redraw()
 
     def reset_screen():
         screen = state['screen']
         if screen not in ('title', 'pause'):
             return
-        if messagebox.askyesno('Сброс', 'Вернуть кнопки этого экрана к начальным (текст и положение)?', parent=win):
+        if messagebox.askyesno('Сброс', 'Вернуть кнопки этого экрана к начальным (текст, положение, видимость)?', parent=win):
             cfg['screens'][screen] = stack(screen)
-            state['index'] = 0
+            state['sel'] = 0
             a.dirty = True
-            load_button()
+            refresh_list()
+            load_fields()
             redraw()
-    reset_btn = ttk.Button(selected_box, text='Сбросить кнопки этого экрана', command=reset_screen)
-    reset_btn.pack(anchor='w', pady=6)
+    ttk.Button(actions, text='Показать / скрыть', command=toggle_visible).pack(side='left', padx=2)
+    ttk.Button(actions, text='Добавить текст', command=add_label).pack(side='left', padx=2)
+    ttk.Button(actions, text='Удалить текст', command=delete_label).pack(side='left', padx=2)
+    ttk.Button(actions, text='Сбросить кнопки', command=reset_screen).pack(side='left', padx=2)
 
     def change_screen(*_):
         state['screen'] = next((k for k, v in SCREENS.items() if v == screen_var.get()), 'title')
-        state['index'] = 0
-        load_button()
+        state['sel'] = 0
+        refresh_list()
+        load_fields()
         redraw()
     combo.bind('<<ComboboxSelected>>', change_screen)
 
+    def handle_hit(x, y):
+        el = current()
+        if el is None or el['kind'] != 'button':
+            return False
+        l, t, r, b = element_rect(el)
+        return any(abs(x - hx) <= 8 and abs(y - hy) <= 8 for hx, hy in ((l, t), (r, t), (l, b), (r, b)))
+
     def press(event):
-        items = state['items']
-        index = view.hit(items, (event.x, event.y), (pw, ph))
-        if index is not None and state['screen'] in ('title', 'pause'):
-            state['index'] = index
-            state['drag'] = True
-            book.select(tabs['button'])
-            load_button()
-            redraw()
+        canvas.focus_set()
+        state['mode'] = None
+        if state['screen'] not in ('title', 'pause'):
+            return
+        if handle_hit(event.x, event.y):
+            state['mode'] = ('resize',)
+            return
+        items = elements()
+        for i in range(len(items) - 1, -1, -1):
+            l, t, r, b = items[i]['rect'] if 'rect' in items[i] else element_rect(items[i])
+            if l - 3 <= event.x <= r + 3 and t - 3 <= event.y <= b + 3:
+                book.select(tabs['button'])
+                select(i)
+                state['mode'] = ('move', event.x - (l + r) / 2, event.y - (t + b) / 2)
+                return
 
     def drag(event):
-        item = button()
-        if not state['drag'] or item is None:
+        mode = state['mode']
+        el = current()
+        if not mode or el is None:
             return
-        x = min(1.0, max(0.0, event.x / pw))
-        y = min(1.0, max(0.0, event.y / ph))
-        if abs(x - 0.5) < 0.012:
-            x = 0.5
-        item['x'] = round(x, 4)
-        item['y'] = round(y, 4)
-        loading[0] = True
-        pos['x'].set(str(round(x * 100, 1)))
-        pos['y'].set(str(round(y * 100, 1)))
-        loading[0] = False
+        ref = el['ref']
+        if mode[0] == 'move':
+            x = (event.x - mode[1]) / pw
+            y = (event.y - mode[2]) / ph
+            if event.state & 0x4:
+                x = round(x * 20) / 20
+                y = round(y * 20) / 20
+            ref['x'] = round(min(1.0, max(0.0, x)), 4)
+            ref['y'] = round(min(1.0, max(0.0, y)), 4)
+        elif mode[0] == 'resize' and el['kind'] == 'button':
+            ref['w'] = round(min(2.0, max(0.03, 2 * abs(event.x - ref['x'] * pw) / pw)), 4)
+            ref['h'] = round(min(2.0, max(0.03, 2 * abs(event.y - ref['y'] * ph) / ph)), 4)
+        sync_fields()
         touch()
 
     def release(event):
-        state['drag'] = False
+        state['mode'] = None
+
+    def nudge(dx, dy, event):
+        el = current()
+        if el is None:
+            return 'break'
+        step = 0.01 if event.state & 1 else 0.002
+        ref = el['ref']
+        ref['x'] = round(min(1.0, max(0.0, ref['x'] + dx * step)), 4)
+        ref['y'] = round(min(1.0, max(0.0, ref['y'] + dy * step)), 4)
+        sync_fields()
+        touch()
+        return 'break'
     canvas.bind('<Button-1>', press)
     canvas.bind('<B1-Motion>', drag)
     canvas.bind('<ButtonRelease-1>', release)
+    for name_, dx_, dy_ in (('Left', -1, 0), ('Right', 1, 0), ('Up', 0, -1), ('Down', 0, 1)):
+        canvas.bind('<' + name_ + '>', lambda e, dx_=dx_, dy_=dy_: nudge(dx_, dy_, e))
 
     ttk.Button(footer, text='Закрыть', command=win.destroy).pack(side='right', padx=6)
-    ttk.Label(footer, text='Изменения применяются сразу. Не забудьте сохранить проект.').pack(side='left')
-    load_button()
+    ttk.Label(footer, text='Перетаскивайте элементы мышью (Ctrl — по сетке 5%), углы кнопки меняют размер, стрелки двигают. Изменения применяются сразу. Не забудьте сохранить проект.').pack(side='left')
+    refresh_list()
+    load_fields()
     redraw()
     wait(a, win)

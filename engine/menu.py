@@ -1,8 +1,12 @@
 import os
 import time
+from PIL import Image
 from engine.bindings import Bindings, ACTIONS, RESERVED
-from engine.menu_view import MenuView, SETTINGS_SCREENS
+from engine.menu_view import MenuView, SETTINGS_SCREENS, rgb
 from engine.saves import SLOTS
+
+PER_PAGE = 6
+PAGES = (SLOTS + PER_PAGE - 1) // PER_PAGE
 from project.menu_config import ensure
 
 _sounds = {}
@@ -18,7 +22,9 @@ def fps_text(value):
 
 def level(kind):
     base = LEVELS['master'] * LEVELS.get(kind, 1.0)
-    return base * base
+    if base <= 0:
+        return 0.0
+    return max(0.012, base ** 1.4)
 
 
 def mixer():
@@ -112,7 +118,7 @@ def clean_prefs(raw):
         prefs['master'] = max(0, min(100, int(raw['volume'])))
     for key in VOLUME_KEYS:
         if type(raw.get(key)) in (int, float):
-            prefs[key] = max(0, min(100, int(round(raw[key] / 5.0)) * 5))
+            prefs[key] = max(0, min(100, int(raw[key])))
     if type(raw.get('height')) is int and 0 <= raw['height'] <= 4320:
         prefs['height'] = raw['height']
     prefs['fps'] = raw.get('fps') is True
@@ -151,6 +157,8 @@ class Menu:
         self.bg_cache = None
         self.thumbs = [None] * SLOTS
         self.last_card = 1
+        self.page = 0
+        self.trans = None
         self.pending_delete = None
         self.prefs = clean_prefs(saves.settings())
         self.bindings = Bindings(self.prefs['keys'])
@@ -309,13 +317,15 @@ class Menu:
             return items
         if self.screen in SETTINGS_SCREENS:
             return self.view.items(self.screen, self.context())
+        start = self.page * PER_PAGE
         labels = []
-        for number, info in enumerate(self.infos, 1):
+        for number in range(start + 1, min(start + PER_PAGE, SLOTS) + 1):
+            info = self.infos[number - 1]
             if info:
                 when = time.strftime('%d.%m.%Y %H:%M', time.localtime(info.get('time', 0)))
-                labels.append(dict(title='%d. %s' % (number, info.get('where') or 'Сохранение'), sub=when, thumb=self.thumbs[number - 1], enabled=True, empty=False))
+                labels.append(dict(number=number, title='%d. %s' % (number, info.get('where') or 'Сохранение'), sub=when, thumb=self.thumbs[number - 1], enabled=True, empty=False))
             else:
-                labels.append(dict(title='%d. Пусто' % number, sub='', thumb=None, enabled=self.slot_mode == 'save', empty=True))
+                labels.append(dict(number=number, title='%d. Пусто' % number, sub='', thumb=None, enabled=self.slot_mode == 'save', empty=True))
         items = self.view.items('slots', labels)
         for item in items:
             if item['id'] == 'delete':
@@ -323,6 +333,10 @@ class Menu:
             elif item['id'] == 'slot_action':
                 item['text'] = 'Загрузить' if self.slot_mode == 'load' else 'Сохранить'
                 item['enabled'] = bool(self.infos[self.last_card - 1]) if self.slot_mode == 'load' else True
+            elif item['id'] == 'prev':
+                item['enabled'] = self.page > 0
+            elif item['id'] == 'next':
+                item['enabled'] = self.page < PAGES - 1
             elif item.get('kind') == 'card':
                 item['chosen'] = item['number'] == self.last_card
         return items
@@ -374,7 +388,58 @@ class Menu:
                     self.changed()
                 return
 
+    def begin(self, action):
+        fx = self.cfg.get('transition', {})
+        effect = fx.get('effect', 'fade')
+        duration = float(fx.get('duration', 1.0))
+        if effect == 'none' or duration < 0.05:
+            try:
+                action()
+            except Exception as exc:
+                self.notice = 'Не удалось загрузить: ' + str(exc)[:60]
+                self.changed()
+                return
+            self.close()
+            return
+        self.trans = dict(start=time.monotonic(), dur=duration, effect=effect, color=fx.get('color', '#000000'), action=action, done=False)
+        self.music_file = ''
+        music_stop()
+        self.changed()
+
+    def advance(self):
+        t = self.trans
+        if t is None:
+            return None
+        p = (time.monotonic() - t['start']) / t['dur']
+        if p >= 0.5 and not t['done']:
+            t['done'] = True
+            try:
+                t['action']()
+                self.close()
+            except Exception as exc:
+                self.notice = 'Не удалось загрузить: ' + str(exc)[:60]
+                self.changed()
+        if p >= 1.0:
+            self.trans = None
+            return None
+        alpha = p * 2 if p < 0.5 else (1 - p) * 2
+        return dict(effect=t['effect'], alpha=max(0.0, min(1.0, alpha)), color=t['color'])
+
+    def apply_fx(self, frame, fx):
+        frame = frame.convert('RGB')
+        alpha = fx['alpha']
+        if fx['effect'] == 'noise':
+            if not hasattr(self, 'noises'):
+                self.noises = [Image.effect_noise((192, 108), 90).convert('RGB') for _ in range(6)]
+            noise = self.noises[int(time.monotonic() * 24) % 6].resize(frame.size, Image.Resampling.NEAREST)
+            frame = Image.blend(frame, Image.new('RGB', frame.size, (0, 0, 0)), alpha * 0.5)
+            return Image.blend(frame, noise, min(1.0, alpha * 0.9))
+        color = (255, 255, 255) if fx['effect'] == 'flash' else rgb(fx['color'])
+        return Image.blend(frame, Image.new('RGB', frame.size, color), alpha)
+
     def hover(self, pos, size):
+        if self.trans is not None:
+            return
         items = self.items()
         index = self.view.hit(items, pos, size)
         if index is not None and self.screen == 'slots' and items[index].get('kind') == 'card':
@@ -389,7 +454,7 @@ class Menu:
     def slider_to(self, item, rect, x):
         parts = self.view.parts(item, rect)
         left, _, right, _ = parts['track']
-        value = round(max(0.0, min(1.0, (x - left) / max(1, right - left))) * 20) * 5
+        value = round(max(0.0, min(1.0, (x - left) / max(1, right - left))) * 100)
         self.set_volume(item['id'][4:], value)
 
     def set_volume(self, key, value, quiet=False):
@@ -404,6 +469,8 @@ class Menu:
             self.sound('click')
 
     def click(self, pos, size):
+        if self.trans is not None:
+            return
         items = self.items()
         self.capturing = None
         index = self.view.hit(items, pos, size)
@@ -450,6 +517,8 @@ class Menu:
         self.dragging = None
 
     def key(self, name):
+        if self.trans is not None:
+            return
         if self.capturing is not None:
             if name == 'Escape':
                 self.capturing = None
@@ -459,6 +528,10 @@ class Menu:
             self.step(name)
         elif self.screen == 'slots' and name == 'Delete':
             self.request_delete(self.last_card)
+        elif self.screen == 'slots' and name in ('page up', 'Prior'):
+            self.set_page(self.page - 1)
+        elif self.screen == 'slots' and name in ('page down', 'Next'):
+            self.set_page(self.page + 1)
         elif name in ('Up', 'w'):
             self.move(-1)
         elif name in ('Down', 's'):
@@ -474,6 +547,11 @@ class Menu:
         dx, dy = {'Up': (0, -1), 'w': (0, -1), 'Down': (0, 1), 's': (0, 1), 'Left': (-1, 0), 'a': (-1, 0), 'Right': (1, 0), 'd': (1, 0)}[name]
         items = self.items()
         cur = items[self.index]
+        if self.screen == 'slots' and dx and cur.get('kind') == 'card':
+            local = (cur['number'] - 1) % PER_PAGE
+            if (dx > 0 and local % 3 == 2 or dx < 0 and local % 3 == 0) and 0 <= self.page + dx < PAGES:
+                self.set_page(self.page + dx, (local // 3) * 3 + (0 if dx > 0 else 2))
+                return
         best = None
         for i, item in enumerate(items):
             if i == self.index or not item.get('enabled', True):
@@ -497,12 +575,35 @@ class Menu:
                 score = cross * 2 - along
                 if along < -0.01 and (best is None or score < best[0]):
                     best = (score, i)
+        if best is None and dx and self.screen == 'slots':
+            row = items[self.index].get('number')
+            if row and 0 <= self.page + dx < PAGES:
+                local = (row - 1) % PER_PAGE
+                col = 2 if dx < 0 else 0
+                self.set_page(self.page + dx, (local // 3) * 3 + col)
+            return
         if best is not None:
             self.index = best[1]
             self.notice = ''
             self.sound('hover')
             self.track()
             self.changed()
+
+    def set_page(self, page, local=None):
+        page = max(0, min(PAGES - 1, page))
+        if page == self.page and local is None:
+            return
+        self.page = page
+        self.sound('hover')
+        items = self.items()
+        pick = None
+        if local is not None and local < PER_PAGE and local < sum(1 for i in items if i.get('kind') == 'card') and items[local].get('enabled', True):
+            pick = local
+        if pick is None:
+            pick = next((i for i, item in enumerate(items) if item.get('kind') == 'card' and item.get('enabled', True)), self.first_enabled())
+        self.index = pick
+        self.track()
+        self.changed()
 
     def request_delete(self, number):
         if not self.infos[number - 1]:
@@ -539,7 +640,7 @@ class Menu:
         kind = item.get('kind', 'button')
         key = item['id']
         if kind == 'slider':
-            self.set_volume(key[4:], self.prefs[key[4:]] + 5 * direction)
+            self.set_volume(key[4:], self.prefs[key[4:]] + direction)
         elif kind == 'keys':
             if arrows:
                 self.slot = 0 if direction < 0 else 1
@@ -596,6 +697,7 @@ class Menu:
         self.slot_mode = mode
         self.screen = 'slots'
         self.notice = ''
+        self.page = max(0, min(PAGES - 1, (self.last_card - 1) // PER_PAGE))
         self.refresh()
         self.index = self.first_enabled()
         self.track()
@@ -607,14 +709,8 @@ class Menu:
             self.notice = 'Слот пуст'
             self.changed()
             return
-        try:
-            self.world.load_state(data['state'])
-        except Exception as exc:
-            self.notice = 'Не удалось загрузить: ' + str(exc)[:60]
-            self.changed()
-            return
         play_file(self.cfg['sounds'].get('load', ''), 'ui')
-        self.close()
+        self.begin(lambda: self.world.load_state(data['state']))
 
     def slot_do(self, number):
         self.sound('click')
@@ -631,6 +727,8 @@ class Menu:
         self.changed()
 
     def activate(self):
+        if self.trans is not None:
+            return
         items = self.items()
         if not items or not items[self.index].get('enabled', True):
             return
@@ -642,6 +740,12 @@ class Menu:
             return
         if key == 'delete':
             self.request_delete(self.last_card)
+            return
+        if key in ('prev', 'next'):
+            self.set_page(self.page + (1 if key == 'next' else -1))
+            if self.items()[self.index].get('kind') != 'card':
+                self.index = self.first_enabled()
+            self.changed()
             return
         if key == 'slot_action':
             self.slot_do(self.last_card)
@@ -660,8 +764,7 @@ class Menu:
             return
         self.sound('click')
         if key == 'new':
-            self.world.new_game()
-            self.close()
+            self.begin(self.world.new_game)
         elif key == 'continue':
             latest = self.saves.latest()
             if latest:
@@ -690,5 +793,8 @@ class Menu:
         if self.cache is None or self.cache[0] != key:
             items = self.items()
             heading = self.view.heading(self.screen, self.slot_mode)
-            self.cache = (key, self.view.render(items, self.index, size, self.opaque(), heading, self.notice, not flat))
+            if self.screen == 'slots' and heading:
+                heading['text'] += '  (стр. %d/%d)' % (self.page + 1, PAGES)
+            labels = self.view.visible_labels(self.screen) if self.screen in ('title', 'pause') else None
+            self.cache = (key, self.view.render(items, self.index, size, self.opaque(), heading, self.notice, not flat, labels))
         return self.cache[1]

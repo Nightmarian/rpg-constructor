@@ -12,8 +12,8 @@
         1920
       ],
       "spawn": [
-        837.1265233477941,
-        1349.0468582353687
+        725.8792643095414,
+        1530.8215986105397
       ],
       "blocked": [
         [
@@ -1155,10 +1155,11 @@
     "enabled": true,
     "title": {
       "text": "Комната",
-      "x": 0.5,
-      "y": 0.2,
-      "size": 64,
-      "color": "#ffffff"
+      "x": 0.4941,
+      "y": 0.1271,
+      "size": 100,
+      "color": "#ffffff",
+      "visible": true
     },
     "pause_title": "Пауза",
     "background": {
@@ -1173,7 +1174,7 @@
       "text_hover": "#ffffff",
       "button": "#2b3342",
       "button_hover": "#9282ff",
-      "border": "#6a7a99",
+      "border": "#ffffff",
       "disabled": "#7b8394"
     },
     "button_style": {
@@ -1202,9 +1203,9 @@
           "id": "new",
           "text": "Новая игра",
           "x": 0.175,
-          "y": 0.4588,
-          "w": 0.3,
-          "h": 0.085,
+          "y": 0.4471,
+          "w": 0.2971,
+          "h": 0.0801,
           "image": "",
           "image_hover": "",
           "visible": true
@@ -1245,10 +1246,10 @@
         {
           "id": "exit",
           "text": "Выход",
-          "x": 0.7765,
-          "y": 0.8729,
-          "w": 0.3,
-          "h": 0.085,
+          "x": 0.8868,
+          "y": 0.9082,
+          "w": 0.1501,
+          "h": 0.0799,
           "image": "",
           "image_hover": "",
           "visible": true
@@ -1325,6 +1326,31 @@
     },
     "font": "D:/Фотошопные дела/Мини модельки/Комната/FOT-AokaneStd-EB-Cyr.otf",
     "music": "D:/Фотошопные дела/Мини модельки/Комната/Zapad-81_-_Tak_i_nado_instrumental_(Zvyki.com).mp3",
-    "music_pause": ""
+    "music_pause": "",
+    "text_style": {
+      "outline": 2.0,
+      "outline_color": "#000000",
+      "shadow": 0.0,
+      "shadow_blur": 0,
+      "shadow_color": "#000000",
+      "shadow_opacity": 0.6
+    },
+    "title_style": {
+      "outline": 4.0,
+      "outline_color": "#000000",
+      "shadow": 0,
+      "shadow_blur": 0,
+      "shadow_color": "#000000",
+      "shadow_opacity": 0.6
+    },
+    "labels": {
+      "title": [],
+      "pause": []
+    },
+    "transition": {
+      "effect": "noise",
+      "duration": 3.0,
+      "color": "#000000"
+    }
   }
 }

@@ -6,7 +6,7 @@ import sys
 import time
 from pathlib import Path
 
-SLOTS = 6
+SLOTS = 30
 
 
 def base_folder(root):

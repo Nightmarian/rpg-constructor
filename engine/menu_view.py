@@ -2,6 +2,8 @@ import os
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, ImageSequence
 from engine.text import path as font_path
 from project.menu_config import ensure, SLOT_COUNT
+
+PER_PAGE = 6
 from engine.bindings import ACTIONS, Bindings
 
 SETTINGS_SCREENS = ('settings', 'audio', 'video', 'keys')
@@ -165,13 +167,12 @@ class MenuView:
             return result
         if screen in SETTINGS_SCREENS:
             return self.settings_items(screen, labels or sample_context())
-        labels = labels or [dict(title='%d. Пусто' % (i + 1), sub='', thumb=None, enabled=True, empty=True) for i in range(SLOT_COUNT)]
+        labels = labels or [dict(number=i + 1, title='%d. Пусто' % (i + 1), sub='', thumb=None, enabled=True, empty=True) for i in range(PER_PAGE)]
         result = []
-        for i in range(SLOT_COUNT):
-            d = labels[i]
-            result.append(dict(id='slot:%d' % (i + 1), kind='card', number=i + 1, text=d['title'], sub=d['sub'], thumb=d['thumb'], empty=d['empty'], chosen=d.get('chosen', False), x=(0.2, 0.5, 0.8)[i % 3], y=(0.31, 0.69)[i // 3], w=0.29, h=0.35, image='', image_hover='', enabled=d['enabled']))
-        for key, text, x in (('slot_action', 'Загрузить', 0.2), ('delete', 'Удалить', 0.5), ('back', 'Назад', 0.8)):
-            result.append(dict(id=key, kind='button', text=text, x=x, y=0.945, w=0.27, h=0.06, image='', image_hover='', enabled=True))
+        for i, d in enumerate(labels[:PER_PAGE]):
+            result.append(dict(id='slot:%d' % d['number'], kind='card', number=d['number'], text=d['title'], sub=d['sub'], thumb=d['thumb'], empty=d['empty'], chosen=d.get('chosen', False), x=(0.2, 0.5, 0.8)[i % 3], y=(0.31, 0.69)[i // 3], w=0.29, h=0.35, image='', image_hover='', enabled=d['enabled']))
+        for key, text, x, w in (('prev', '<', 0.07, 0.09), ('slot_action', 'Загрузить', 0.27, 0.24), ('delete', 'Удалить', 0.52, 0.22), ('back', 'Назад', 0.76, 0.2), ('next', '>', 0.93, 0.09)):
+            result.append(dict(id=key, kind='button', text=text, x=x, y=0.945, w=w, h=0.06, image='', image_hover='', enabled=True))
         return result
 
     def row(self, kind, key, text, y, w=0.72, h=0.085, **extra):
@@ -224,6 +225,8 @@ class MenuView:
     def heading(self, screen, slot_mode='load'):
         cfg = self.cfg
         title = cfg['title']
+        if screen in ('title', 'pause') and not title.get('visible', True):
+            return None
         if screen == 'title':
             return dict(text=title['text'], x=title['x'], y=title['y'], size=title['size'], color=title['color'])
         if screen == 'pause':
@@ -231,6 +234,24 @@ class MenuView:
         if screen in SETTINGS_SCREENS:
             return dict(text=SETTINGS_TITLES[screen], x=0.5, y=0.1, size=max(16, round(title['size'] * 0.6)), color=title['color'])
         return dict(text='Загрузка' if slot_mode == 'load' else 'Сохранение', x=0.5, y=0.07, size=max(16, round(title['size'] * 0.6)), color=title['color'])
+
+    def visible_labels(self, screen):
+        return [item for item in self.cfg['labels'].get(screen, []) if item.get('visible', True)]
+
+    def text_rect(self, text, center, size):
+        font = self.font(max(8, size))
+        box = ImageDraw.Draw(Image.new('L', (1, 1))).textbbox((0, 0), text, font=font)
+        w = box[2] - box[0]
+        h = box[3] - box[1]
+        return (round(center[0] - w / 2), round(center[1] - h / 2), round(center[0] + w / 2), round(center[1] + h / 2))
+
+    def heading_rect(self, heading, size):
+        if not heading:
+            return None
+        return self.text_rect(heading['text'] or ' ', (heading['x'] * size[0], heading['y'] * size[1]), round(heading['size'] * size[0] / 960))
+
+    def label_rect(self, item, size):
+        return self.text_rect(item['text'] or ' ', (item['x'] * size[0], item['y'] * size[1]), round(item['size'] * size[0] / 960))
 
     def rects(self, items, size):
         w, h = size
@@ -409,7 +430,7 @@ class MenuView:
         if item.get('sub'):
             self.left_text(draw, item['sub'], (l + pad, y + line, r - pad, y + 2 * line), max(8, round(size * 0.9)), color, 'left')
 
-    def render(self, items, index, size, opaque=True, heading=None, notice='', backdrop=True):
+    def render(self, items, index, size, opaque=True, heading=None, notice='', backdrop=True, labels=None):
         cfg = self.cfg
         w, h = size
         scale = w / 960
@@ -427,6 +448,8 @@ class MenuView:
         self.scale = scale
         if heading and heading.get('text'):
             self.text_at(draw, heading['text'], (heading['x'] * w, heading['y'] * h), max(8, round(heading['size'] * scale)), rgb(heading['color']) + (255,), style='title')
+        for item in labels or []:
+            self.text_at(draw, item['text'], (item['x'] * w, item['y'] * h), max(8, round(item['size'] * scale)), rgb(item['color']) + (255,), style='text')
         radius = round(style['radius'] * scale)
         border = round(style['border'] * scale)
         if style['border'] > 0:

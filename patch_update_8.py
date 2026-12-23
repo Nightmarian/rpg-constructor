@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Обновление 6: громкость в децибелах, тишина только на нуле.
-Запуск: python patch_update_6.py (из корня проекта, рядом с main.py).
+"""Обновление 8: громкость видео не зависит от общей.
+Запуск: python patch_update_8.py (из корня проекта, рядом с main.py).
 
 Каждая правка проверяется отдельно. Если место правки не найдено, эта правка пропускается
 и выводится сообщение; остальные применяются. Старые файлы сохраняются в _backup/.
@@ -11,11 +11,11 @@ import shutil
 from datetime import datetime
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-BACKUP = os.path.join(ROOT, "_backup", datetime.now().strftime("%Y%m%d-%H%M%S") + "_update6")
+BACKUP = os.path.join(ROOT, "_backup", datetime.now().strftime("%Y%m%d-%H%M%S") + "_update8")
 
 NEW_FILES = {}
 
-GROUPS = {'engine/menu.py': [{'name': 'громкость в децибелах: тишина только на нуле', 'marker': 'MASTER_RANGE_DB = 20', 'ops': [('exact', "def level(kind):\n    base = LEVELS['master'] * LEVELS.get(kind, 1.0)\n    if base <= 0:\n        return 0.0\n    return base ** VOLUME_CURVE\n", "MASTER_RANGE_DB = 20\nPART_RANGE_DB = 30\n\n\ndef db_gain(value, span):\n    value = max(0.0, min(1.0, value))\n    if value <= 0:\n        return 0.0\n    return 10 ** ((value - 1) * span / 20)\n\n\ndef level(kind):\n    return db_gain(LEVELS['master'], MASTER_RANGE_DB) * db_gain(LEVELS.get(kind, 1.0), PART_RANGE_DB)\n")]}], 'engine/video_player.py': [{'name': 'видео: громкость VLC не округляется до нуля (1/2)', 'marker': 'max(1, int(round(volume * 100)))', 'ops': [('exact', "            player.audio_set_volume(int(round(level('video') * 100)))\n", "            volume = level('video')\n            player.audio_set_volume(max(1, int(round(volume * 100))) if volume > 0 else 0)\n")]}, {'name': 'видео: громкость VLC не округляется до нуля (2/2)', 'marker': 'max(1, int(round(volume_now * 100)))', 'ops': [('exact', "        target = int(round(level('video') * 100))\n", "        volume_now = level('video')\n        target = max(1, int(round(volume_now * 100))) if volume_now > 0 else 0\n")]}]}
+GROUPS = {'engine/menu.py': [{'name': 'громкость видео не зависит от общей', 'marker': "if kind == 'video':", 'ops': [('exact', "def level(kind):\n    return db_gain(LEVELS['master'], MASTER_RANGE_DB) * db_gain(LEVELS.get(kind, 1.0), PART_RANGE_DB)\n", "def level(kind):\n    if kind == 'video':\n        return db_gain(LEVELS.get('video', 1.0), PART_RANGE_DB)\n    return db_gain(LEVELS['master'], MASTER_RANGE_DB) * db_gain(LEVELS.get(kind, 1.0), PART_RANGE_DB)\n")]}], 'engine/menu_view.py': [{'name': 'подпись «Видео (отдельно)»', 'marker': "('video', 'Видео (отдельно)')", 'ops': [('exact', "('video', 'Видео')", "('video', 'Видео (отдельно)')")]}]}
 
 
 def find_one(lines, stripped):

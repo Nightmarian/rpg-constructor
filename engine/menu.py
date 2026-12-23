@@ -33,6 +33,8 @@ def db_gain(value, span):
 
 
 def level(kind):
+    if kind == 'video':
+        return db_gain(LEVELS.get('video', 1.0), PART_RANGE_DB)
     return db_gain(LEVELS['master'], MASTER_RANGE_DB) * db_gain(LEVELS.get(kind, 1.0), PART_RANGE_DB)
 
 
@@ -84,8 +86,14 @@ def play_file(file, kind='ui', gain=1.0):
     if not file or not os.path.isfile(file):
         return
     try:
-        sound = load_sound(file)
         volume = level(kind) * gain
+        try:
+            from engine.audio import play_sfx
+            if play_sfx(file, volume):
+                return
+        except Exception:
+            pass
+        sound = load_sound(file)
         sound.set_volume(volume)
         sound.play()
         return

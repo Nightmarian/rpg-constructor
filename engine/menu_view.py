@@ -8,7 +8,7 @@ from engine.bindings import ACTIONS, Bindings
 
 SETTINGS_SCREENS = ('settings', 'audio', 'video', 'keys')
 SETTINGS_TITLES = {'settings': 'Настройки', 'audio': 'Звук', 'video': 'Экран', 'keys': 'Управление'}
-VOLUME_ROWS = [('master', 'Общая громкость'), ('music', 'Музыка'), ('sfx', 'Звуки событий'), ('ui', 'Интерфейс (меню)'), ('video', 'Видео')]
+VOLUME_ROWS = [('master', 'Общая громкость'), ('music', 'Музыка'), ('sfx', 'Звуки событий'), ('ui', 'Интерфейс (меню)'), ('video', 'Видео (отдельно)')]
 
 
 def sample_context():

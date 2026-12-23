@@ -1,1 +1,1 @@
-{"master": 39, "music": 1, "sfx": 2, "ui": 5, "video": 92, "height": 1200, "fps": false, "fps_limit": 0, "keys": {"up": ["Up", "w"], "down": ["Down", "s"], "left": ["Left", "a"], "right": ["Right", "d"], "interact": ["space", "Return"], "pause": ["Escape", ""]}}
+{"master": 42, "music": 9, "sfx": 60, "ui": 28, "video": 63, "height": 1200, "fps": true, "fps_limit": 0, "keys": {"up": ["Up", "w"], "down": ["Down", "s"], "left": ["Left", "a"], "right": ["Right", "d"], "interact": ["space", "Return"], "pause": ["Escape", ""]}}

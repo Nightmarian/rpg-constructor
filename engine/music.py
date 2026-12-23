@@ -48,12 +48,89 @@ def place_music(world):
     return file if file else None
 
 
+class PygameBackend:
+    """Запасной вариант: громкость целыми ступенями 0..128 (ограничение SDL_mixer)."""
+    name = 'pygame'
+
+    def open(self, file):
+        from engine.menu import mixer, convert_audio
+        pygame = mixer()
+        try:
+            pygame.mixer.music.load(file)
+        except Exception:
+            log('load: pygame не открыл файл, конвертирую через ffmpeg')
+            converted = convert_audio(file)
+            if not converted:
+                raise
+            pygame.mixer.music.load(converted)
+        pygame.mixer.music.set_volume(0.0)
+        pygame.mixer.music.play(-1)
+        return True
+
+    def volume(self, value):
+        import pygame
+        if pygame.mixer.get_init():
+            pygame.mixer.music.set_volume(max(0.0, min(1.0, value)))
+
+    def pause(self, on):
+        import pygame
+        if pygame.mixer.get_init():
+            if on:
+                pygame.mixer.music.pause()
+            else:
+                pygame.mixer.music.unpause()
+
+    def close(self):
+        import pygame
+        if pygame.mixer.get_init():
+            pygame.mixer.music.stop()
+            try:
+                pygame.mixer.music.unload()
+            except Exception:
+                pass
+
+
+class MiniBackend:
+    """Основной вариант: miniaudio + свой микшер, громкость дробная."""
+    name = 'miniaudio'
+
+    def __init__(self):
+        self.voice = None
+
+    def open(self, file):
+        from engine import audio
+        mixer = audio.engine()
+        if mixer is None:
+            raise RuntimeError('miniaudio недоступен')
+        data = audio.music_data(file)
+        if data is None:
+            raise RuntimeError('не удалось декодировать файл')
+        self.voice = mixer.play(data, True, 0.0)
+        return True
+
+    def volume(self, value):
+        if self.voice is not None:
+            self.voice.gain = max(0.0, min(1.0, float(value)))
+
+    def pause(self, on):
+        if self.voice is not None:
+            self.voice.paused = bool(on)
+
+    def close(self):
+        from engine import audio
+        voice, self.voice = self.voice, None
+        mixer = audio._mixer
+        if voice is not None and mixer is not None:
+            mixer.stop(voice)
+
+
 class Jukebox:
 
     def __init__(self):
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._thread = None
+        self._backend = None
         self.enabled = False
         self._closing = False
         self._close_until = 0.0
@@ -71,6 +148,15 @@ class Jukebox:
         self._last_vol = None
         self._last_report = 0.0
 
+    def _choose_backend(self):
+        try:
+            from engine import audio
+            if audio.available() and audio.engine() is not None:
+                return MiniBackend()
+        except Exception:
+            log('выбор бэкенда: ' + traceback.format_exc())
+        return PygameBackend()
+
     def enable(self):
         with self._lock:
             if self.enabled:
@@ -82,12 +168,8 @@ class Jukebox:
                 return
             self._closing = False
             self._stop.clear()
-        log('enable: новый поток')
-        try:
-            from engine.menu import mixer
-            mixer()
-        except Exception:
-            log('enable: mixer error ' + traceback.format_exc())
+        self._backend = self._choose_backend()
+        log('enable: новый поток, звук через %s' % self._backend.name)
         self._thread = threading.Thread(target=self._run, name='music', daemon=True)
         self._thread.start()
 
@@ -104,6 +186,14 @@ class Jukebox:
             return
         self._finish()
 
+    def _release_device(self):
+        if self._backend is not None and self._backend.name == 'miniaudio':
+            try:
+                from engine import audio
+                audio.release()
+            except Exception:
+                log('ОШИБКА release: ' + traceback.format_exc())
+
     def _finish(self):
         self._stop.set()
         thread = self._thread
@@ -112,6 +202,7 @@ class Jukebox:
             thread.join(timeout=1.0)
         self._unload()
         self._closing = False
+        self._release_device()
 
     def set_hold(self, value):
         with self._lock:
@@ -169,6 +260,7 @@ class Jukebox:
                 self._unload()
                 self._closing = False
                 self._thread = None
+                self._release_device()
                 log('поток завершён после затухания')
                 return
 
@@ -210,39 +302,30 @@ class Jukebox:
         self._volume()
 
     def _volume(self):
-        if not self._current:
+        if not self._current or self._backend is None:
             return
         try:
-            import pygame
             from engine.menu import level, LEVELS
-            if pygame.mixer.get_init():
-                volume = max(0.0, min(1.0, level('music') * self._gain ** CURVE))
-                pygame.mixer.music.set_volume(volume)
-                now = time.monotonic()
-                changed = self._last_vol is None or abs(volume - self._last_vol) > 0.02
-                if changed and now - self._last_report > 0.25:
-                    self._last_vol = volume
-                    self._last_report = now
-                    log('громкость: %.3f (gain %.2f, master %.2f, music %.2f, level %.3f)' % (volume, self._gain, LEVELS.get('master', -1), LEVELS.get('music', -1), level('music')))
+            volume = max(0.0, min(1.0, level('music') * self._gain ** CURVE))
+            self._backend.volume(volume)
+            now = time.monotonic()
+            changed = self._last_vol is None or abs(volume - self._last_vol) > 0.02
+            if changed and now - self._last_report > 0.25:
+                self._last_vol = volume
+                self._last_report = now
+                log('громкость: %.4f (gain %.2f, master %.2f, music %.2f, level %.4f)' % (volume, self._gain, LEVELS.get('master', -1), LEVELS.get('music', -1), level('music')))
         except Exception:
             log('ОШИБКА громкости: ' + traceback.format_exc())
 
     def _load(self, file, key):
         try:
-            from engine.menu import mixer, convert_audio
-            pygame = mixer()
-            try:
-                pygame.mixer.music.load(file)
-            except Exception:
-                log('load: pygame не открыл файл, конвертирую через ffmpeg')
-                converted = convert_audio(file)
-                if not converted:
-                    raise
-                pygame.mixer.music.load(converted)
+            if self._backend is None:
+                self._backend = self._choose_backend()
+            started = time.monotonic()
+            self._backend.open(file)
             if self._stop.is_set():
+                self._backend.close()
                 return
-            pygame.mixer.music.set_volume(0.0)
-            pygame.mixer.music.play(-1)
         except Exception:
             log('ОШИБКА загрузки %s: %s' % (file, traceback.format_exc()))
             self._failed = key
@@ -251,17 +334,13 @@ class Jukebox:
         self._current_key = key
         self._gain = 0.0
         self._last_vol = None
-        log('играет: %s' % short(file))
+        log('играет: %s (подготовка %.2f с, %s)' % (short(file), time.monotonic() - started, self._backend.name))
 
     def _pause(self, on):
         self._paused = bool(on)
         try:
-            import pygame
-            if pygame.mixer.get_init():
-                if on:
-                    pygame.mixer.music.pause()
-                else:
-                    pygame.mixer.music.unpause()
+            if self._backend is not None:
+                self._backend.pause(on)
         except Exception:
             log('ОШИБКА паузы: ' + traceback.format_exc())
 
@@ -271,13 +350,8 @@ class Jukebox:
         self._current_key = ''
         self._gain = 0.0
         try:
-            import pygame
-            if pygame.mixer.get_init():
-                pygame.mixer.music.stop()
-                try:
-                    pygame.mixer.music.unload()
-                except Exception:
-                    pass
+            if self._backend is not None:
+                self._backend.close()
         except Exception:
             pass
 

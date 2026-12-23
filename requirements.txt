@@ -5,3 +5,5 @@ recap-capture
 python-vlc
 keyboard
 pygame-ce
+miniaudio
+numpy

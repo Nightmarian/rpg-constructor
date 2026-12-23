@@ -1,5 +1,5 @@
 import sys
-APP_VERSION = '1.4.5'
+APP_VERSION = '1.5.0'
 
 if len(sys.argv) > 1 and sys.argv[1] == '--recap':
     sys.argv.pop(1)

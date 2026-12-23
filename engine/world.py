@@ -55,6 +55,7 @@ class World:
         self.save_request = None
         self.npcs = NPCs(self)
         self.transition = Transition()
+        self._announce_music(True)
 
     @property
     def map(self):
@@ -164,12 +165,21 @@ class World:
         t = self.map['tile_size']
         self.touch_lock = (self.map_id, int(player.x // t), int(player.y // t))
         self.touching = self.touch_cover(self.touch_lock[1], self.touch_lock[2])
+        self._announce_music(True)
 
     def snapshot(self, t):
         return dict(t=t, map_id=self.map_id, player=self.player.state(), hero_hidden=self.hero_hidden, hero_alpha=self.hero_alpha, flags=copy.deepcopy(self.flags), self_flags=copy.deepcopy(self.self_flags), dialogue=copy.deepcopy(self.dialogue), choice=self.choice_view(), typed=self.typed_chars(), actors=self.npcs.snapshot(), fade=self.transition.alpha, flash=self.transition.flash_alpha, images=copy.deepcopy(self.images))
 
     def view_state(self):
         return dict(map_id=self.map_id, player=self.player.state(), hero_hidden=self.hero_hidden, hero_alpha=self.hero_alpha, flags=self.flags, self_flags=self.self_flags, dialogue=self.dialogue, choice=self.choice_view(), typed=self.typed_chars(), actors=self.npcs.snapshot(), fade=self.transition.alpha, flash=self.transition.flash_alpha, images=self.images)
+
+    def _announce_music(self, reset=False):
+        try:
+            from engine.music import jukebox, place_music
+            jukebox.set_fades(self.project.get('music_fade_out'), self.project.get('music_fade_in'))
+            jukebox.set_place(place_music(self), reset=reset)
+        except Exception as exc:
+            print('Music error:', exc)
 
     def _transfer(self, c):
         self.map_id = c['target']
@@ -178,6 +188,7 @@ class World:
         self.player.direction = c.get('direction', 0)
         self.touch_lock = (self.map_id, int(self.player.x // t), int(self.player.y // t))
         self.touching = self.touch_cover(self.touch_lock[1], self.touch_lock[2])
+        self._announce_music()
 
     def start(self, event):
         if self.transition.active:

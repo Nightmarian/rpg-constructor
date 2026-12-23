@@ -49,7 +49,8 @@ def apply_volume(player, window=None):
     def set_now():
         try:
             from engine.menu import level
-            player.audio_set_volume(int(round(level('video') * 100)))
+            volume = level('video')
+            player.audio_set_volume(max(1, int(round(volume * 100))) if volume > 0 else 0)
         except Exception:
             pass
     set_now()
@@ -64,7 +65,8 @@ def apply_volume(player, window=None):
 def apply_volume_now(player):
     try:
         from engine.menu import level
-        target = int(round(level('video') * 100))
+        volume_now = level('video')
+        target = max(1, int(round(volume_now * 100))) if volume_now > 0 else 0
         if player.audio_get_volume() != target:
             player.audio_set_volume(target)
     except Exception:

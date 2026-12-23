@@ -33,6 +33,8 @@ def load(path, root):
     for m in p['maps'].values():
         if m.get('image'):
             m['image'] = str((path.parent / m['image']).resolve())
+        if m.get('music'):
+            m['music'] = str((path.parent / m['music']).resolve())
         for layer in m.get('layers', []):
             if isinstance(layer, dict) and layer.get('file'):
                 layer['file'] = str((path.parent / layer['file']).resolve())
@@ -77,6 +79,8 @@ def save(path, project):
     for m in p['maps'].values():
         if m.get('image'):
             m['image'] = rel(m['image'])
+        if m.get('music'):
+            m['music'] = rel(m['music'])
         for layer in m.get('layers', []):
             if isinstance(layer, dict) and layer.get('file'):
                 layer['file'] = rel(layer['file'])

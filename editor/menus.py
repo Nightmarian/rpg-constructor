@@ -40,6 +40,7 @@ def build(a):
             sub.add_command(label='Переменные (числа)…', command=lambda: open_variables(a))
             sub.add_command(label='Настройки игры (кадры, видеокарта)…', command=lambda: open_play_settings(a))
             sub.add_command(label='Меню игры (главное, пауза)…', command=lambda: open_menu_editor(a))
+            sub.add_command(label='Музыка локации…', command=lambda: a.action('map_music'))
             sub.add_checkbutton(label='Проверять препятствия', variable=a.collisions)
             sub.add_separator()
             sub.add_command(label='Размер события… (или тянуть за угол)', command=lambda: a.event_command('size'))

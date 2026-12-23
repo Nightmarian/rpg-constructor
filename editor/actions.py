@@ -158,6 +158,9 @@ def perform(a, name):
             return
         removed = map_tools.delete_map(a.project, key, drop_links=True)
         show_map(a, 'Локация «' + key + '» удалена' + ('; убрано переходов: ' + str(removed) if removed else ''))
+    elif name == 'map_music':
+        from editor.map_music_ui import show as map_music
+        map_music(a)
     elif name == 'fit':
         a.fit()
     elif name == 'settings':

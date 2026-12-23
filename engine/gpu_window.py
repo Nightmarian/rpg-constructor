@@ -184,6 +184,12 @@ class GpuGame:
         except Exception:
             a.log.exception('GPU menu')
             self.menu = None
+        try:
+            from engine.music import jukebox, place_music
+            jukebox.enable()
+            jukebox.set_place(place_music(a.world), reset=True)
+        except Exception:
+            a.log.exception('Map music')
         a.log.info('GPU window started size=%s refresh=%s', self.size, self.rate)
         self.lock_editor(True)
         a.window.after(1, self.tick)
@@ -252,11 +258,21 @@ class GpuGame:
             manager.event_attach(vlc.EventType.MediaPlayerEncounteredError, lambda event: ended.set())
             self.keys.clear()
             self.video = dict(player=player, instance=instance, ended=ended, started=time.perf_counter())
+            try:
+                from engine.music import jukebox
+                jukebox.set_hold(True)
+            except Exception:
+                pass
             player.play()
             apply_volume(player, self.a.window)
         except Exception:
             self.a.log.exception('GPU video')
             self.video = None
+            try:
+                from engine.music import jukebox
+                jukebox.set_hold(False)
+            except Exception:
+                pass
             messagebox.showerror('Видео', 'Не удалось открыть видео. Смотри журнал.', parent=self.a.window)
             self.a.world.video_finished()
 
@@ -265,6 +281,11 @@ class GpuGame:
         if video is None:
             return
         self.video = None
+        try:
+            from engine.music import jukebox
+            jukebox.set_hold(False)
+        except Exception:
+            pass
         try:
             video['player'].stop()
             video['player'].set_hwnd(0)
@@ -796,7 +817,32 @@ class GpuGame:
                 self.cursor_texture = self.temporary(image)
                 self.cursor_texture.blend_mode = pygame.BLENDMODE_BLEND
             x, y = self.mouse_pos
-            self.cursor_texture.draw(dstrect=pygame.Rect(x - hot[0], y - hot[1], image.width, image.height))
+            try:
+                self.cursor_texture.draw(dstrect=pygame.Rect(x - hot[0], y - hot[1], image.width, image.height))
+            except Exception:
+                self.cursor_image = None
+                self.cursor_texture = None  # recreate
+
+    def recover_textures(self):
+        import sys
+        text = str(sys.exc_info()[1]).lower()
+        if 'texture' not in text:
+            return False
+        now = time.perf_counter()
+        recent = [t for t in getattr(self, '_texture_resets', []) if now - t < 10.0]
+        if len(recent) >= 3:
+            return False
+        recent.append(now)
+        self._texture_resets = recent
+        self.a.log.warning('Textures invalid (%s); recreating', text)
+        for name in ('textures', 'tile_cache', 'bg_textures'):
+            getattr(self, name).clear()
+        self.noise_textures = []
+        for name in ('overlay_texture', 'menu_texture', 'cursor_texture', 'hud_texture'):
+            setattr(self, name, None)
+        for name in ('overlay_key', 'menu_key', 'hud_key', 'cursor_image'):
+            setattr(self, name, None)
+        return True
 
     def lock_editor(self, locked):
         try:
@@ -812,6 +858,11 @@ class GpuGame:
         self.grab(False)
         if self.menu is not None:
             self.menu.shutdown()
+        try:
+            from engine.music import jukebox
+            jukebox.shutdown()
+        except Exception:
+            pass
         try:
             pygame.mouse.set_visible(True)
             pygame.key.set_repeat()
@@ -936,6 +987,9 @@ class GpuGame:
                 self.stat_world = 0.0
                 self.stat_present = 0.0
         except Exception:
+            if self.recover_textures():
+                self.a.window.after_idle(self.tick)
+                return
             self.a.log.exception('GPU window')
             self.close()
             return

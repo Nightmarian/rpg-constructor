@@ -14,17 +14,26 @@ _video = {'sound': None}
 LEVELS = {'master': 1.0, 'music': 1.0, 'sfx': 1.0, 'ui': 1.0, 'video': 1.0}
 VOLUME_KEYS = ('master', 'music', 'sfx', 'ui', 'video')
 FPS_CHOICES = [0, 30, 60, 90, 120, 144, 165, 240, -1]
+VOLUME_CURVE = 1.5
 
 
 def fps_text(value):
     return 'Авто' if value == 0 else ('Без лимита' if value == -1 else str(value))
 
 
-def level(kind):
-    base = LEVELS['master'] * LEVELS.get(kind, 1.0)
-    if base <= 0:
+MASTER_RANGE_DB = 20
+PART_RANGE_DB = 30
+
+
+def db_gain(value, span):
+    value = max(0.0, min(1.0, value))
+    if value <= 0:
         return 0.0
-    return max(0.012, base ** 1.4)
+    return 10 ** ((value - 1) * span / 20)
+
+
+def level(kind):
+    return db_gain(LEVELS['master'], MASTER_RANGE_DB) * db_gain(LEVELS.get(kind, 1.0), PART_RANGE_DB)
 
 
 def mixer():
@@ -77,7 +86,7 @@ def play_file(file, kind='ui', gain=1.0):
     try:
         sound = load_sound(file)
         volume = level(kind) * gain
-        sound.set_volume(max(0.012, volume) if volume > 0 else 0.0)
+        sound.set_volume(volume)
         sound.play()
         return
     except Exception:
@@ -119,6 +128,12 @@ def music_stop(fade=True):
 
 
 def music_volume():
+    try:
+        from engine.music import jukebox
+        if jukebox.enabled:
+            return
+    except Exception:
+        pass
     try:
         import pygame
         if pygame.mixer.get_init():
@@ -221,20 +236,29 @@ class Menu:
         music_volume()
 
     def sync_music(self):
-        want = ''
-        if self.screen is not None:
+        try:
+            from engine.music import jukebox
+        except Exception:
+            return
+        if self.screen is None:
+            want = None
+        elif self.trans is not None:
+            want = ''
+        else:
             file = self.cfg.get('music' if self.origin == 'title' else 'music_pause', '')
-            want = file if file and os.path.isfile(file) else ''
-        if want != self.music_file:
-            self.music_file = want
-            if want:
-                music_play(want)
+            if file and os.path.isfile(file):
+                want = file
             else:
-                music_stop()
+                want = '' if self.origin == 'title' else None
+        jukebox.set_menu(want)
 
     def shutdown(self):
         self.music_file = ''
-        music_stop(False)
+        try:
+            from engine.music import jukebox
+            jukebox.shutdown()
+        except Exception:
+            music_stop(False)
 
     def store(self):
         self.prefs['keys'] = {action: list(keys) for action, keys in self.bindings.data.items()}
@@ -468,8 +492,7 @@ class Menu:
             self.close()
             return
         self.trans = dict(start=time.monotonic(), dur=duration, effect=effect, color=fx.get('color', '#000000'), action=action, done=False)
-        self.music_file = ''
-        music_stop()
+        # музыка: управляется engine/music.py
         self.changed()
 
     def advance(self):
@@ -529,6 +552,11 @@ class Menu:
             return
         self.prefs[key] = value
         self.apply_levels()
+        try:
+            from engine.music import log
+            log('ползунок %s = %d (LEVELS: %s)' % (key, value, dict(LEVELS)))
+        except Exception:
+            pass
         self.store()
         self.changed()
         if not quiet:

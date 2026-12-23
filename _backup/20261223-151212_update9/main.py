@@ -1,0 +1,48 @@
+import sys
+APP_VERSION = '1.5.0'
+
+if len(sys.argv) > 1 and sys.argv[1] == '--recap':
+    sys.argv.pop(1)
+    from recap.cli import main
+    sys.exit(main())
+
+if len(sys.argv) > 1 and sys.argv[1] == '--recorder':
+    from screen_recorder.recorder_app import RecorderApp
+    RecorderApp().run()
+    sys.exit(0)
+
+import logging
+import platform
+from pathlib import Path
+from datetime import datetime
+from collections import deque
+ROOT = Path(__file__).resolve().parent
+RECORDS = deque(maxlen=3000)
+
+class Buffer(logging.Handler):
+
+    def emit(self, r):
+        RECORDS.extend(self.format(r).splitlines())
+
+def main():
+    folder = ROOT / 'logs'
+    folder.mkdir(exist_ok=True)
+    path = folder / (datetime.now().strftime('session_%Y%m%d_%H%M%S_%f') + '.log')
+    log = logging.getLogger('rpg')
+    log.setLevel(logging.INFO)
+    fmt = logging.Formatter('%(asctime)s %(levelname)s %(message)s')
+    for h in (logging.FileHandler(path, encoding='utf-8'), logging.StreamHandler(), Buffer()):
+        h.setFormatter(fmt)
+        log.addHandler(h)
+    try:
+        log.info('RPG Constructor %s | %s', APP_VERSION, platform.platform())
+        from support.dpi import configure
+        configure(log)
+        from editor.app import App
+        App(ROOT, log, RECORDS, path).run()
+    except Exception:
+        log.exception('Fatal error')
+        return 1
+    return 0
+if __name__ == '__main__':
+    raise SystemExit(main())

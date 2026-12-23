@@ -1286,7 +1286,7 @@
     },
     "pause_title": "Пауза",
     "background": {
-      "file": "D:/Фотошопные дела/Мини модельки/Комната/sw7.gif",
+      "file": "D:/Фотошопные дела/Мини модельки/Комната/Аниме_Гифка.gif",
       "color": "#1c2230",
       "fit": "auto"
     },
@@ -1509,6 +1509,6 @@
     },
     "allow_save": true
   },
-  "music_fade_out": 1.0,
+  "music_fade_out": 1.5,
   "music_fade_in": 0.0
 }

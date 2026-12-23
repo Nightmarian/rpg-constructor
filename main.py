@@ -1,5 +1,11 @@
+import os
 import sys
 APP_VERSION = '1.5.0'
+
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, 'w')
+if sys.stderr is None:
+    sys.stderr = open(os.devnull, 'w')
 
 if len(sys.argv) > 1 and sys.argv[1] == '--recap':
     sys.argv.pop(1)
@@ -25,8 +31,8 @@ class Buffer(logging.Handler):
         RECORDS.extend(self.format(r).splitlines())
 
 def main():
-    folder = ROOT / 'logs'
-    folder.mkdir(exist_ok=True)
+    from support.crashlog import log_folder, install, fatal_dialog
+    folder = log_folder(ROOT)
     path = folder / (datetime.now().strftime('session_%Y%m%d_%H%M%S_%f') + '.log')
     log = logging.getLogger('rpg')
     log.setLevel(logging.INFO)
@@ -36,12 +42,14 @@ def main():
         log.addHandler(h)
     try:
         log.info('RPG Constructor %s | %s', APP_VERSION, platform.platform())
+        install(log, folder, path)
         from support.dpi import configure
         configure(log)
         from editor.app import App
         App(ROOT, log, RECORDS, path).run()
     except Exception:
         log.exception('Fatal error')
+        fatal_dialog(path)
         return 1
     return 0
 if __name__ == '__main__':

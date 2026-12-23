@@ -18,7 +18,7 @@ def log(text):
     global _log_file
     try:
         if _log_file is None:
-            folder = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'RPG-Constructor')
+            folder = os.environ.get('RPGC_LOG_DIR') or os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'RPG-Constructor')
             os.makedirs(folder, exist_ok=True)
             path = os.path.join(folder, 'music.log')
             if os.path.isfile(path) and os.path.getsize(path) > 300000:

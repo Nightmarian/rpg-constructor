@@ -80,6 +80,7 @@ def clip_cursor(hwnd):
 class GpuGame:
 
     def __init__(self, a, settings=None):
+        self.started_at = time.perf_counter()
         self.a = a
         self.settings = settings or {}
         self.keys = set()
@@ -146,19 +147,19 @@ class GpuGame:
         self.hud_font = None
         self.hint_until = time.perf_counter() + 6.0
         try:
+            font_started = time.perf_counter()
             pygame.font.init()
             self.hud_font = pygame.font.SysFont('segoeui,arial,tahoma', 16)
+            a.log.info('Старт: шрифты за %.2f с', time.perf_counter() - font_started)
         except Exception:
             self.a.log.exception('GPU font')
         try:
             import faulthandler
-            if getattr(sys, 'frozen', False):
-                folder = Path(os.environ.get('APPDATA') or Path.home()) / 'RPG-Constructor'
-            else:
-                folder = Path(a.log_path).parent
+            folder = Path(os.environ.get('RPGC_LOG_DIR') or Path(a.log_path).parent)
             folder.mkdir(parents=True, exist_ok=True)
-            self.crash_log = open(folder / 'native_crash.log', 'a', encoding='utf-8')
-            faulthandler.enable(self.crash_log, all_threads=True)
+            if not faulthandler.is_enabled():
+                self.crash_log = open(folder / 'native_crash.log', 'a', encoding='utf-8')
+                faulthandler.enable(self.crash_log, all_threads=True)
         except Exception:
             pass
         self.mouse_pos = (0, 0)
@@ -179,8 +180,10 @@ class GpuGame:
                 from engine.saves import Saves
                 self.menu = Menu(a.root, a.project, a.world, Saves(a.root, getattr(a, 'path', None)), self.close)
                 self.menu.host = self
+                menu_started = time.perf_counter()
                 self.menu.start()
                 self.menu.open('title')
+                a.log.info('Старт: меню в окне за %.2f с', time.perf_counter() - menu_started)
         except Exception:
             a.log.exception('GPU menu')
             self.menu = None
@@ -190,7 +193,7 @@ class GpuGame:
             jukebox.set_place(place_music(a.world), reset=True)
         except Exception:
             a.log.exception('Map music')
-        a.log.info('GPU window started size=%s refresh=%s', self.size, self.rate)
+        a.log.info('GPU window started size=%s refresh=%s in %.2f s', self.size, self.rate, time.perf_counter() - self.started_at)
         self.lock_editor(True)
         a.window.after(1, self.tick)
 

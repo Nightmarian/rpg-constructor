@@ -9,7 +9,7 @@ from check_py38 import check_file, walk
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'build_win7'
 IGNORE = shutil.ignore_patterns('.git', '__pycache__', 'build', 'dist', 'build_win7', 'logs', 'recordings', '.venv', 'venv', '*.pyc')
-REQUIREMENTS = 'Pillow<=10.4.0\nimageio\nimageio-ffmpeg\npython-vlc\nkeyboard\npygame-ce<2.5.3\n'
+REQUIREMENTS = 'Pillow<=10.4.0\nimageio\nimageio-ffmpeg\npython-vlc\nkeyboard\npygame-ce<2.5.3\nnumpy\n'
 
 
 def add_future(path, source):

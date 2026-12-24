@@ -1,4 +1,5 @@
 import os
+import sys
 import shutil
 import logging
 import tkinter as tk
@@ -9,6 +10,7 @@ log = logging.getLogger('rpg')
 def prepare_vlc():
     base = Path(__file__).resolve().parent.parent
     candidates = [
+        Path(sys.executable).resolve().parent / 'vlc',
         base / 'vlc',
         base / 'VLC',
         base / 'VLCPortable',

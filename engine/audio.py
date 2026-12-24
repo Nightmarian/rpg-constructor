@@ -1,4 +1,5 @@
 import os
+import sys
 import threading
 import time
 import traceback
@@ -18,6 +19,7 @@ BUFFER_MSEC = 100
 MAX_VOICES = 24
 MUSIC_CACHE = 2
 SFX_CACHE = 64
+FIRST_CALLBACK_WAIT = 1.5
 
 
 def log(text):
@@ -28,8 +30,18 @@ def log(text):
         pass
 
 
+def forced_pygame():
+    """Принудительно использовать pygame: переменная RPGC_AUDIO=pygame или файл pygame_audio.flag рядом с logs."""
+    if os.environ.get('RPGC_AUDIO', '').lower() == 'pygame':
+        return True
+    folder = os.environ.get('RPGC_LOG_DIR')
+    if folder:
+        return os.path.isfile(os.path.join(os.path.dirname(folder), 'pygame_audio.flag'))
+    return False
+
+
 def available():
-    return np is not None and miniaudio is not None
+    return np is not None and miniaudio is not None and not forced_pygame()
 
 
 class Voice:
@@ -53,6 +65,7 @@ class Mixer:
         self.voices = []
         self.device = None
         self.errors = 0
+        self.rendered = 0
 
     def play(self, data, loop=False, gain=1.0):
         voice = Voice(data, loop, gain)
@@ -73,6 +86,7 @@ class Mixer:
                 self.voices.remove(voice)
 
     def render(self, frames):
+        self.rendered += 1
         out = np.zeros((frames, CHANNELS), np.float32)
         with self.lock:
             voices = list(self.voices)
@@ -176,11 +190,27 @@ def engine():
             _mixer = Mixer()
         if _mixer.device is None:
             try:
+                try:
+                    backends = sorted(b.name for b in miniaudio.get_enabled_backends())
+                    log('miniaudio: версия библиотеки %s, бэкенды %s, Python %s' % (miniaudio.lib_version(), backends, sys.version.split()[0]))
+                except Exception:
+                    pass
                 _mixer.start()
-                log('miniaudio: устройство запущено (%d Гц, буфер %d мс)' % (RATE, BUFFER_MSEC))
+                waited = 0.0
+                while _mixer.rendered == 0 and waited < FIRST_CALLBACK_WAIT:
+                    time.sleep(0.02)
+                    waited += 0.02
+                if _mixer.rendered == 0:
+                    raise RuntimeError('устройство не запросило звук за %.1f с' % FIRST_CALLBACK_WAIT)
+                log('miniaudio: устройство запущено (%d Гц, буфер %d мс), первый запрос звука через %.2f с' % (RATE, BUFFER_MSEC, waited))
             except Exception:
                 _broken = True
+                broken = _mixer
                 _mixer = None
+                try:
+                    broken.close()
+                except Exception:
+                    pass
                 log('miniaudio: НЕ запустился, используем pygame: ' + traceback.format_exc())
                 return None
         return _mixer
@@ -211,7 +241,9 @@ def decode(file):
             if not path:
                 break
         try:
-            sound = miniaudio.decode_file(path, output_format=miniaudio.SampleFormat.SIGNED16, nchannels=CHANNELS, sample_rate=RATE)
+            with open(path, 'rb') as handle:
+                raw = handle.read()
+            sound = miniaudio.decode(raw, output_format=miniaudio.SampleFormat.SIGNED16, nchannels=CHANNELS, sample_rate=RATE)
             samples = np.frombuffer(sound.samples, dtype=np.int16)
             return samples.reshape(-1, CHANNELS)
         except Exception:
@@ -244,9 +276,12 @@ def play_sfx(file, volume):
         return False
     key = os.path.normcase(os.path.abspath(file))
     data = _sfx_cache.get(key)
+    if data is False:
+        return False
     if data is None:
         data = decode(file)
         if data is None:
+            _sfx_cache[key] = False
             return False
         if len(_sfx_cache) >= SFX_CACHE:
             _sfx_cache.clear()

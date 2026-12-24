@@ -1,6 +1,6 @@
 import os
 import sys
-APP_VERSION = '1.5.0'
+APP_VERSION = '1.5.1'
 
 if sys.stdout is None:
     sys.stdout = open(os.devnull, 'w')
@@ -45,6 +45,10 @@ def main():
         install(log, folder, path)
         from support.dpi import configure
         configure(log)
+        from engine.player_app import find_game_dir, run_game
+        game = find_game_dir(ROOT)
+        if game is not None:
+            return run_game(game, ROOT, log, path, APP_VERSION)
         from editor.app import App
         App(ROOT, log, RECORDS, path).run()
     except Exception:

@@ -70,7 +70,10 @@ class PygameBackend:
     def volume(self, value):
         import pygame
         if pygame.mixer.get_init():
-            pygame.mixer.music.set_volume(max(0.0, min(1.0, value)))
+            value = max(0.0, min(1.0, value))
+            if value > 0:
+                value = max(value, 1 / 128)
+            pygame.mixer.music.set_volume(value)
 
     def pause(self, on):
         import pygame
@@ -131,6 +134,7 @@ class Jukebox:
         self._stop = threading.Event()
         self._thread = None
         self._backend = None
+        self._preferred = None
         self.enabled = False
         self._closing = False
         self._close_until = 0.0
@@ -169,6 +173,7 @@ class Jukebox:
             self._closing = False
             self._stop.clear()
         self._backend = self._choose_backend()
+        self._preferred = self._backend
         log('enable: новый поток, звук через %s' % self._backend.name)
         self._thread = threading.Thread(target=self._run, name='music', daemon=True)
         self._thread.start()
@@ -187,7 +192,7 @@ class Jukebox:
         self._finish()
 
     def _release_device(self):
-        if self._backend is not None and self._backend.name == 'miniaudio':
+        if self._preferred is not None and self._preferred.name == 'miniaudio':
             try:
                 from engine import audio
                 audio.release()
@@ -318,17 +323,28 @@ class Jukebox:
             log('ОШИБКА громкости: ' + traceback.format_exc())
 
     def _load(self, file, key):
+        started = time.monotonic()
         try:
-            if self._backend is None:
-                self._backend = self._choose_backend()
-            started = time.monotonic()
+            if self._preferred is None:
+                self._preferred = self._choose_backend()
+            self._backend = self._preferred
             self._backend.open(file)
-            if self._stop.is_set():
-                self._backend.close()
-                return
         except Exception:
-            log('ОШИБКА загрузки %s: %s' % (file, traceback.format_exc()))
-            self._failed = key
+            log('ОШИБКА загрузки %s (%s): %s' % (file, self._preferred.name if self._preferred else '?', traceback.format_exc()))
+            self._backend = None
+            if self._preferred is not None and self._preferred.name != 'pygame':
+                try:
+                    fallback = PygameBackend()
+                    fallback.open(file)
+                    self._backend = fallback
+                    log('запасной вариант для этой дорожки: pygame')
+                except Exception:
+                    log('ОШИБКА запасного варианта: ' + traceback.format_exc())
+            if self._backend is None:
+                self._failed = key
+                return
+        if self._stop.is_set():
+            self._backend.close()
             return
         self._current = file
         self._current_key = key

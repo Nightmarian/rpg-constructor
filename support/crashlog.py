@@ -35,7 +35,27 @@ def log_folder(root):
         folder = Path(base) / 'RPG-Constructor' / 'logs'
         folder.mkdir(parents=True, exist_ok=True)
     os.environ['RPGC_LOG_DIR'] = str(folder)
+    cache = folder.parent / 'cache' / 'audio'
+    if _writable(cache):
+        os.environ['RPGC_CACHE_DIR'] = str(cache)
+        prune_cache(cache)
     return folder
+
+
+def prune_cache(folder, limit=600 * 1024 * 1024):
+    """Кэш преобразованных звуков: удаляем самые старые файлы, если он вырос больше limit."""
+    try:
+        files = [(p.stat().st_atime, p.stat().st_size, p) for p in folder.glob('*.wav')]
+        total = sum(item[1] for item in files)
+        for _, size, path in sorted(files, key=lambda item: item[0]):
+            if total <= limit:
+                break
+            path.unlink()
+            total -= size
+        for part in folder.glob('*.part.wav'):
+            part.unlink()
+    except Exception:
+        pass
 
 
 def prune(folder, keep=KEEP):

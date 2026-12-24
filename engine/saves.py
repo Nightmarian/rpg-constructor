@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 SLOTS = 30
+PLAYER = {}
 
 
 def base_folder(root):
@@ -18,6 +19,9 @@ def base_folder(root):
 class Saves:
 
     def __init__(self, root, project_path=None):
+        if PLAYER.get('folder'):
+            self.folder = Path(PLAYER['folder'])
+            return
         name = Path(str(project_path)).stem if project_path else 'project'
         safe = re.sub(r'[^\w\-]+', '_', name, flags=re.UNICODE).strip('_') or 'project'
         try:

@@ -21,6 +21,11 @@ def open_play_settings(a):
     from editor.play_settings import show
     show(a, False)
 
+def open_game_export(a):
+    from editor.game_export_ui import show
+    show(a)
+
+
 def build(a):
     from editor.play_settings import install
     install(a)
@@ -32,6 +37,9 @@ def build(a):
         menu.add_cascade(label=text, menu=sub)
         for label, action in items:
             sub.add_command(label=label, command=lambda name=action: a.action(name))
+        if text == 'Файл':
+            sub.add_separator()
+            sub.add_command(label='Экспортировать игру…', command=lambda: open_game_export(a))
         if text == 'Вид':
             sub.add_checkbutton(label='Сетка', variable=a.grid)
             sub.add_checkbutton(label='Разметка (рамки событий)', variable=a.marks)

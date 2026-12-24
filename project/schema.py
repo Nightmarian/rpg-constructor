@@ -48,8 +48,8 @@ def validate(p):
         from project.menu_config import check as check_menu
         check_menu(p['menu'])
     w, h = p['output_size']
-    if type(w) is not int or type(h) is not int or (not (320 <= w <= 3840 and 180 <= h <= 2160)) or w % 2 or h % 2 or (not 1.2 <= w / h <= 2.4):
-        raise ValueError('Invalid video dimensions')
+    if type(w) is not int or type(h) is not int or (not (180 <= w <= 3840 and 180 <= h <= 3840)) or w * h > 3840 * 2160 or w % 2 or h % 2 or (not 0.4 <= w / h <= 2.4):
+        raise ValueError('Недопустимый размер видео: стороны чётные, от 180 до 3840, площадь не больше 3840×2160, соотношение сторон от 2:5 до 12:5')
     if p['hero'] not in p['profiles'] or p['profiles'][p['hero']]['kind'] != 'character':
         raise ValueError('Invalid hero profile')
 

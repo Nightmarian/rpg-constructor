@@ -545,66 +545,6 @@
           ]
         },
         {
-          "id": "event_2dc337edd0",
-          "name": "Ковер",
-          "x": 4,
-          "y": 8,
-          "pages": [
-            {
-              "name": "Основное",
-              "profile": "none",
-              "frame": 0,
-              "direction": 0,
-              "trigger": "action",
-              "condition": {
-                "switch": "",
-                "value": true,
-                "self": "",
-                "self_value": true
-              },
-              "commands": [
-                {
-                  "type": "text",
-                  "text": "Классный ковер",
-                  "name": "София",
-                  "style": {
-                    "speed": 10
-                  }
-                },
-                {
-                  "type": "self_switch",
-                  "flag": "A",
-                  "operation": "on"
-                }
-              ],
-              "solid": false
-            },
-            {
-              "name": "Тяжело",
-              "profile": "none",
-              "frame": 0,
-              "direction": 0,
-              "trigger": "action",
-              "condition": {
-                "switch": "",
-                "value": true,
-                "self": "A",
-                "self_value": true
-              },
-              "commands": [
-                {
-                  "type": "text",
-                  "text": "...",
-                  "name": "София"
-                }
-              ],
-              "solid": false
-            }
-          ],
-          "w": 1,
-          "h": 3
-        },
-        {
           "id": "event_abeb84c434",
           "name": "Сохранение",
           "x": 4,
@@ -664,6 +604,66 @@
               "solid": false
             }
           ]
+        },
+        {
+          "id": "event_2dc337edd0",
+          "name": "Ковер",
+          "x": 4,
+          "y": 8,
+          "pages": [
+            {
+              "name": "Основное",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "text",
+                  "text": "Классный ковер",
+                  "name": "София",
+                  "style": {
+                    "speed": 60
+                  }
+                },
+                {
+                  "type": "self_switch",
+                  "flag": "A",
+                  "operation": "on"
+                }
+              ],
+              "solid": false
+            },
+            {
+              "name": "Тяжело",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "A",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "text",
+                  "text": "...",
+                  "name": "София"
+                }
+              ],
+              "solid": false
+            }
+          ],
+          "w": 1,
+          "h": 3
         }
       ],
       "objects": [
@@ -1126,7 +1126,7 @@
   "preview": "native",
   "output_size": [
     1920,
-    1200
+    1080
   ],
   "object_defs": {
     "obj_538473a3": {
@@ -1278,15 +1278,15 @@
     "enabled": true,
     "title": {
       "text": "Комната",
-      "x": 0.7956,
-      "y": 0.1271,
+      "x": 0.7963,
+      "y": 0.1217,
       "size": 64,
       "color": "#ffffff",
       "visible": true
     },
     "pause_title": "Пауза",
     "background": {
-      "file": "D:/Фотошопные дела/Мини модельки/Комната/sw7.gif",
+      "file": "D:/Фотошопные дела/Мини модельки/Комната/Тьма.gif",
       "color": "#1c2230",
       "fit": "auto"
     },
@@ -1500,7 +1500,8 @@
         "vol:music": {
           "text": "Музыка"
         }
-      }
+      },
+      "video": {}
     },
     "transition": {
       "effect": "noise",

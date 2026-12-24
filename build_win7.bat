@@ -30,9 +30,13 @@ if errorlevel 1 (
 if errorlevel 1 goto fail
 "%PY%" -m pip install -r requirements.txt
 if errorlevel 1 goto fail
+"%PY%" -m pip install --only-binary=:all: "miniaudio==1.51"
+if errorlevel 1 echo [!] miniaudio не установилась. Звук в этой сборке пойдёт через pygame, громкость будет целыми ступенями.
 "%PY%" -m pip install pyinstaller
 if errorlevel 1 goto fail
 "%PY%" -m PyInstaller RPG-Constructor.spec --noconfirm
+if errorlevel 1 goto fail
+"%PY%" -m PyInstaller RPG-Player.spec --noconfirm
 if errorlevel 1 goto fail
 echo.
 echo Готово. Версия для Windows 7: build_win7\dist

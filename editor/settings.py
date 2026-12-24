@@ -60,7 +60,18 @@ def show(a):
             w.destroy()
         except Exception as exc:
             messagebox.showerror('Настройки', str(exc), parent=w)
-    ttk.Label(w, text='native — чётко по окну; economy — 960×540; 1080p — ограничение.\nВидео: от 4:3 до 21:9, чётные размеры до 3840×2160, 30 к/с, без звука.', wraplength=330, justify='left').grid(row=9, column=0, columnspan=2, padx=12, pady=(4, 6), sticky='w')
-    ttk.Button(w, text='Применить', command=save).grid(row=10, column=0, pady=8)
-    ttk.Button(w, text='Отмена', command=w.destroy).grid(row=10, column=1, pady=8)
+    ttk.Label(w, text='native — чётко по окну; economy — 960×540; 1080p — ограничение.\nРазмер видео: любой, если обе стороны чётные и от 180 до 3840, площадь не больше 3840×2160, а соотношение сторон от 2:5 до 12:5. Можно вертикальное и квадратное. 30 к/с, без звука.', wraplength=330, justify='left').grid(row=9, column=0, columnspan=2, padx=12, pady=(4, 6), sticky='w')
+    presets = {'16:9  1920×1080': (1920, 1080), '9:16  1080×1920 (вертикальное, TikTok)': (1080, 1920), '1:1  1080×1080 (квадрат)': (1080, 1080), '4:5  1080×1350': (1080, 1350), '4:3  1440×1080': (1440, 1080), '21:9  2560×1080': (2560, 1080)}
+    chosen = tk.StringVar(value='Быстрый выбор размера…')
+    preset_box = ttk.Combobox(w, textvariable=chosen, values=list(presets), state='readonly', width=38)
+    preset_box.grid(row=10, column=0, columnspan=2, padx=12, pady=(0, 6))
+
+    def apply_preset(_event=None):
+        size = presets.get(chosen.get())
+        if size:
+            values['width'].set(str(size[0]))
+            values['height'].set(str(size[1]))
+    preset_box.bind('<<ComboboxSelected>>', apply_preset)
+    ttk.Button(w, text='Применить', command=save).grid(row=11, column=0, pady=8)
+    ttk.Button(w, text='Отмена', command=w.destroy).grid(row=11, column=1, pady=8)
     wait(a, w)

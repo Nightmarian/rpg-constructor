@@ -53,14 +53,24 @@ def convert_audio(file):
         return _converted[file]
     result = None
     try:
+        import hashlib
         import subprocess
         import tempfile
         from imageio_ffmpeg import get_ffmpeg_exe
-        handle = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
-        handle.close()
-        run = subprocess.run([get_ffmpeg_exe(), '-y', '-nostdin', '-i', file, '-vn', '-acodec', 'pcm_s16le', '-ar', '44100', '-ac', '2', handle.name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-        if run.returncode == 0:
-            result = handle.name
+        stat = os.stat(file)
+        digest = hashlib.sha1(('%s|%d|%d' % (os.path.abspath(file).lower(), stat.st_size, stat.st_mtime_ns)).encode('utf-8')).hexdigest()[:20]
+        folder = os.environ.get('RPGC_CACHE_DIR') or os.path.join(tempfile.gettempdir(), 'rpgc_audio')
+        os.makedirs(folder, exist_ok=True)
+        target = os.path.join(folder, digest + '.wav')
+        if os.path.isfile(target) and os.path.getsize(target) > 44:
+            result = target
+        else:
+            part = target + '.part.wav'
+            flags = {'creationflags': subprocess.CREATE_NO_WINDOW} if os.name == 'nt' else {}
+            run = subprocess.run([get_ffmpeg_exe(), '-y', '-nostdin', '-i', file, '-vn', '-acodec', 'pcm_s16le', '-ar', '44100', '-ac', '2', part], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False, **flags)
+            if run.returncode == 0 and os.path.isfile(part):
+                os.replace(part, target)
+                result = target
     except Exception:
         result = None
     _converted[file] = result
@@ -94,7 +104,7 @@ def play_file(file, kind='ui', gain=1.0):
         except Exception:
             pass
         sound = load_sound(file)
-        sound.set_volume(volume)
+        sound.set_volume(max(volume, 1 / 128) if volume > 0 else 0.0)
         sound.play()
         return
     except Exception:
@@ -285,11 +295,17 @@ class Menu:
                     pass
 
     def start(self):
+        import logging
+        log = logging.getLogger('rpg')
+        started = time.perf_counter()
         self.preload()
+        log.info('Старт: звуки меню загружены за %.2f с', time.perf_counter() - started)
+        started = time.perf_counter()
         try:
             self.view.is_animated()
         except Exception:
             pass
+        log.info('Старт: фон меню подготовлен за %.2f с', time.perf_counter() - started)
         host = self.host
         try:
             if host is not None and self.prefs['height'] > 0:

@@ -1,0 +1,32 @@
+# project/storage.py :: save
+def save(path, project):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    p = copy.deepcopy(validate(project))
+
+    def rel(value):
+        try:
+            return os.path.relpath(value, path.parent)
+        except ValueError:
+            return value
+    for m in p['maps'].values():
+        if m.get('image'):
+            m['image'] = rel(m['image'])
+        if m.get('music'):
+            m['music'] = rel(m['music'])
+        for layer in m.get('layers', []):
+            if isinstance(layer, dict) and layer.get('file'):
+                layer['file'] = rel(layer['file'])
+    for spec in p['profiles'].values():
+        spec['file'] = rel(spec['file'])
+    if p.get('font'):
+        p['font'] = rel(p['font'])
+    for item in (p.get('items') or {}).values():
+        if item.get('icon'):
+            item['icon'] = rel(item['icon'])
+    for face in (p.get('faces') or {}).values():
+        for emotion in face.get('emotions', []):
+            emotion['file'] = rel(emotion['file'])
+    tmp = path.with_suffix('.tmp')
+    tmp.write_text(json.dumps(p, ensure_ascii=False, indent=2), encoding='utf-8')
+    tmp.replace(path)

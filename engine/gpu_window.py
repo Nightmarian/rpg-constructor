@@ -466,8 +466,12 @@ class GpuGame:
     def render(self, plan):
         renderer = self.renderer
         pending = []
+        drawn = False
         for op in plan['ops']:
             kind = op[0]
+            if not drawn and kind in ('fade', 'flash', 'pictures', 'dialogue'):
+                drawn = True
+                self.draw_scene()
             if kind == 'base':
                 self.base(op)
             elif kind == 'marks':
@@ -500,6 +504,8 @@ class GpuGame:
                 self.pictures(op[1])
             elif kind == 'dialogue':
                 pending.append(op)
+        if not drawn:
+            self.draw_scene()
         if pending:
             self.overlay(plan, pending)
         elif self.overlay_key is not None:
@@ -662,6 +668,8 @@ class GpuGame:
             self.menu.key(key)
         elif key == 'Escape' and world.choice_cancelable():
             world.cancel_choice()
+        elif key == 'Escape' and world.scene_view is not None:
+            world.close_scene()
         elif key == 'Escape' and self.menu is not None:
             self.keys.clear()
             self.menu.open('pause')
@@ -685,6 +693,7 @@ class GpuGame:
                 return
             if event.type == pygame.MOUSEMOTION:
                 self.mouse_pos = tuple(event.pos)
+                self.scene_hover()
                 if self.menu is not None and self.menu.active and self.video is None:
                     if self.menu.dragging is not None:
                         self.menu.drag(self.mouse_pos, self.size)
@@ -692,6 +701,7 @@ class GpuGame:
                         self.menu.hover(self.mouse_pos, self.size)
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 self.mouse_pos = tuple(event.pos)
+                self.scene_click()
                 if self.menu is not None and self.menu.active and self.video is None:
                     self.menu.click(self.mouse_pos, self.size)
             elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
@@ -799,6 +809,70 @@ class GpuGame:
         src, dst = menu.view.fit_rects(picture.size, self.size, bg.get('fit', 'auto'))
         texture.blend_mode = pygame.BLENDMODE_NONE
         texture.draw(srcrect=pygame.Rect(*src), dstrect=pygame.Rect(*dst))
+
+    def scene_hover(self):
+        world = self.a.world
+        if world.scene_view is None or (self.menu is not None and self.menu.active):
+            return
+        hand = world.scene_hover(self.mouse_pos, self.size) is not None
+        if hand != getattr(self, 'scene_hand', False):
+            self.scene_hand = hand
+            try:
+                pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_HAND if hand else pygame.SYSTEM_CURSOR_ARROW)
+            except Exception:
+                pass
+
+    def scene_click(self):
+        world = self.a.world
+        if world.scene_view is None or (self.menu is not None and self.menu.active):
+            return
+        try:
+            world.scene_click(self.mouse_pos, self.size)
+        except Exception:
+            self.a.log.exception('GPU scene click')
+
+    def draw_scene(self):
+        world = self.a.world
+        view = world.scene_view
+        active = view is not None
+        if active != getattr(self, 'scene_shown', False):
+            self.scene_shown = active
+            try:
+                if active:
+                    pygame.mouse.set_visible(True)
+                else:
+                    pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_ARROW)
+                    self.menu_cursor()
+            except Exception:
+                pass
+        if not active:
+            return
+        try:
+            from engine import hotspots
+            cmd = view['cmd']
+            background = hotspots.load(cmd.get('background'))
+            self.shade((0, 0, 0), 1.0)
+            if background is None:
+                return
+            f, ox, oy, pw, ph = hotspots.geometry(background, self.size)
+            self.sprite(background, ox, oy, pw, ph, 1.0)
+            hover = None if view.get('paused') else view.get('hover')
+            for index in hotspots.visible(cmd, world.flags, world.self_flags, view['key']):
+                layer = cmd['layers'][index]
+                img = hotspots.load(layer.get('file'))
+                if img is None:
+                    continue
+                x, y, w, h = hotspots.layer_box(layer, img, f, ox, oy)
+                mode = layer.get('highlight', 'outline')
+                if index == hover and mode != 'none':
+                    shown, pad = hotspots.highlighted(img, mode, max(2, round(3 / f)))
+                    k = w / img.width
+                    self.sprite(shown, x - round(pad * k), y - round(pad * k), round(shown.width * k), round(shown.height * k), 1.0)
+                else:
+                    self.sprite(img, x, y, w, h, 1.0)
+        except Exception:
+            self.a.log.exception('GPU scene')
+
 
     def menu_cursor(self):
         try:

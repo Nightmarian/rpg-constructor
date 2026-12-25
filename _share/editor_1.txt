@@ -239,6 +239,359 @@ def perform(a, name):
         a.window.destroy()
 
 
+===== FILE: editor/ambient.py (12889 байт) =====
+"""Тихий фоновый плеер редактора: кнопки справа на панели. По умолчанию выключен."""
+import array
+import atexit
+import threading
+import time
+import tkinter as tk
+from pathlib import Path
+from tkinter import ttk
+
+from editor.theme_preferences import load_music, save_music
+
+EXTENSIONS = ('.wav', '.mp3', '.ogg', '.flac')
+RATE = 44100
+FADE = 0.6
+MAX_GAIN = 0.8
+
+
+def find_tracks(root):
+    folder = Path(root) / 'assets' / 'ambient'
+    items = []
+    if folder.is_dir():
+        for file in sorted(folder.iterdir()):
+            if file.is_file() and file.suffix.lower() in EXTENSIONS:
+                items.append((file.stem.replace('_', ' '), file))
+    return items
+
+
+def gain_for(volume):
+    share = max(0, min(100, int(volume))) / 100
+    return MAX_GAIN * share * share
+
+
+def decode(path):
+    import miniaudio
+    import numpy as np
+    raw = Path(path).read_bytes()
+    decoded = miniaudio.decode(raw, output_format=miniaudio.SampleFormat.SIGNED16, nchannels=2, sample_rate=RATE)
+    return np.frombuffer(decoded.samples, dtype=np.int16).copy()
+
+
+class Engine:
+    """Считает звук без устройства: удобно проверять и не зависит от окна."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.data = None
+        self.pos = 0
+        self.index = -1
+        self.swap = None
+        self.next = None
+        self.finished = False
+        self.gain = 0.0
+        self.target = 0.0
+        self.paused = False
+        self.repeat = False
+
+    def chunk(self, frames, np):
+        need = frames * 2
+        with self.lock:
+            if self.swap is not None:
+                self.index, self.data = self.swap
+                self.swap = None
+                self.pos = 0
+            step = frames / (RATE * FADE)
+            goal = 0.0 if self.paused else self.target
+            start = self.gain
+            end = min(goal, start + step) if goal > start else max(goal, start - step)
+            self.gain = end
+            data = self.data
+            if data is None or len(data) < 2 or (start <= 0.0 and end <= 0.0):
+                return np.zeros(need, dtype=np.int16)
+            parts = []
+            got = 0
+            while got < need:
+                take = min(need - got, len(data) - self.pos)
+                parts.append(data[self.pos:self.pos + take])
+                self.pos += take
+                got += take
+                if self.pos >= len(data):
+                    self.pos = 0
+                    self.finished = True
+                    if self.next is not None and not self.repeat:
+                        self.index, data = self.next
+                        self.data = data
+                        self.next = None
+        ramp = np.repeat(np.linspace(start, end, frames, dtype=np.float32), 2)
+        return (np.concatenate(parts).astype(np.float32) * ramp).astype(np.int16)
+
+
+class Ambient:
+
+    def __init__(self, a, bar):
+        self.a = a
+        self.path = Path(a.root) / 'editor_settings.json'
+        self.tracks = find_tracks(a.root)
+        self.prefs = load_music(self.path)
+        self.engine = Engine()
+        self.device = None
+        self.backend = ''
+        self.popup = None
+        self.on = False
+        self.index = 0
+        names = [name for name, _ in self.tracks]
+        if self.prefs['track'] in names:
+            self.index = names.index(self.prefs['track'])
+        self.engine.target = 0.0
+        self.engine.repeat = self.prefs['repeat']
+        self.toggle = ttk.Button(bar, text='♪ выкл', width=7, command=self.switch)
+        self.toggle.pack(side='right', padx=(0, 3))
+        self.more = ttk.Button(bar, text='▾', width=2, command=self.open_popup)
+        self.more.pack(side='right', padx=(3, 0))
+        atexit.register(self.shutdown)
+        a.window.after(400, self.tick)
+        if self.prefs['on'] and self.tracks:
+            a.window.after(1200, self.switch)
+
+    def log(self, text, *args):
+        try:
+            self.a.log.info('Фоновая музыка: ' + text, *args)
+        except Exception:
+            pass
+
+    def save(self):
+        name = self.tracks[self.index][0] if self.tracks else ''
+        try:
+            save_music(self.path, on=self.on, volume=self.prefs['volume'], track=name, repeat=self.prefs['repeat'])
+        except OSError:
+            self.log('не удалось сохранить настройки')
+
+    def open_device(self):
+        if self.device is not None:
+            return True
+        try:
+            import miniaudio
+            import numpy as np
+
+            def stream():
+                frames = yield b''
+                while True:
+                    out = array.array('h')
+                    out.frombytes(self.engine.chunk(frames, np).tobytes())
+                    frames = yield out
+            gen = stream()
+            next(gen)
+            device = miniaudio.PlaybackDevice(output_format=miniaudio.SampleFormat.SIGNED16, nchannels=2, sample_rate=RATE, buffersize_msec=150)
+            device.start(gen)
+            self.device = device
+            self.backend = 'miniaudio'
+            return True
+        except Exception as exc:
+            self.log('miniaudio недоступен (%s)', exc)
+        try:
+            import pygame
+            if not pygame.mixer.get_init():
+                pygame.mixer.init()
+            self.backend = 'pygame'
+            self.device = 'pygame'
+            return True
+        except Exception as exc:
+            self.log('звук недоступен (%s)', exc)
+            return False
+
+    def close_device(self):
+        device, self.device = self.device, None
+        try:
+            if device == 'pygame':
+                import pygame
+                pygame.mixer.music.stop()
+            elif device is not None:
+                device.stop()
+                device.close()
+        except Exception:
+            pass
+
+    def load(self, index):
+        if not self.tracks:
+            return
+        file = self.tracks[index][1]
+        if self.backend == 'pygame':
+            try:
+                import pygame
+                pygame.mixer.music.load(str(file))
+                pygame.mixer.music.play(-1)
+                pygame.mixer.music.set_volume(gain_for(self.prefs['volume']))
+            except Exception as exc:
+                self.log('pygame не открыл %s (%s)', file.name, exc)
+            return
+
+        def work():
+            try:
+                data = decode(file)
+            except Exception as exc:
+                self.log('не удалось открыть %s (%s)', file.name, exc)
+                return
+            with self.engine.lock:
+                self.engine.swap = (index, data)
+                self.engine.next = None
+            self.engine.finished = True
+        threading.Thread(target=work, daemon=True).start()
+
+    def preload_next(self):
+        if len(self.tracks) < 2 or self.backend != 'miniaudio' or self.prefs['repeat']:
+            return
+        current = self.engine.index if self.engine.index >= 0 else self.index
+        following = (current + 1) % len(self.tracks)
+        file = self.tracks[following][1]
+
+        def work():
+            try:
+                data = decode(file)
+            except Exception as exc:
+                self.log('не удалось подготовить %s (%s)', file.name, exc)
+                return
+            with self.engine.lock:
+                self.engine.next = (following, data)
+        threading.Thread(target=work, daemon=True).start()
+
+    def switch(self):
+        if not self.tracks:
+            self.open_popup()
+            return
+        self.on = not self.on
+        if self.on:
+            if not self.open_device():
+                self.on = False
+                return
+            self.engine.target = gain_for(self.prefs['volume'])
+            if self.engine.data is None:
+                self.load(self.index)
+            elif self.backend == 'pygame':
+                self.load(self.index)
+        else:
+            self.engine.target = 0.0
+            if self.backend == 'pygame':
+                self.close_device()
+            else:
+                self.a.window.after(int(FADE * 1000) + 300, self.maybe_close)
+        self.refresh()
+        self.save()
+
+    def maybe_close(self):
+        if not self.on:
+            self.close_device()
+
+    def select(self, index):
+        if not self.tracks:
+            return
+        self.index = index % len(self.tracks)
+        if self.on:
+            self.load(self.index)
+        self.save()
+        self.refresh()
+
+    def set_volume(self, value):
+        self.prefs['volume'] = max(0, min(100, int(float(value))))
+        if self.on:
+            self.engine.target = gain_for(self.prefs['volume'])
+            if self.backend == 'pygame':
+                try:
+                    import pygame
+                    pygame.mixer.music.set_volume(gain_for(self.prefs['volume']))
+                except Exception:
+                    pass
+
+    def toggle_repeat(self):
+        self.prefs['repeat'] = not self.prefs['repeat']
+        self.engine.repeat = self.prefs['repeat']
+        if not self.prefs['repeat'] and self.on:
+            self.preload_next()
+        self.refresh()
+        self.save()
+
+    def refresh(self):
+        try:
+            if self.popup is not None and self.popup.winfo_exists():
+                self.again.configure(text='↻ повтор трека: вкл' if self.prefs['repeat'] else '↻ повтор трека: выкл')
+            self.toggle.configure(text='♪ вкл' if self.on else '♪ выкл')
+            if self.tracks and self.popup is not None and self.popup.winfo_exists():
+                self.box.current(self.index)
+        except tk.TclError:
+            pass
+
+    def tick(self):
+        try:
+            window = self.a.window
+            try:
+                self.engine.paused = bool(int(window.attributes('-disabled')))
+            except Exception:
+                self.engine.paused = False
+            if self.on and self.backend == 'miniaudio':
+                if self.engine.index >= 0 and self.engine.index != self.index:
+                    self.index = self.engine.index
+                    self.refresh()
+                if self.engine.finished:
+                    self.engine.finished = False
+                    self.preload_next()
+            window.after(400, self.tick)
+        except tk.TclError:
+            pass
+
+    def open_popup(self):
+        if self.popup is not None and self.popup.winfo_exists():
+            self.popup.destroy()
+            return
+        top = tk.Toplevel(self.a.window)
+        self.popup = top
+        top.title('Музыка')
+        top.resizable(False, False)
+        top.transient(self.a.window)
+        body = ttk.Frame(top, padding=10)
+        body.pack(fill='both', expand=True)
+        if not self.tracks:
+            ttk.Label(body, text='Треков нет. Положи файлы wav, mp3, ogg или flac\nв папку assets/ambient.', justify='left').pack(anchor='w')
+        else:
+            ttk.Label(body, text='Трек').pack(anchor='w')
+            self.box = ttk.Combobox(body, values=[n for n, _ in self.tracks], state='readonly', width=30)
+            self.box.current(self.index)
+            self.box.pack(fill='x', pady=(2, 8))
+            self.box.bind('<<ComboboxSelected>>', lambda e: self.select(self.box.current()))
+            ttk.Label(body, text='Громкость').pack(anchor='w')
+            scale = ttk.Scale(body, from_=0, to=100, orient='horizontal', length=220, command=self.set_volume)
+            scale.set(self.prefs['volume'])
+            scale.pack(fill='x', pady=(2, 8))
+            scale.bind('<ButtonRelease-1>', lambda e: self.save())
+            row = ttk.Frame(body)
+            row.pack(fill='x')
+            ttk.Button(row, text='◀', width=3, command=lambda: self.select(self.index - 1)).pack(side='left')
+            ttk.Button(row, text='▶', width=3, command=lambda: self.select(self.index + 1)).pack(side='left', padx=4)
+            self.again = ttk.Button(body, text='', command=self.toggle_repeat)
+            self.again.pack(fill='x', pady=(8, 0))
+            self.refresh()
+        top.bind('<Escape>', lambda e: top.destroy())
+        top.update_idletasks()
+        x = self.more.winfo_rootx() + self.more.winfo_width() - top.winfo_reqwidth()
+        y = self.more.winfo_rooty() + self.more.winfo_height() + 4
+        top.geometry('+%d+%d' % (max(0, x), y))
+
+    def shutdown(self):
+        try:
+            self.engine.target = 0.0
+            self.close_device()
+        except Exception:
+            pass
+
+
+def install(a, bar):
+    try:
+        a.ambient = Ambient(a, bar)
+    except Exception:
+        a.log.exception('Фоновая музыка не запущена')
+
+
 ===== FILE: editor/app.py (21242 байт) =====
 import sys
 import time
@@ -2518,6 +2871,147 @@ def create(a, x, y):
     wait(a, w)
 
 
+===== FILE: editor/dropdown.py (5319 байт) =====
+import tkinter as tk
+
+
+class Dropdown:
+    """Выпадающее меню из обычных виджетов: слушается темы и открывается наведением."""
+
+    def __init__(self, root, colors, log, on_close=None):
+        self.root = root
+        self.colors = colors
+        self.log = log
+        self.on_close = on_close
+        self.top = None
+        self.owner = None
+        self.safe = []
+        root.bind('<Deactivate>', lambda e: self.close(), add='+')
+        root.bind('<Escape>', lambda e: self.close(), add='+')
+        root.bind_all('<Button-1>', self.outside, add='+')
+
+    def is_open(self):
+        try:
+            return self.top is not None and bool(self.top.winfo_exists())
+        except tk.TclError:
+            return False
+
+    def close(self):
+        top, self.top, self.owner = self.top, None, None
+        if top is not None:
+            try:
+                top.destroy()
+            except tk.TclError:
+                pass
+            if self.on_close is not None:
+                self.on_close()
+
+    def outside(self, event):
+        if not self.is_open():
+            return
+        if str(event.widget).startswith(str(self.top)) or event.widget in self.safe:
+            return
+        self.close()
+
+    def entries(self, menu):
+        result = []
+        last = menu.index('end')
+        if last is None:
+            return result
+        for i in range(last + 1):
+            kind = menu.type(i)
+            if kind == 'tearoff':
+                continue
+            if kind == 'separator':
+                result.append((i, kind, '', 'normal', ''))
+                continue
+            label = menu.entrycget(i, 'label')
+            state = str(menu.entrycget(i, 'state'))
+            mark = ''
+            try:
+                if kind == 'checkbutton':
+                    current = menu.getvar(str(menu.entrycget(i, 'variable')))
+                    mark = '✓' if str(current) == str(menu.entrycget(i, 'onvalue')) else ''
+                elif kind == 'radiobutton':
+                    current = menu.getvar(str(menu.entrycget(i, 'variable')))
+                    mark = '●' if str(current) == str(menu.entrycget(i, 'value')) else ''
+                elif kind == 'cascade':
+                    mark = '▸'
+            except tk.TclError:
+                mark = ''
+            result.append((i, kind, label, state, mark))
+        return result
+
+    def show(self, widget, menu):
+        self.close()
+        try:
+            p = self.colors()
+            items = self.entries(menu)
+            top = tk.Toplevel(self.root)
+            top.no_theme = True
+            top.overrideredirect(True)
+            top.configure(background=p.get('accent_dim', p['muted']))
+            body = tk.Frame(top, background=p['panel'], bd=0)
+            body.pack(padx=1, pady=1)
+            for i, kind, label, state, mark in items:
+                if kind == 'separator':
+                    tk.Frame(body, height=1, background=p['muted']).pack(fill='x', pady=3, padx=6)
+                    continue
+                self.row(body, menu, p, i, kind, label, state, mark)
+            top.update_idletasks()
+            width = top.winfo_reqwidth()
+            x = min(widget.winfo_rootx(), top.winfo_screenwidth() - width - 4)
+            y = widget.winfo_rooty() + widget.winfo_height()
+            top.geometry('+%d+%d' % (max(0, x), y))
+            top.lift()
+            self.top = top
+            self.owner = widget
+            return True
+        except Exception:
+            self.log.exception('Dropdown menu failed')
+            self.close()
+            return False
+
+    def row(self, body, menu, p, i, kind, label, state, mark):
+        disabled = state == 'disabled'
+        base = p['panel']
+        fg = p['muted'] if disabled else p['fg']
+        frame = tk.Frame(body, background=base, bd=0)
+        frame.pack(fill='x')
+        left = tk.Label(frame, text=mark if kind != 'cascade' else '', width=2, background=base, foreground=p.get('accent', fg), anchor='center')
+        text = tk.Label(frame, text=label, anchor='w', padx=4, pady=5, background=base, foreground=fg)
+        right = tk.Label(frame, text=mark if kind == 'cascade' else '', width=2, background=base, foreground=fg)
+        left.pack(side='left')
+        right.pack(side='right')
+        text.pack(side='left', fill='x', expand=True)
+        parts = (frame, left, text, right)
+
+        def paint(color):
+            for part in parts:
+                part.configure(background=color)
+        if disabled:
+            return
+        for part in parts:
+            part.bind('<Enter>', lambda e: paint(p['hover']))
+            part.bind('<Leave>', lambda e: paint(base))
+            part.bind('<Button-1>', lambda e: self.choose(menu, i, kind))
+
+    def choose(self, menu, index, kind):
+        owner = self.owner
+        self.close()
+        if kind == 'cascade':
+            try:
+                sub = self.root.nametowidget(menu.entrycget(index, 'menu'))
+                sub.tk_popup(owner.winfo_rootx(), owner.winfo_rooty() + owner.winfo_height())
+            finally:
+                try:
+                    sub.grab_release()
+                except Exception:
+                    pass
+            return
+        self.root.after_idle(lambda: menu.invoke(index))
+
+
 ===== FILE: editor/edge_edit.py (1131 байт) =====
 import math
 from engine.passage import VECTORS, OPPOSITE
@@ -4099,6 +4593,241 @@ def edit(a, p, key):
     wait(a, w)
 
 
+===== FILE: editor/items_ui.py (10828 байт) =====
+import os
+import tkinter as tk
+from tkinter import ttk, filedialog, messagebox, simpledialog
+
+from PIL import Image, ImageTk
+from editor.conditions import options, var_options, get_key, label, var_label
+from editor.modal import wait
+from editor.scroll_panel import ScrollPanel, fit_dialog
+
+KINDS = {'Обычный': 'item', 'Ключевой (нельзя потерять)': 'key'}
+
+
+def simple_use(commands):
+    """Разбирает команды использования, если они простые: текст, включить переключатель, прибавить к переменной."""
+    text, switch, variable = '', '', None
+    for c in commands:
+        kind = c.get('type')
+        if kind == 'text' and not text and not c.get('name') and 'face' not in c and 'style' not in c:
+            text = c.get('text', '')
+        elif kind == 'switch' and not switch and c.get('operation') == 'on':
+            switch = c.get('flag', '')
+        elif kind == 'variable' and variable is None and c.get('operation') == 'add':
+            variable = (c.get('var', ''), c.get('value', 1))
+        else:
+            return None
+    return text, switch, variable
+
+
+def build_use(text, switch, variable):
+    commands = []
+    if text.strip():
+        commands.append(dict(type='text', name='', text=text))
+    if switch:
+        commands.append(dict(type='switch', flag=switch, operation='on'))
+    if variable and variable[0]:
+        commands.append(dict(type='variable', var=variable[0], operation='add', value=variable[1]))
+    return commands
+
+
+def thumb(path, size):
+    base = Image.new('RGBA', (size, size), (40, 44, 56, 255))
+    try:
+        if path and os.path.isfile(path):
+            picture = Image.open(path).convert('RGBA')
+            picture.thumbnail((size, size))
+            base.alpha_composite(picture, ((size - picture.width) // 2, (size - picture.height) // 2))
+    except Exception:
+        pass
+    return ImageTk.PhotoImage(base)
+
+
+def show(a):
+    p = a.project
+    items = p.setdefault('items', {})
+    w = tk.Toplevel(a.window)
+    w.title('Предметы')
+    fit_dialog(w, 960, 720)
+    footer = ttk.Frame(w, padding=8)
+    footer.pack(side='bottom', fill='x')
+    outer = ttk.Frame(w, padding=10)
+    outer.pack(fill='both', expand=True)
+    left = ttk.Frame(outer)
+    left.pack(side='left', fill='y')
+    ttk.Style(w).configure('Items.Treeview', rowheight=44)
+    box = ttk.Treeview(left, style='Items.Treeview', show='tree', selectmode='browse', height=12)
+    box.column('#0', width=300)
+    box.pack(fill='y', expand=True)
+    thumbs = {}
+    previews = []
+    scroll = ScrollPanel(outer)
+    scroll.pack(side='left', fill='both', expand=True, padx=(12, 0))
+    form = scroll.content
+    name = tk.StringVar()
+    icon = tk.StringVar()
+    kind = tk.StringVar(value='Обычный')
+    stack = tk.StringVar(value='99')
+    consume = tk.BooleanVar(value=True)
+    switch = tk.StringVar(value='— нет —')
+    variable = tk.StringVar(value='— нет —')
+    amount = tk.StringVar(value='1')
+    state = {'key': None, 'custom': None}
+
+    def row(r, text):
+        ttk.Label(form, text=text).grid(row=r, column=0, sticky='nw', pady=4, padx=(0, 8))
+    row(0, 'Название')
+    ttk.Entry(form, textvariable=name, width=44).grid(row=0, column=1, columnspan=2, sticky='w')
+    row(1, 'Описание')
+    description = tk.Text(form, width=44, height=4, wrap='word')
+    description.grid(row=1, column=1, columnspan=2, sticky='w', pady=4)
+    row(2, 'Иконка (PNG)')
+    ttk.Entry(form, textvariable=icon, width=44).grid(row=2, column=1, sticky='w')
+
+    def choose_icon():
+        file = filedialog.askopenfilename(parent=w, filetypes=[('Картинка', '*.png *.jpg *.jpeg *.gif *.webp')])
+        if file:
+            icon.set(file)
+    ttk.Button(form, text='Выбрать…', command=choose_icon).grid(row=2, column=2, padx=4)
+    preview = tk.Label(form, bd=1, relief='solid')
+    preview.grid(row=0, column=3, rowspan=4, padx=12, sticky='n')
+
+    def show_preview(*_):
+        image = thumb(icon.get().strip(), 96)
+        previews[:] = [image]
+        preview.configure(image=image)
+    icon.trace_add('write', show_preview)
+    show_preview()
+    row(3, 'Тип')
+    ttk.Combobox(form, textvariable=kind, values=list(KINDS), state='readonly', width=30).grid(row=3, column=1, sticky='w')
+    row(4, 'Макс. в стопке')
+    ttk.Entry(form, textvariable=stack, width=10).grid(row=4, column=1, sticky='w')
+    ttk.Checkbutton(form, text='Расходуется при использовании', variable=consume).grid(row=5, column=1, columnspan=2, sticky='w', pady=4)
+    use_box = ttk.LabelFrame(form, text='Что происходит при использовании', padding=6)
+    use_box.grid(row=6, column=0, columnspan=3, sticky='we', pady=8)
+    ttk.Label(use_box, text='Сообщение').grid(row=0, column=0, sticky='nw')
+    message = tk.Text(use_box, width=40, height=3, wrap='word')
+    message.grid(row=0, column=1, columnspan=2, sticky='w', pady=2)
+    ttk.Label(use_box, text='Включить переключатель').grid(row=1, column=0, sticky='w')
+    switch_box = ttk.Combobox(use_box, textvariable=switch, values=options(p), state='readonly', width=36)
+    switch_box.grid(row=1, column=1, columnspan=2, sticky='w', pady=2)
+    ttk.Label(use_box, text='Прибавить к переменной').grid(row=2, column=0, sticky='w')
+    var_box = ttk.Combobox(use_box, textvariable=variable, values=var_options(p), state='readonly', width=28)
+    var_box.grid(row=2, column=1, sticky='w', pady=2)
+    ttk.Entry(use_box, textvariable=amount, width=6).grid(row=2, column=2, sticky='w', padx=4)
+    custom_label = ttk.Label(use_box, text='', wraplength=420, foreground='#a05000')
+    custom_label.grid(row=3, column=0, columnspan=3, sticky='w')
+    hint = ttk.Label(form, text='Без сообщения, переключателя и переменной предмет нельзя использовать из инвентаря.', wraplength=520)
+    hint.grid(row=7, column=0, columnspan=3, sticky='w')
+
+    def refresh(select=None):
+        for child in box.get_children():
+            box.delete(child)
+        thumbs.clear()
+        for key, item in items.items():
+            thumbs[key] = thumb(item.get('icon', ''), 36)
+            box.insert('', 'end', iid=key, text='  ' + item.get('name', key), image=thumbs[key])
+        if select in items:
+            box.selection_set(select)
+
+    def load(event=None):
+        sel = box.selection()
+        if not sel:
+            return
+        key = sel[0]
+        item = items[key]
+        state['key'] = key
+        name.set(item.get('name', ''))
+        icon.set(item.get('icon', ''))
+        kind.set(next((k for k, v in KINDS.items() if v == item.get('kind', 'item')), 'Обычный'))
+        stack.set(str(item.get('stack', 99)))
+        consume.set(item.get('consume', True))
+        description.delete('1.0', 'end')
+        description.insert('1.0', item.get('description', ''))
+        parsed = simple_use(item.get('on_use', []))
+        message.delete('1.0', 'end')
+        switch.set(label(p, '') )
+        variable.set(var_label(p, ''))
+        amount.set('1')
+        if parsed is None:
+            state['custom'] = item.get('on_use', [])
+            custom_label.configure(text='Команды использования сложные (%d шт.) и сохранятся как есть. Чтобы заменить их простыми, заполните поля выше и поставьте галочку ниже.' % len(item.get('on_use', [])))
+        else:
+            state['custom'] = None
+            custom_label.configure(text='')
+            text, flag, var = parsed
+            message.insert('1.0', text)
+            switch.set(label(p, flag))
+            if var:
+                variable.set(var_label(p, var[0]))
+                amount.set(str(var[1]))
+    box.bind('<<TreeviewSelect>>', load)
+    replace = tk.BooleanVar(value=False)
+    ttk.Checkbutton(use_box, text='Заменить сложные команды простыми', variable=replace).grid(row=4, column=0, columnspan=3, sticky='w')
+
+    def apply():
+        key = state['key']
+        if key is None:
+            return
+        try:
+            title = name.get().strip()
+            if not title:
+                raise ValueError('Введите название предмета')
+            limit = int(stack.get().strip())
+            if not 1 <= limit <= 999:
+                raise ValueError('Стопка должна быть от 1 до 999')
+            item = items[key]
+            item.update(name=title, description=description.get('1.0', 'end-1c').strip(), icon=icon.get().strip(), kind=KINDS[kind.get()], stack=limit, consume=bool(consume.get()))
+            if state['custom'] is None or replace.get():
+                flag = get_key(switch.get())
+                var_key = get_key(variable.get())
+                item['on_use'] = build_use(message.get('1.0', 'end-1c'), flag, (var_key, int(amount.get().strip() or 1)) if var_key else None)
+                state['custom'] = None
+                replace.set(False)
+            a.dirty = True
+            refresh(key)
+            load()
+        except Exception as exc:
+            messagebox.showerror('Предмет', str(exc), parent=w)
+
+    def add():
+        number = 1
+        while 'item_%03d' % number in items:
+            number += 1
+        title = simpledialog.askstring('Новый предмет', 'Название:', parent=w)
+        if title and title.strip():
+            key = 'item_%03d' % number
+            items[key] = dict(name=title.strip(), description='', icon='', kind='item', stack=99, consume=True, on_use=[])
+            a.dirty = True
+            refresh(key)
+            load()
+        w.grab_set()
+
+    def remove():
+        sel = box.selection()
+        if not sel:
+            return
+        key = sel[0]
+        used = any(("'" + key + "'") in str(m['events']) for m in p['maps'].values())
+        if used and not messagebox.askyesno('Предмет', 'Предмет используется в событиях. Всё равно удалить? Команды с ним перестанут проходить проверку.', parent=w):
+            return
+        del items[key]
+        a.dirty = True
+        state['key'] = None
+        refresh()
+
+    buttons = footer
+    for text, command in (('Применить', apply), ('Добавить предмет', add), ('Удалить', remove), ('Закрыть', w.destroy)):
+        ttk.Button(buttons, text=text, command=command).pack(side='left', padx=4)
+    refresh()
+    if items:
+        box.selection_set(next(iter(items)))
+        load()
+    wait(a, w)
+
+
 ===== FILE: editor/layer_drag.py (3473 байт) =====
 import math
 from engine.layers import stack
@@ -4177,648 +4906,4 @@ def install(app):
     canvas.bind('<Shift-B1-Motion>', move, add='+')
     canvas.bind('<Control-Shift-B1-Motion>', move, add='+')
     canvas.bind('<ButtonRelease-1>', release, add='+')
-
-
-===== FILE: editor/layers_ui.py (19091 байт) =====
-import copy
-import shutil
-import uuid
-import tkinter as tk
-from pathlib import Path
-from tkinter import ttk, filedialog, messagebox, simpledialog
-from PIL import Image, ImageTk
-from engine.layers import ensure, new_layer
-
-BLEND_NAMES = [('normal', 'Обычное'), ('multiply', 'Умножение (тени)'), ('screen', 'Экран (свет)'), ('add', 'Сложение (свечение)')]
-REPEATS = [('none', 'Не повторять'), ('x', 'По горизонтали'), ('y', 'По вертикали'), ('both', 'В обе стороны')]
-FIELDS = [('name', 'Название'), ('scroll_x', 'Движение по X (px/с)'), ('scroll_y', 'Движение по Y (px/с)'), ('offset_x', 'Сдвиг X (px карты)'), ('offset_y', 'Сдвиг Y (px карты)'), ('scale', 'Масштаб'), ('frames', 'Кадров в ряду'), ('fps', 'Скорость анимации (кадров/с)')]
-
-def add_toolbar(a):
-    from editor.toolbar_tabs import page
-    bar = page(a, 'Слои')
-    ttk.Button(bar, text='Слои карты…', command=lambda: show(a)).pack(side='left', padx=5)
-    ttk.Label(bar, text='Небо, облака, туман и другие картинки позади или поверх героя.').pack(side='left', padx=8)
-
-def changed(a):
-    a.dirty = True
-    a.invalidate()
-
-def show(a):
-    if a.playing or a.job:
-        return
-    old = getattr(a, 'layers_window', None)
-    if old is not None and old.winfo_exists():
-        old.lift()
-        return
-    w = tk.Toplevel(a.window)
-    w.geometry('1280x760')
-    w.minsize(1020, 620)
-    a.layers_window = w
-    state = {'map': None, 'photo': None, 'scale': 1.0, 'origin': (0, 0), 'drag': None, 'job': None}
-    vars = {key: tk.StringVar() for key, _ in FIELDS}
-    vars['parallax'] = tk.StringVar(value='0.9')
-    v_follow = tk.BooleanVar(value=True)
-    v_opacity = tk.DoubleVar(value=100.0)
-    v_blend = tk.StringVar()
-    v_repeat = tk.StringVar()
-    v_file = tk.StringVar()
-
-    left = ttk.Frame(w, padding=8)
-    left.pack(side='left', fill='y')
-    buttons = ttk.Frame(left)
-    buttons.pack(side='bottom', fill='x', pady=(6, 0))
-    box = tk.Listbox(left, width=32, height=8, exportselection=False)
-    box.pack(side='top', fill='both', expand=True)
-
-    right = ttk.Frame(w, padding=8)
-    right.pack(side='left', fill='y')
-
-    view = ttk.Frame(w, padding=8)
-    view.pack(side='left', fill='both', expand=True)
-    ttk.Label(view, text='Предпросмотр карты. Выберите слой в списке и тяните его мышью. Стрелки — на 1 px, Shift + стрелки — на 10 px.', wraplength=520, justify='left').pack(side='top', anchor='w', pady=(0, 6))
-    preview = tk.Canvas(view, bg='#161a22', highlightthickness=1, highlightbackground='#444', takefocus=1)
-    preview.pack(side='top', fill='both', expand=True)
-
-    def layers():
-        return ensure(a.world.map)
-
-    def rows():
-        return list(reversed(layers()))
-
-    def selected():
-        picked = box.curselection()
-        if not picked:
-            return None
-        items = rows()
-        return items[picked[0]] if picked[0] < len(items) else None
-
-    def caption(layer):
-        mark = '[x] ' if layer.get('visible', True) else '[ ] '
-        if layer['kind'] == 'actors':
-            return '▶ Герой и объекты'
-        if layer['kind'] == 'background':
-            return mark + 'Фон карты'
-        return mark + layer.get('name', 'Слой')
-
-    def schedule():
-        if state['job'] is None and w.winfo_exists():
-            state['job'] = w.after(30, render)
-
-    def render():
-        state['job'] = None
-        if not w.winfo_exists():
-            return
-        cw = max(2, preview.winfo_width() - 2)
-        ch = max(2, preview.winfo_height() - 2)
-        try:
-            mid = a.world.map_id
-            bw, bh = a.scene.size(a.project, mid)
-            factor = min(cw / bw, ch / bh)
-            pw = max(2, int(bw * factor))
-            ph = max(2, int(bh * factor))
-            frame = a.scene.draw(a.project, a.world.view_state(), (pw, ph), origin=(0, 0), view=(bw, bh), editor=True)
-            photo = ImageTk.PhotoImage(frame)
-        except Exception:
-            a.log.exception('Layer preview')
-            return
-        ox = (cw - pw) // 2 + 1
-        oy = (ch - ph) // 2 + 1
-        state.update(photo=photo, scale=factor, origin=(ox, oy))
-        preview.delete('all')
-        preview.create_image(ox, oy, anchor='nw', image=photo)
-        layer = selected()
-        if layer is not None and layer['kind'] == 'image':
-            data = a.scene.layer_frames(layer)
-            if data and data[0]:
-                tile = data[0][0]
-                scale = max(0.01, float(layer.get('scale', 1.0)))
-                x0 = ox + float(layer.get('offset_x', 0.0)) * factor
-                y0 = oy + float(layer.get('offset_y', 0.0)) * factor
-                preview.create_rectangle(x0, y0, x0 + tile.width * scale * factor, y0 + tile.height * scale * factor, outline='#33c8ff', dash=(5, 3), width=2)
-
-    def sync_follow(*_):
-        layer = selected()
-        if layer is None or layer['kind'] != 'image':
-            return
-        if v_follow.get():
-            parallax_entry.configure(state='disabled')
-            return
-        parallax_entry.configure(state='normal')
-        try:
-            if float(vars['parallax'].get().replace(',', '.')) >= 0.999:
-                vars['parallax'].set('0.9')
-        except ValueError:
-            vars['parallax'].set('0.9')
-
-    def refresh(choose=None):
-        state['map'] = a.world.map_id
-        w.title('Слои карты — ' + a.world.map_id)
-        items = rows()
-        box.delete(0, 'end')
-        for layer in items:
-            box.insert('end', caption(layer))
-        if choose is not None and choose in items:
-            box.selection_set(items.index(choose))
-        elif items:
-            box.selection_set(0)
-        load()
-
-    def load(*_):
-        layer = selected()
-        is_image = layer is not None and layer['kind'] == 'image'
-        for widget in form_widgets:
-            try:
-                widget.configure(state=('readonly' if isinstance(widget, ttk.Combobox) else 'normal') if is_image else 'disabled')
-            except tk.TclError:
-                pass
-        schedule()
-        if not is_image:
-            info.config(text='Служебная строка. Её можно двигать вверх и вниз: всё выше неё рисуется над героем, всё ниже — под ним.' if layer is not None and layer['kind'] == 'actors' else 'Фон карты. Его можно скрыть и двигать, чтобы поставить небо позади него. Для неба фон должен быть PNG с прозрачными местами.')
-            return
-        info.config(text='')
-        for key, _ in FIELDS:
-            vars[key].set(str(layer.get(key, '')))
-        value = float(layer.get('parallax', 1.0))
-        v_follow.set(value >= 0.999)
-        vars['parallax'].set(str(value if value < 0.999 else 0.9))
-        sync_follow()
-        v_opacity.set(round(layer.get('opacity', 1.0) * 100))
-        v_blend.set(dict(BLEND_NAMES).get(layer.get('blend', 'normal'), ''))
-        v_repeat.set(dict(REPEATS).get(layer.get('repeat', 'none'), ''))
-        v_file.set(Path(layer.get('file', '')).name)
-
-    def apply():
-        layer = selected()
-        if layer is None or layer['kind'] != 'image':
-            return
-        try:
-            layer['name'] = vars['name'].get().strip() or 'Слой'
-            for key in ('scroll_x', 'scroll_y', 'offset_x', 'offset_y', 'scale', 'fps'):
-                layer[key] = float(vars[key].get().replace(',', '.'))
-            frames = int(vars['frames'].get())
-            if frames < 1 or layer['scale'] <= 0 or layer['fps'] <= 0:
-                raise ValueError('range')
-            layer['frames'] = frames
-            if v_follow.get():
-                layer['parallax'] = 1.0
-            else:
-                depth = float(vars['parallax'].get().replace(',', '.'))
-                if depth < 0 or depth > 1:
-                    raise ValueError('depth')
-                layer['parallax'] = depth
-        except ValueError:
-            messagebox.showerror('Слой', 'Проверьте числа: масштаб, скорость и кадры должны быть больше нуля, а глубина — от 0 до 1.', parent=w)
-            return
-        layer['opacity'] = round(max(0.0, min(100.0, v_opacity.get())) / 100, 2)
-        blend = [k for k, t in BLEND_NAMES if t == v_blend.get()]
-        repeat = [k for k, t in REPEATS if t == v_repeat.get()]
-        layer['blend'] = blend[0] if blend else 'normal'
-        layer['repeat'] = repeat[0] if repeat else 'none'
-        changed(a)
-        refresh(layer)
-
-    def fit_map():
-        layer = selected()
-        if layer is None or layer['kind'] != 'image':
-            return
-        apply()
-        data = a.scene.layer_frames(layer)
-        if not data or not data[0]:
-            return
-        tile = data[0][0]
-        bw, bh = a.scene.size(a.project, a.world.map_id)
-        layer['scale'] = round(max(bw / tile.width, bh / tile.height), 3)
-        layer['offset_x'] = 0.0
-        layer['offset_y'] = 0.0
-        layer['parallax'] = 1.0
-        layer['repeat'] = 'none'
-        changed(a)
-        refresh(layer)
-
-    def add():
-        source = filedialog.askopenfilename(parent=w, title='Картинка слоя', filetypes=[('Изображения', '*.png *.webp *.gif *.jpg *.jpeg *.bmp')])
-        if not source:
-            return
-        try:
-            image = Image.open(source)
-            animated = getattr(image, 'is_animated', False)
-            frames = 1
-            if not animated:
-                frames = simpledialog.askinteger('Кадры', 'Сколько кадров в одной строке картинки?\n1 — обычная картинка (небо, туман).', initialvalue=1, minvalue=1, maxvalue=200, parent=w)
-                if frames is None:
-                    return
-                if image.width % frames:
-                    raise ValueError('Ширина картинки ' + str(image.width) + ' px не делится на ' + str(frames) + ' кадров поровну.')
-            folder = a.root / 'assets' / 'imported'
-            folder.mkdir(parents=True, exist_ok=True)
-            dest = folder / ('layer_' + uuid.uuid4().hex[:12] + Path(source).suffix.lower())
-            shutil.copyfile(source, dest)
-        except Exception as exc:
-            messagebox.showerror('Слой', str(exc), parent=w)
-            return
-        layer = new_layer(str(dest.resolve()), Path(source).stem, frames)
-        items = layers()
-        index = next((i for i, l in enumerate(items) if l['kind'] == 'background'), -1) + 1
-        items.insert(index, layer)
-        changed(a)
-        refresh(layer)
-
-    def replace_file():
-        layer = selected()
-        if layer is None or layer['kind'] != 'image':
-            return
-        source = filedialog.askopenfilename(parent=w, title='Новая картинка слоя', filetypes=[('Изображения', '*.png *.webp *.gif *.jpg *.jpeg *.bmp')])
-        if not source:
-            return
-        folder = a.root / 'assets' / 'imported'
-        folder.mkdir(parents=True, exist_ok=True)
-        dest = folder / ('layer_' + uuid.uuid4().hex[:12] + Path(source).suffix.lower())
-        shutil.copyfile(source, dest)
-        layer['file'] = str(dest.resolve())
-        changed(a)
-        refresh(layer)
-
-    def duplicate():
-        layer = selected()
-        if layer is None or layer['kind'] != 'image':
-            return
-        items = layers()
-        copy_ = copy.deepcopy(layer)
-        copy_['id'] = 'layer_' + uuid.uuid4().hex[:8]
-        copy_['name'] = layer.get('name', 'Слой') + ' (копия)'
-        items.insert(items.index(layer) + 1, copy_)
-        changed(a)
-        refresh(copy_)
-
-    def delete():
-        layer = selected()
-        if layer is None or layer['kind'] != 'image':
-            return
-        if not messagebox.askyesno('Удалить слой', 'Удалить слой «' + layer.get('name', '') + '»? Файл картинки останется на диске.', parent=w):
-            return
-        layers().remove(layer)
-        changed(a)
-        refresh()
-
-    def move(delta):
-        layer = selected()
-        if layer is None:
-            return
-        items = layers()
-        i = items.index(layer)
-        j = i + delta
-        if 0 <= j < len(items):
-            items[i], items[j] = items[j], items[i]
-            changed(a)
-            refresh(layer)
-
-    def toggle():
-        layer = selected()
-        if layer is None or layer['kind'] == 'actors':
-            return
-        layer['visible'] = not layer.get('visible', True)
-        changed(a)
-        refresh(layer)
-
-    def shift_layer(layer, dx, dy):
-        layer['offset_x'] = round(float(layer.get('offset_x', 0.0)) + dx, 1)
-        layer['offset_y'] = round(float(layer.get('offset_y', 0.0)) + dy, 1)
-        vars['offset_x'].set(str(layer['offset_x']))
-        vars['offset_y'].set(str(layer['offset_y']))
-        a.dirty = True
-        schedule()
-
-    def press(e):
-        preview.focus_set()
-        layer = selected()
-        if layer is None or layer['kind'] != 'image':
-            state['drag'] = None
-            return
-        state['drag'] = (e.x, e.y, float(layer.get('offset_x', 0.0)), float(layer.get('offset_y', 0.0)), layer)
-
-    def drag(e):
-        item = state['drag']
-        if item is None:
-            return
-        x0, y0, ox, oy, layer = item
-        factor = max(state['scale'], 0.001)
-        layer['offset_x'] = round(ox + (e.x - x0) / factor, 1)
-        layer['offset_y'] = round(oy + (e.y - y0) / factor, 1)
-        vars['offset_x'].set(str(layer['offset_x']))
-        vars['offset_y'].set(str(layer['offset_y']))
-        a.dirty = True
-        schedule()
-
-    def release(e):
-        if state['drag'] is not None:
-            state['drag'] = None
-            changed(a)
-
-    def key(e):
-        layer = selected()
-        if layer is None or layer['kind'] != 'image':
-            return
-        step = 10 if e.state & 1 else 1
-        delta = {'Left': (-step, 0), 'Right': (step, 0), 'Up': (0, -step), 'Down': (0, step)}.get(e.keysym)
-        if delta is None:
-            return
-        shift_layer(layer, *delta)
-        changed(a)
-        return 'break'
-
-    for text, fn in (('Добавить картинку…', add), ('Копия', duplicate), ('Удалить', delete), ('Вверх (ближе к зрителю)', lambda: move(1)), ('Вниз (дальше)', lambda: move(-1)), ('Показать / скрыть', toggle)):
-        ttk.Button(buttons, text=text, command=fn).pack(fill='x', pady=2)
-
-    form_widgets = []
-    info = ttk.Label(right, text='', wraplength=360, justify='left')
-    info.grid(row=0, column=0, columnspan=2, sticky='w', pady=4)
-    row = 1
-    for key_name, title in FIELDS:
-        ttk.Label(right, text=title).grid(row=row, column=0, sticky='w', pady=3)
-        entry = ttk.Entry(right, textvariable=vars[key_name], width=16)
-        entry.grid(row=row, column=1, sticky='w', pady=3, padx=(8, 0))
-        form_widgets.append(entry)
-        row += 1
-        if key_name == 'name':
-            follow = ttk.Checkbutton(right, text='Двигается вместе с картой', variable=v_follow, command=sync_follow)
-            follow.grid(row=row, column=0, columnspan=2, sticky='w', pady=3)
-            form_widgets.append(follow)
-            row += 1
-            ttk.Label(right, text='Глубина (0 = на экране, 0.9 = далеко)').grid(row=row, column=0, sticky='w', pady=3)
-            parallax_entry = ttk.Entry(right, textvariable=vars['parallax'], width=16)
-            parallax_entry.grid(row=row, column=1, sticky='w', pady=3, padx=(8, 0))
-            row += 1
-    ttk.Label(right, text='Прозрачность, %').grid(row=row, column=0, sticky='w', pady=3)
-    scale = ttk.Scale(right, from_=0, to=100, variable=v_opacity, length=160)
-    scale.grid(row=row, column=1, sticky='w', pady=3, padx=(8, 0))
-    form_widgets.append(scale)
-    row += 1
-    ttk.Label(right, text='Наложение').grid(row=row, column=0, sticky='w', pady=3)
-    blend_box = ttk.Combobox(right, textvariable=v_blend, values=[t for _, t in BLEND_NAMES], state='readonly', width=18)
-    blend_box.grid(row=row, column=1, sticky='w', pady=3, padx=(8, 0))
-    form_widgets.append(blend_box)
-    row += 1
-    ttk.Label(right, text='Повторять картинку').grid(row=row, column=0, sticky='w', pady=3)
-    repeat_box = ttk.Combobox(right, textvariable=v_repeat, values=[t for _, t in REPEATS], state='readonly', width=18)
-    repeat_box.grid(row=row, column=1, sticky='w', pady=3, padx=(8, 0))
-    form_widgets.append(repeat_box)
-    row += 1
-    ttk.Label(right, text='Файл').grid(row=row, column=0, sticky='w', pady=3)
-    ttk.Label(right, textvariable=v_file, wraplength=150).grid(row=row, column=1, sticky='w', pady=3, padx=(8, 0))
-    row += 1
-    replace = ttk.Button(right, text='Заменить картинку…', command=replace_file)
-    replace.grid(row=row, column=1, sticky='w', pady=3, padx=(8, 0))
-    form_widgets.append(replace)
-    row += 1
-    fit_button = ttk.Button(right, text='Растянуть на всю карту', command=fit_map)
-    fit_button.grid(row=row, column=1, sticky='w', pady=3, padx=(8, 0))
-    form_widgets.append(fit_button)
-    row += 1
-    apply_button = ttk.Button(right, text='Применить', command=apply)
-    apply_button.grid(row=row, column=1, sticky='w', pady=8, padx=(8, 0))
-    form_widgets.append(apply_button)
-    row += 1
-    ttk.Label(right, wraplength=360, justify='left', text='Слои выше строки «Герой и объекты» рисуются над героем, ниже — под ним. Чтобы небо было видно сквозь фон, фон карты должен быть PNG с прозрачными местами, а слой неба стоять под фоном. Если галочка «Двигается вместе с картой» снята, слой смещается медленнее карты (глубина меньше 1).').grid(row=row, column=0, columnspan=2, sticky='w', pady=8)
-
-    box.bind('<<ListboxSelect>>', load)
-    preview.bind('<Button-1>', press)
-    preview.bind('<B1-Motion>', drag)
-    preview.bind('<ButtonRelease-1>', release)
-    preview.bind('<KeyPress>', key)
-    preview.bind('<Configure>', lambda e: schedule())
-
-    def watch():
-        if not w.winfo_exists():
-            return
-        if state['map'] != a.world.map_id:
-            refresh()
-        w.after(500, watch)
-
-    def close():
-        a.layers_window = None
-        w.destroy()
-    w.protocol('WM_DELETE_WINDOW', close)
-    refresh()
-    watch()
-
-
-===== FILE: editor/log_ui.py (766 байт) =====
-import tkinter as tk
-
-def show(a):
-    if a.log_window and a.log_window.winfo_exists():
-        a.log_window.lift()
-        return
-    from tkinter.scrolledtext import ScrolledText
-    w = tk.Toplevel(a.window)
-    w.title('Журнал')
-    w.geometry('1000x500')
-    a.log_window = w
-    text = ScrolledText(w, wrap='none')
-    text.pack(fill='both', expand=True)
-    last = ['']
-
-    def refresh():
-        if not w.winfo_exists():
-            return
-        current = '\n'.join(a.records)
-        if current != last[0]:
-            text.configure(state='normal')
-            text.delete('1.0', 'end')
-            text.insert('end', current)
-            text.configure(state='disabled')
-            last[0] = current
-        w.after(1000, refresh)
-    refresh()
-
-
-===== FILE: editor/map_music_ui.py (5313 байт) =====
-import os
-import tkinter as tk
-from pathlib import Path
-from tkinter import ttk, filedialog, messagebox
-
-AUDIO = [('Музыка', '*.mp3 *.ogg *.wav *.flac *.m4a'), ('Все файлы', '*.*')]
-
-
-def same_file(a, b):
-    return bool(a) and bool(b) and os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
-
-
-def show(a):
-    maps = a.project['maps']
-    key = a.world.map_id
-    m = a.world.map
-    win = tk.Toplevel(a.window)
-    win.title('Музыка локации «' + key + '»')
-    win.transient(a.window)
-    win.resizable(False, False)
-    mode = tk.StringVar(value='stop' if m.get('music_stop') else ('file' if m.get('music') else 'keep'))
-    path = tk.StringVar(value=m.get('music', '') or '')
-    frame = ttk.Frame(win, padding=12)
-    frame.pack(fill='both', expand=True)
-    ttk.Radiobutton(frame, text='Не менять (продолжает играть то, что играло)', variable=mode, value='keep').grid(row=0, column=0, columnspan=3, sticky='w', pady=2)
-    ttk.Radiobutton(frame, text='Играть файл:', variable=mode, value='file').grid(row=1, column=0, sticky='w', pady=2)
-    entry = ttk.Entry(frame, textvariable=path, width=52)
-    entry.grid(row=1, column=1, padx=6, pady=2)
-    hint = tk.StringVar()
-
-    def refresh_hint(*_):
-        current = path.get().strip()
-        others = [name for name, other in maps.items() if name != key and same_file(current, other.get('music', ''))]
-        hint.set('Эта же музыка у локаций: ' + ', '.join(others) + ' - при переходах между ними она не прерывается.' if others and mode.get() == 'file' else '')
-
-    def pick():
-        start = os.path.dirname(path.get()) if path.get() else str(a.root)
-        chosen = filedialog.askopenfilename(parent=win, title='Музыка локации', initialdir=start, filetypes=AUDIO)
-        if chosen:
-            path.set(str(Path(chosen).resolve()))
-            mode.set('file')
-
-    ttk.Button(frame, text='Выбрать…', command=pick).grid(row=1, column=2, pady=2)
-    ttk.Radiobutton(frame, text='Тишина (музыка плавно затихнет)', variable=mode, value='stop').grid(row=2, column=0, columnspan=3, sticky='w', pady=2)
-    ttk.Label(frame, textvariable=hint, wraplength=520, foreground='#2f6f9f').grid(row=3, column=0, columnspan=3, sticky='w', pady=(8, 2))
-    fades = ttk.LabelFrame(frame, text='Плавность смены музыки (для всей игры)', padding=8)
-    fades.grid(row=5, column=0, columnspan=3, sticky='we', pady=(10, 0))
-    fade_out = tk.StringVar(value=str(a.project.get('music_fade_out', 1.2)))
-    fade_in = tk.StringVar(value=str(a.project.get('music_fade_in', 0.5)))
-    ttk.Label(fades, text='Прежняя музыка затихает, сек:').grid(row=0, column=0, sticky='w', pady=2)
-    tk.Spinbox(fades, from_=0.0, to=10.0, increment=0.1, width=6, textvariable=fade_out, format='%.1f').grid(row=0, column=1, padx=8)
-    ttk.Label(fades, text='Новая музыка нарастает, сек:').grid(row=1, column=0, sticky='w', pady=2)
-    tk.Spinbox(fades, from_=0.0, to=10.0, increment=0.1, width=6, textvariable=fade_in, format='%.1f').grid(row=1, column=1, padx=8)
-    ttk.Label(fades, text='0 - без плавности. Прежняя затихает, потом сразу начинается новая.', foreground='#666666').grid(row=2, column=0, columnspan=2, sticky='w', pady=(4, 0))
-    path.trace_add('write', refresh_hint)
-    mode.trace_add('write', refresh_hint)
-    refresh_hint()
-
-    def save():
-        try:
-            out_value = float(fade_out.get().replace(',', '.'))
-            in_value = float(fade_in.get().replace(',', '.'))
-            if not (0 <= out_value <= 10 and 0 <= in_value <= 10):
-                raise ValueError
-        except ValueError:
-            messagebox.showerror('Музыка', 'Плавность - число секунд от 0 до 10.', parent=win)
-            return
-        choice = mode.get()
-        file = path.get().strip()
-        if choice == 'file':
-            if not file or not os.path.isfile(file):
-                messagebox.showerror('Музыка', 'Выберите существующий файл.', parent=win)
-                return
-            m['music'] = str(Path(file).resolve())
-            m.pop('music_stop', None)
-        elif choice == 'stop':
-            m.pop('music', None)
-            m['music_stop'] = True
-        else:
-            m.pop('music', None)
-            m.pop('music_stop', None)
-        a.project['music_fade_out'] = round(out_value, 2)
-        a.project['music_fade_in'] = round(in_value, 2)
-        a.dirty = True
-        a.status.set('Музыка локации «' + key + '»: ' + {'file': os.path.basename(file), 'stop': 'тишина', 'keep': 'не менять'}[choice])
-        win.destroy()
-
-    buttons = ttk.Frame(frame)
-    buttons.grid(row=6, column=0, columnspan=3, sticky='e', pady=(10, 0))
-    ttk.Button(buttons, text='Готово', command=save).pack(side='left', padx=4)
-    ttk.Button(buttons, text='Отмена', command=win.destroy).pack(side='left', padx=4)
-    win.bind('<Escape>', lambda e: win.destroy())
-    win.grab_set()
-    win.focus_set()
-    a.window.wait_window(win)
-
-
-===== FILE: editor/map_tools.py (2904 байт) =====
-import copy
-
-
-def command_lists(commands):
-    yield commands
-    for c in list(commands):
-        if c['type'] == 'if':
-            yield from command_lists(c['then'])
-            yield from command_lists(c['else'])
-        elif c['type'] == 'choice':
-            for option in c['options']:
-                yield from command_lists(option['commands'])
-            if c.get('cancel') is not None:
-                yield from command_lists(c['cancel'])
-
-
-def project_lists(project, skip=None):
-    for mid, m in project['maps'].items():
-        if mid == skip:
-            continue
-        for e in m['events']:
-            for pg in e['pages']:
-                yield from command_lists(pg['commands'])
-
-
-def links_to(project, key):
-    total = 0
-    where = []
-    for mid in project['maps']:
-        if mid == key:
-            continue
-        count = 0
-        for lst in project_lists({'maps': {mid: project['maps'][mid]}}):
-            count += sum((1 for c in lst if c['type'] == 'transfer' and c.get('target') == key))
-        if count:
-            total += count
-            where.append(mid)
-    return total, where
-
-
-def rename_map(project, old, new):
-    new = new.strip()
-    if not new:
-        raise ValueError('Имя локации не может быть пустым')
-    if old not in project['maps']:
-        raise ValueError('Такой локации нет')
-    if new == old:
-        return 0
-    if new in project['maps']:
-        raise ValueError('Локация с таким именем уже есть')
-    project['maps'] = {(new if k == old else k): v for k, v in project['maps'].items()}
-    if project['start_map'] == old:
-        project['start_map'] = new
-    changed = 0
-    for lst in project_lists(project):
-        for c in lst:
-            if c['type'] == 'transfer' and c.get('target') == old:
-                c['target'] = new
-                changed += 1
-    return changed
-
-
-def delete_map(project, key, drop_links=False):
-    maps = project['maps']
-    if key not in maps:
-        raise ValueError('Такой локации нет')
-    if len(maps) <= 1:
-        raise ValueError('Нужна хотя бы одна локация')
-    total, _ = links_to(project, key)
-    if total and (not drop_links):
-        raise ValueError('На локацию ссылаются команды перехода')
-    del maps[key]
-    if project['start_map'] == key:
-        project['start_map'] = next(iter(maps))
-    removed = 0
-    for lst in project_lists(project):
-        before = len(lst)
-        lst[:] = [c for c in lst if not (c['type'] == 'transfer' and c.get('target') == key)]
-        removed += before - len(lst)
-    return removed
-
-
-def empty_project(template, key, map_data):
-    p = copy.deepcopy(template)
-    p['maps'] = {key: map_data}
-    p['start_map'] = key
-    p['switches'] = {}
-    if 'faces' in p:
-        p['faces'] = {}
-    return p
 

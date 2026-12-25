@@ -2245,6 +2245,184 @@
               "solid": true
             }
           ]
+        },
+        {
+          "id": "Стол",
+          "name": "Стол",
+          "x": 2,
+          "y": 5,
+          "pages": [
+            {
+              "name": "Стол",
+              "profile": "lever_brass",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "",
+                  "text": "Подойди к предметам на столе: наведи мышь и нажми. Esc закрывает картинку."
+                },
+                {
+                  "type": "interactive",
+                  "background": "C:\\Users\\Nightmar\\Desktop\\RPG Constructor\\rpg-constructor-1.2.3\\assets\\guide_table.png",
+                  "auto_close": false,
+                  "layers": [
+                    {
+                      "name": "Лампа",
+                      "file": "C:\\Users\\Nightmar\\Desktop\\RPG Constructor\\rpg-constructor-1.2.3\\assets\\guide_lamp.png",
+                      "x": 960,
+                      "y": 110,
+                      "scale": 1.0,
+                      "highlight": "outline",
+                      "once": false,
+                      "condition": {
+                        "switch": "",
+                        "value": true,
+                        "self": "",
+                        "self_value": true
+                      },
+                      "commands": [
+                        {
+                          "type": "text",
+                          "name": "",
+                          "text": "Лампа светит тёплым светом. Слои можно менять местами и накладывать друг на друга."
+                        },
+                        {
+                          "type": "show_image",
+                          "file": "D:/Фотошопные дела/Мини модельки/Комната/anime-girl-smile-happy.gif",
+                          "transition": "fade",
+                          "duration": 0.5,
+                          "fit": "auto"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "Кружка",
+                      "file": "C:\\Users\\Nightmar\\Desktop\\RPG Constructor\\rpg-constructor-1.2.3\\assets\\guide_mug.png",
+                      "x": 330,
+                      "y": 300,
+                      "scale": 1.0,
+                      "highlight": "both",
+                      "once": false,
+                      "condition": {
+                        "switch": "",
+                        "value": true,
+                        "self": "",
+                        "self_value": true
+                      },
+                      "commands": [
+                        {
+                          "type": "text",
+                          "name": "",
+                          "text": "Кружка ещё тёплая. Под ней лежала конфета."
+                        },
+                        {
+                          "type": "give_item",
+                          "item": "item_004",
+                          "count": 1
+                        },
+                        {
+                          "type": "self_switch",
+                          "flag": "B",
+                          "operation": "on"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "Книга",
+                      "file": "C:\\Users\\Nightmar\\Desktop\\RPG Constructor\\rpg-constructor-1.2.3\\assets\\guide_book.png",
+                      "x": 560,
+                      "y": 360,
+                      "scale": 1.0,
+                      "highlight": "bright",
+                      "once": false,
+                      "condition": {
+                        "switch": "",
+                        "value": true,
+                        "self": "",
+                        "self_value": true
+                      },
+                      "commands": [
+                        {
+                          "type": "text",
+                          "name": "",
+                          "text": "Ты пролистал книгу, и оттуда выпала записка. Она появилась на столе: слой показывается по условию."
+                        },
+                        {
+                          "type": "self_switch",
+                          "flag": "A",
+                          "operation": "on"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "Записка",
+                      "file": "C:\\Users\\Nightmar\\Desktop\\RPG Constructor\\rpg-constructor-1.2.3\\assets\\guide_paper.png",
+                      "x": 880,
+                      "y": 470,
+                      "scale": 1.0,
+                      "highlight": "outline",
+                      "once": true,
+                      "condition": {
+                        "switch": "",
+                        "value": true,
+                        "self": "A",
+                        "self_value": true
+                      },
+                      "commands": [
+                        {
+                          "type": "text",
+                          "name": "",
+                          "text": "Записка с короткой надписью. Теперь она у тебя в инвентаре."
+                        },
+                        {
+                          "type": "give_item",
+                          "item": "item_002",
+                          "count": 1
+                        }
+                      ]
+                    },
+                    {
+                      "name": "room_0001_Корзина",
+                      "file": "D:/Фотошопные дела/Мини модельки/Комната/room_0001_Корзина.png",
+                      "x": 155,
+                      "y": 473,
+                      "scale": 1.0,
+                      "highlight": "outline",
+                      "once": true,
+                      "condition": {
+                        "switch": "",
+                        "value": true,
+                        "self": "B",
+                        "self_value": true
+                      },
+                      "commands": [
+                        {
+                          "type": "text",
+                          "text": "Просто мусорка",
+                          "name": ""
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "name": "",
+                  "text": "Картинка закрыта, и событие продолжается."
+                }
+              ],
+              "solid": false
+            }
+          ]
         }
       ],
       "edges": [],
@@ -2519,7 +2697,7 @@
     "pause_head": {
       "text": "Пауза",
       "x": 0.5,
-      "y": 0.1335,
+      "y": 0.2,
       "size": 48,
       "color": "#ffffff",
       "visible": true
@@ -2528,16 +2706,13 @@
       "title": [],
       "pause": [],
       "slots": [],
+      "items": [],
       "settings": [],
       "audio": [],
       "video": [],
-      "keys": [],
-      "items": []
+      "keys": []
     },
-    "overrides": {
-      "slots": {},
-      "items": {}
-    },
+    "overrides": {},
     "transition": {
       "effect": "fade",
       "duration": 1.0,
@@ -2603,8 +2778,8 @@
         {
           "id": "new",
           "text": "Новая игра",
-          "x": 0.5045,
-          "y": 0.4148,
+          "x": 0.5,
+          "y": 0.42,
           "w": 0.3,
           "h": 0.085,
           "image": "",
@@ -2614,8 +2789,8 @@
         {
           "id": "continue",
           "text": "Продолжить",
-          "x": 0.5045,
-          "y": 0.5148,
+          "x": 0.5,
+          "y": 0.52,
           "w": 0.3,
           "h": 0.085,
           "image": "",
@@ -2625,8 +2800,8 @@
         {
           "id": "load",
           "text": "Загрузить",
-          "x": 0.5045,
-          "y": 0.6148,
+          "x": 0.5,
+          "y": 0.62,
           "w": 0.3,
           "h": 0.085,
           "image": "",
@@ -2636,8 +2811,8 @@
         {
           "id": "settings",
           "text": "Настройки",
-          "x": 0.5045,
-          "y": 0.7148,
+          "x": 0.5,
+          "y": 0.72,
           "w": 0.3,
           "h": 0.085,
           "image": "",
@@ -2647,8 +2822,8 @@
         {
           "id": "exit",
           "text": "Выход",
-          "x": 0.5045,
-          "y": 0.8148,
+          "x": 0.5,
+          "y": 0.82,
           "w": 0.3,
           "h": 0.085,
           "image": "",

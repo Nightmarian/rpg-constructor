@@ -46,6 +46,8 @@ def drain(w, pick):
             w.page_started = -1e9
             w.interact()
         w.images.clear()
+        if w.scene_open():
+            w.close_scene()
         w.advance()
         if not (w.pending or w.dialogue or w.choice is not None or w.transition.active or w.hero_fade):
             return True

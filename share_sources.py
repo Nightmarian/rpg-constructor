@@ -4,6 +4,7 @@
 import os
 import subprocess
 import time
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -127,6 +128,31 @@ def main():
         if missing:
             index.append('  (нет в проекте: ' + ', '.join(missing) + ')')
     (OUT / '00_index.txt').write_text('\n'.join(index), encoding='utf-8')
+
+    skill = [
+        '---',
+        'name: rpg-constructor-source',
+        'description: "Исходный код проекта rpg-constructor, конструктор RPG на Python с движком, редактором, меню, предметами и экспортом. Используй, когда пользователь просит изменить, исправить или объяснить код этого проекта."',
+        '---',
+        '',
+        '# Исходники rpg-constructor',
+        '',
+        'Снимок кода от ' + time.strftime('%d.%m.%Y %H:%M') + '. Файлы лежат в папке references/. Перед правкой открой нужный пакет и опирайся на точный текст файлов.',
+        '',
+        'Пакеты:',
+    ]
+    for key, title, patterns in PACKS:
+        if (OUT / ('pack_%s.txt' % key)).exists():
+            skill.append('- references/pack_%s.txt: %s' % (key, title))
+    skill.append('')
+    skill.append('Полный снимок по папкам: references/engine_*.txt, editor_*.txt, project_*.txt и др. Оглавление и коммиты: references/00_index.txt.')
+    archive = OUT / 'rpg-constructor-source.zip'
+    with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED) as z:
+        z.writestr('SKILL.md', '\n'.join(skill) + '\n')
+        for extra in sorted(OUT.glob('*.txt')):
+            z.write(extra, 'references/' + extra.name)
+    size = archive.stat().st_size / 1024 / 1024
+    print('Навык для загрузки: %s (%.1f МБ, лимит 10 МБ)' % (archive, size))
     print('Готово: %d файлов собрано в папку %s' % (written, OUT))
     print('Прикрепи к чату 00_index.txt и один pack_*.txt под свою задачу (список — внутри индекса).')
 

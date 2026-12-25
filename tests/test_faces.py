@@ -73,7 +73,10 @@ class Faces(unittest.TestCase):
         self.assertEqual(uses(self.p), {('f1', 'e1'), ('f1', 'e2'), ('f1', 'e7')})
 
     def test_face_narrows_the_text(self):
-        text = ' '.join(['слово'] * 80)
+        self.p['dialogue_style'] = {}
+        self.p['font_size'] = 20
+        self.p.pop('font', None)
+        text = ' '.join(['слово'] * 300)
         plain = pages(self.root, self.p, 'А', text)
         with_face = pages(self.root, self.p, 'А', text, None, {'id': 'f1', 'emotion': 'e1'})
         self.assertGreater(sum((len(x['lines']) for x in with_face)), sum((len(x['lines']) for x in plain)))

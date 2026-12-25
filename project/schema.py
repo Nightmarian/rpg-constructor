@@ -159,6 +159,9 @@ def validate(p):
                     raise ValueError('Invalid item count')
             elif kind in ('hide_image', 'and', 'hide_hero', 'show_hero'):
                 pass
+            elif kind == 'interactive':
+                from engine.hotspots import check as check_scene
+                check_scene(c, check_condition, commands, depth)
             elif kind == 'save_game':
                 if c.get('mode', 'window') not in ('window', 'auto') or type(c.get('slot', 1)) is not int or not 1 <= c.get('slot', 1) <= 30:
                     raise ValueError('Invalid save command')

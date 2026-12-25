@@ -97,7 +97,10 @@ class Items(unittest.TestCase):
         menu.changed = lambda: None
         items = menu.items_list()
         ids = [i['id'] for i in items]
-        for expected in ('item:item_001', 'item:item_002', 'item:item_004', 'desc', 'use', 'back'):
+        keys = [i.get('key_id') for i in items]
+        for expected in ('item_001', 'item_002', 'item_004'):
+            self.assertIn(expected, keys)
+        for expected in ('desc', 'use', 'back'):
             self.assertIn(expected, ids)
         image = menu.view.render(items, 0, (960, 540), opaque=False, heading=menu.view.heading('items'), notice='', labels=None)
         self.assertEqual(image.size, (960, 540))

@@ -891,7 +891,7 @@
               "commands": [
                 {
                   "type": "sound",
-                  "file": "C:\\Users\\Nightmar\\Desktop\\RPG Constructor\\rpg-constructor-1.2.3\\assets\\guide_click.wav",
+                  "file": "guide_click.wav",
                   "volume": 100
                 },
                 {
@@ -919,7 +919,7 @@
               "commands": [
                 {
                   "type": "sound",
-                  "file": "C:\\Users\\Nightmar\\Desktop\\RPG Constructor\\rpg-constructor-1.2.3\\assets\\guide_click.wav",
+                  "file": "guide_click.wav",
                   "volume": 100
                 },
                 {
@@ -2164,13 +2164,13 @@
                   "commands": [
                     {
                       "type": "show_image",
-                      "file": "C:\\Users\\Nightmar\\Desktop\\RPG Constructor\\rpg-constructor-1.2.3\\assets\\guide_picture.png",
+                      "file": "guide_picture.png",
                       "transition": "fade",
                       "duration": 0.5
                     },
                     {
                       "type": "sound",
-                      "file": "C:\\Users\\Nightmar\\Desktop\\RPG Constructor\\rpg-constructor-1.2.3\\assets\\guide_ding.wav",
+                      "file": "guide_ding.wav",
                       "volume": 100
                     }
                   ]
@@ -2217,6 +2217,127 @@
                   "type": "save_game",
                   "mode": "window",
                   "slot": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Стол",
+          "name": "Стол",
+          "x": 2,
+          "y": 5,
+          "pages": [
+            {
+              "name": "Стол",
+              "profile": "lever_brass",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "",
+                  "text": "Подойди к предметам на столе: наведи мышь и нажми. Esc закрывает картинку."
+                },
+                {
+                  "type": "interactive",
+                  "background": "guide_table.png",
+                  "auto_close": false,
+                  "layers": [
+                    {
+                      "name": "Лампа",
+                      "file": "guide_lamp.png",
+                      "x": 960,
+                      "y": 110,
+                      "scale": 1.0,
+                      "highlight": "outline",
+                      "once": false,
+                      "condition": {},
+                      "commands": [
+                        {
+                          "type": "text",
+                          "name": "",
+                          "text": "Лампа светит тёплым светом. Слои можно менять местами и накладывать друг на друга."
+                        }
+                      ]
+                    },
+                    {
+                      "name": "Кружка",
+                      "file": "guide_mug.png",
+                      "x": 330,
+                      "y": 300,
+                      "scale": 1.0,
+                      "highlight": "both",
+                      "once": true,
+                      "condition": {},
+                      "commands": [
+                        {
+                          "type": "text",
+                          "name": "",
+                          "text": "Кружка ещё тёплая. Под ней лежала конфета."
+                        },
+                        {
+                          "type": "give_item",
+                          "item": "item_004",
+                          "count": 1
+                        }
+                      ]
+                    },
+                    {
+                      "name": "Книга",
+                      "file": "guide_book.png",
+                      "x": 560,
+                      "y": 360,
+                      "scale": 1.0,
+                      "highlight": "bright",
+                      "once": false,
+                      "condition": {},
+                      "commands": [
+                        {
+                          "type": "text",
+                          "name": "",
+                          "text": "Ты пролистал книгу, и оттуда выпала записка. Она появилась на столе: слой показывается по условию."
+                        },
+                        {
+                          "type": "self_switch",
+                          "flag": "A",
+                          "operation": "on"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "Записка",
+                      "file": "guide_paper.png",
+                      "x": 880,
+                      "y": 470,
+                      "scale": 1.0,
+                      "highlight": "outline",
+                      "once": true,
+                      "condition": {
+                        "self": "A",
+                        "self_value": true
+                      },
+                      "commands": [
+                        {
+                          "type": "text",
+                          "name": "",
+                          "text": "Записка с короткой надписью. Теперь она у тебя в инвентаре."
+                        },
+                        {
+                          "type": "give_item",
+                          "item": "item_002",
+                          "count": 1
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "name": "",
+                  "text": "Картинка закрыта, и событие продолжается."
                 }
               ]
             }
@@ -2528,6 +2649,7 @@
       "title": [],
       "pause": [],
       "slots": [],
+      "items": [],
       "settings": [],
       "audio": [],
       "video": [],

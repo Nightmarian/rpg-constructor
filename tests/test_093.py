@@ -10,7 +10,7 @@ class OriginalLayout(unittest.TestCase):
         self.assertLess(source.index('bottom.pack'),source.index('body.pack'))
     def test_original_single_button_row_reserved(self):
         source=(ROOT/'editor/command_tree.py').read_text(encoding='utf-8')
-        self.assertIn("ttk.Button(bar, text=text, command=fn).pack(side='left'",source)
+        self.assertIn("ttk.Button(bar, text=text, command=fn).grid(row=",source)
         self.assertLess(source.index('bar.pack'),source.index('self.tree.pack'))
         self.assertNotIn('in_=',source)
 class ActualTk(unittest.TestCase):
@@ -34,6 +34,6 @@ class ActualTk(unittest.TestCase):
             for child in parent.winfo_children():
                 if child.winfo_class()=='TButton':buttons.append(child)
                 collect(child)
-        collect(widget.frame);self.assertEqual(len(buttons),5)
+        collect(widget.frame);self.assertEqual(len(buttons),8)
         for button in buttons:
             self.assertTrue(button.winfo_viewable());self.assertLessEqual(button.winfo_rooty()+button.winfo_height(),self.root.winfo_rooty()+self.root.winfo_height())

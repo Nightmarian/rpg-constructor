@@ -32,6 +32,7 @@ FILES = dict(
     ding='guide_ding.wav', click='guide_click.wav',
     icon_key='guide_item_key.png', icon_note='guide_item_note.png', icon_badge='guide_item_badge.png', icon_candy='guide_item_candy.png',
     music_hub='guide_music_hub.wav', music_cinema='guide_music_cinema.wav',
+    table='guide_table.png', mug='guide_mug.png', book='guide_book.png', lamp='guide_lamp.png', paper='guide_paper.png',
 )
 
 
@@ -157,6 +158,11 @@ class Room:
         if self.music:
             m['music'] = FILES[self.music]
         return m
+
+
+def layer(name, key, x, y, commands, scale=1.0, highlight='outline', once=False, condition=None):
+    return dict(name=name, file=FILES[key], x=x, y=y, scale=scale, highlight=highlight, once=once, condition=condition or {}, commands=commands)
+
 
 
 # ---------- содержание ----------
@@ -352,6 +358,17 @@ r6.add(ev('Журнал', 5, 5, [pg('Сохранение', 'floor_button', 0, [
     say('Сохраню игру в первый слот.'),
     dict(type='save_game', mode='window', slot=1),
 ])]), 'сохранение', 0)
+r6.add(ev('Стол', 2, 5, [pg('Стол', 'lever_brass', 0, [
+    say('Подойди к предметам на столе: наведи мышь и нажми. Esc закрывает картинку.'),
+    dict(type='interactive', background=FILES['table'], auto_close=False, layers=[
+        layer('Лампа', 'lamp', 960, 110, [say('Лампа светит тёплым светом. Слои можно менять местами и накладывать друг на друга.')]),
+        layer('Кружка', 'mug', 330, 300, [say('Кружка ещё тёплая. Под ней лежала конфета.'), give('item_004')], highlight='both', once=True),
+        layer('Книга', 'book', 560, 360, [say('Ты пролистал книгу, и оттуда выпала записка. Она появилась на столе: слой показывается по условию.'), local('A')], highlight='bright'),
+        layer('Записка', 'paper', 880, 470, [say('Записка с короткой надписью. Теперь она у тебя в инвентаре.'), give('item_002')], once=True, condition=c_local('A')),
+    ]),
+    say('Картинка закрыта, и событие продолжается.'),
+])]), 'интерактивная картинка', 0)
+
 r6.add(ev('Видео', 9, 5, [pg('Видео', 'npc_green', 0, [
     say('Команда «Показать видео» запускает ролик на весь экран. В этом примере ролика нет: выбери свой файл прямо в команде.', 'Киномеханик'),
 ], solid=True)]), 'видео', 0)
@@ -544,6 +561,48 @@ def make_images():
     d.text((640, 90), 'Это картинка из команды', font=font(44), fill=(255, 255, 255, 240), anchor='ma')
     d.text((640, 150), '«Показать картинку»', font=font(52), fill=(255, 230, 150, 255), anchor='ma')
     pic.save(ASSETS / FILES['picture'])
+
+    # интерактивная картинка: стол и предметы на отдельных прозрачных слоях
+    table = Image.new('RGB', (1280, 720), '#2a3350')
+    d = ImageDraw.Draw(table, 'RGBA')
+    for i in range(430):
+        d.line([(0, i), (1280, i)], fill=(36 + i // 12, 44 + i // 14, 78 + i // 9))
+    d.rectangle([0, 430, 1280, 720], fill=(107, 74, 47, 255))
+    for j in range(450, 720, 36):
+        d.line([(0, j), (1280, j)], fill=(80, 54, 34, 255), width=3)
+    d.rectangle([0, 424, 1280, 436], fill=(78, 52, 33, 255))
+    d.text((640, 40), 'Наведи мышь на предмет и нажми', font=font(40), fill=(255, 255, 255, 230), anchor='ma')
+    table.save(ASSETS / FILES['table'])
+
+    mug = Image.new('RGBA', (160, 190), (0, 0, 0, 0))
+    d = ImageDraw.Draw(mug)
+    d.arc([96, 70, 152, 140], 270, 90, fill=(210, 210, 225, 255), width=12)
+    d.rounded_rectangle([14, 36, 124, 178], radius=18, fill=(228, 228, 240, 255), outline=(120, 120, 150, 255), width=4)
+    d.ellipse([14, 26, 124, 58], fill=(92, 56, 36, 255), outline=(120, 120, 150, 255), width=4)
+    mug.save(ASSETS / FILES['mug'])
+
+    book = Image.new('RGBA', (320, 180), (0, 0, 0, 0))
+    d = ImageDraw.Draw(book)
+    d.rounded_rectangle([8, 20, 312, 170], radius=10, fill=(236, 226, 196, 255), outline=(90, 60, 40, 255), width=4)
+    d.rounded_rectangle([8, 10, 312, 150], radius=10, fill=(122, 38, 52, 255), outline=(70, 20, 30, 255), width=4)
+    d.rectangle([40, 50, 280, 64], fill=(230, 190, 90, 255))
+    d.rectangle([80, 80, 240, 90], fill=(230, 190, 90, 255))
+    book.save(ASSETS / FILES['book'])
+
+    lamp = Image.new('RGBA', (200, 320), (0, 0, 0, 0))
+    d = ImageDraw.Draw(lamp)
+    d.ellipse([40, 286, 160, 316], fill=(60, 60, 70, 255))
+    d.rectangle([94, 120, 106, 296], fill=(70, 70, 82, 255))
+    d.polygon([(30, 130), (170, 130), (140, 20), (60, 20)], fill=(240, 200, 90, 255), outline=(150, 110, 30, 255))
+    lamp.save(ASSETS / FILES['lamp'])
+
+    paper = Image.new('RGBA', (180, 120), (0, 0, 0, 0))
+    d = ImageDraw.Draw(paper)
+    d.polygon([(10, 20), (170, 6), (176, 104), (16, 114)], fill=(246, 240, 216, 255), outline=(150, 130, 90, 255))
+    for y in (40, 60, 80):
+        d.line([(34, y), (150, y - 3)], fill=(130, 110, 90, 255), width=3)
+    paper.save(ASSETS / FILES['paper'])
+
 
     # портреты: три эмоции в одном файле
     sheet = Image.new('RGBA', (768, 256), (0, 0, 0, 0))

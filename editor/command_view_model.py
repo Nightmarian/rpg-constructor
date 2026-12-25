@@ -1,4 +1,4 @@
-BRANCHING = ('if', 'choice', 'parallel')
+BRANCHING = ('if', 'choice', 'parallel', 'interactive')
 OPS = {'==': '=', '!=': '≠', '>': '>', '>=': '≥', '<': '<', '<=': '≤'}
 
 def wrap_text(text, width, measure):
@@ -23,6 +23,13 @@ def wrap_text(text, width, measure):
     return result or ['']
 
 def branches(c):
+    if c['type'] == 'interactive':
+        result = []
+        for i, layer in enumerate(c['layers']):
+            layer.setdefault('commands', [])
+            title = layer.get('name') or str(layer.get('file', '')).replace('\\', '/').split('/')[-1]
+            result.append(('l' + str(i), 'СЛОЙ ' + str(i + 1) + ': ' + title, layer['commands']))
+        return result
     if c['type'] == 'parallel':
         return [('inside', 'ВНУТРИ БЛОКА — всё запускается одновременно', c['commands'])]
     if c['type'] == 'if':
@@ -88,6 +95,8 @@ def describe(c, p):
         return 'Одновременно (И)'
     if kind == 'parallel':
         return 'Блок «Одновременно»: ' + str(len(c['commands'])) + ' шт.'
+    if kind == 'interactive':
+        return 'Интерактивная картинка: ' + str(c.get('background', '')).replace('\\', '/').split('/')[-1] + ' (слоёв: ' + str(len(c.get('layers', []))) + ')'
     if kind == 'choice':
         labels = ' | '.join((o['label'] for o in c['options']))
         head = c.get('name', '') + ' — ' if c.get('name') else ''

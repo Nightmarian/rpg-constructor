@@ -160,6 +160,9 @@ class CommandTree:
                 elif c['type'] == 'if':
                     stack.append(c['then'])
                     stack.append(c['else'])
+                elif c['type'] == 'interactive':
+                    for layer in c['layers']:
+                        stack.append(layer['commands'])
                 elif c['type'] == 'parallel':
                     stack.append(c['commands'])
 

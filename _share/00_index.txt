@@ -1,6 +1,7 @@
-Снимок проекта: 25.12.2026 11:20:10
+Снимок проекта: 25.12.2026 11:46:49
 
 Последние коммиты:
+08d617e 25.12.2026 11:40 Добавлен инвентарь
 ec75b02 24.12.2026 17:39 Добавлен экспортер игры.
 ece477d 23.12.2026 15:30 Журнал ошибок рядом с exe файлом
 dee433f 23.12.2026 15:08 Фикс звука
@@ -15,100 +16,41 @@ bf23ff3 15.12.2026 10:58 Подправлены мелкие графическ�
 cb457ee 15.12.2026 10:13 Можно сделать любое разрешение у видео
 242d5a3 15.12.2026 09:48 Косметические изменения редактора, исправлена логику срабатывания событий
 e80ed9a 15.12.2026 03:50 Улучшен интерфейс, доработаны команды и их интерфейс
-68c5143 15.12.2026 00:57 Улучшен интерфейс
 
 Изменено, но не закоммичено:
-M editor/__pycache__/app.cpython-312.pyc
- M editor/__pycache__/command_ui.cpython-312.pyc
- M editor/__pycache__/command_view_model.cpython-312.pyc
- M editor/__pycache__/conditions.cpython-312.pyc
- M editor/__pycache__/menus.cpython-312.pyc
- M editor/__pycache__/theme.cpython-312.pyc
- M editor/__pycache__/theme_colors.cpython-312.pyc
- M editor/__pycache__/theme_preferences.cpython-312.pyc
- M editor/app.py
- M editor/command_ui.py
- M editor/command_view_model.py
- M editor/conditions.py
- M editor/menu_ui.py
- M editor/menus.py
- M editor/project_picker.py
- M editor/theme.py
- M editor/theme_colors.py
- M editor/theme_preferences.py
- M editor_settings.json
- M engine/__pycache__/world.cpython-312.pyc
- M engine/bindings.py
- M engine/gpu_window.py
- M engine/menu.py
- M engine/menu_view.py
- M engine/world.py
- M main.py
- D patch_update_19.bat
- D patch_update_19.py
- M project/__pycache__/schema.cpython-312.pyc
- M project/__pycache__/storage.cpython-312.pyc
- M project/menu_config.py
- M project/schema.py
- M project/storage.py
- M projects/recent_projects.json
- M projects/recovery.json
- M "projects/\320\272\320\276\320\274\320\275\320\260\321\202\320\260.json"
-?? _backup/20261224-175425_update20/
-?? _backup/20261224-175628_update21/
-?? _backup/20261224-181349_update22/
-?? _backup/20261224-183631_update23/
-?? _backup/20261224-184856_update24/
-?? _backup/20261224-190739_update25/
-?? _backup/20261225-092544_update26/
-?? _backup/20261225-092603-146130_update27/
-?? _backup/20261225-100437_update28/
-?? _backup/20261225-100443-603202_update29/
-?? _backup/20261225-101644_update28/
-?? _backup/20261225-102829-837986_update30/
-?? _backup/20261225-103238-686618_update31/
-?? _backup/20261225-104546-277474_update32/
-?? _backup/20261225-105556-015677_update33/
-?? _backup/20261225-110006_update34/
-?? _backup/20261225-110411-926852_update35/
-?? assets/ambient/
-?? assets/guide_click.wav
-?? assets/guide_ding.wav
-?? assets/guide_faces.png
-?? assets/guide_hub.png
-?? assets/guide_item_badge.png
-?? assets/guide_item_candy.png
-?? assets/guide_item_key.png
-?? assets/guide_item_note.png
-?? assets/guide_music_cinema.wav
-?? assets/guide_music_hub.wav
-?? assets/guide_picture.png
-?? assets/guide_project.json
-?? assets/guide_room_areas.png
-?? assets/guide_room_cinema.png
-?? assets/guide_room_dialogs.png
-?? assets/guide_room_hub.png
-?? assets/guide_room_movement.png
-?? assets/guide_room_switches.png
-?? assets/guide_room_variables.png
-?? editor/ambient.py
-?? editor/dropdown.py
-?? editor/items_ui.py
-?? project/items_validation.py
-?? saves/guide_project_e12dfa/
-?? share_sources.bat
-?? share_sources.py
-?? tests/test_guide_project.py
-?? tests/test_items.py
-?? tests/test_themes.py
-?? tools/make_ambient.py
-?? tools/make_guide.py
+D _share/.github_1.txt
+ D _share/00_index.txt
+ D _share/editor_1.txt
+ D _share/editor_2.txt
+ D _share/engine_1.txt
+ D _share/engine_2.txt
+ D _share/icon_1.txt
+ D _share/pack_events.txt
+ D _share/pack_export.txt
+ D _share/pack_game_window.txt
+ D _share/pack_items.txt
+ D _share/pack_menu.txt
+ D _share/pack_menu_editor.txt
+ D _share/pack_music_sound.txt
+ D _share/pack_project_files.txt
+ D _share/pack_tests.txt
+ D _share/project_1.txt
+ D _share/projects_1.txt
+ D _share/root_1.txt
+ D _share/root_2.txt
+ D _share/root_3.txt
+ D _share/screen_recorder_1.txt
+ D _share/support_1.txt
+ D _share/tests_1.txt
+ D _share/tools_1.txt
+ M share_sources.py
 
 Файлы:
   .github/write-test.txt
   -> .github_1.txt
   editor/__init__.py
   editor/actions.py
+  editor/ambient.py
   editor/app.py
   editor/assets_ui.py
   editor/command_tree.py
@@ -117,6 +59,7 @@ M editor/__pycache__/app.cpython-312.pyc
   editor/conditions.py
   editor/dialogue_ui.py
   editor/door_ui.py
+  editor/dropdown.py
   editor/edge_edit.py
   editor/event_area.py
   editor/event_list.py
@@ -129,12 +72,13 @@ M editor/__pycache__/app.cpython-312.pyc
   editor/game_export_ui.py
   editor/game_window.py
   editor/graphics_ui.py
+  editor/items_ui.py
   editor/layer_drag.py
+  -> editor_1.txt
   editor/layers_ui.py
   editor/log_ui.py
   editor/map_music_ui.py
   editor/map_tools.py
-  -> editor_1.txt
   editor/menu_ui.py
   editor/menus.py
   editor/modal.py
@@ -197,6 +141,7 @@ M editor/__pycache__/app.cpython-312.pyc
   -> icon_1.txt
   project/__init__.py
   project/extra_validation.py
+  project/items_validation.py
   project/menu_config.py
   project/migrate.py
   project/objects_validation.py
@@ -249,8 +194,13 @@ M editor/__pycache__/app.cpython-312.pyc
   requirements.txt
   run_debug.bat
   run_editor.bat
+  share_sources.bat
+  share_sources.py
   start_launcher.py
   -> root_3.txt
+  saves/guide_project_e12dfa/settings.json
+  saves/guide_project_e12dfa/slot_1.json
+  -> saves_1.txt
   screen_recorder/recorder_app.py
   -> screen_recorder_1.txt
   support/__init__.py
@@ -279,16 +229,21 @@ M editor/__pycache__/app.cpython-312.pyc
   tests/test_faces.py
   tests/test_foot.py
   tests/test_game_export.py
+  tests/test_guide_project.py
   tests/test_hero_fade.py
+  tests/test_items.py
   tests/test_layers.py
   tests/test_map_tools.py
   tests/test_object_tools.py
   tests/test_objects.py
   tests/test_profile_tools.py
+  tests/test_themes.py
   tests/test_video_size.py
   tests/test_zones.py
   -> tests_1.txt
   tools/check_py38.py
+  tools/make_ambient.py
+  tools/make_guide.py
   tools/make_win7.py
   -> tools_1.txt
 
@@ -302,7 +257,7 @@ pack_menu_editor.txt — Редактор меню (экраны, перетас
   Внутри: editor/menu_ui.py, project/menu_config.py, engine/menu_view.py, engine/menu.py
 
 pack_items.txt — Предметы: команды, условия, редактор предметов, использование
-  Внутри: engine/world.py, project/schema.py, project/storage.py, editor/command_ui.py, editor/conditions.py, editor/command_view_model.py, editor/menus.py, engine/menu.py, engine/menu_view.py
+  Внутри: engine/world.py, project/schema.py, project/items_validation.py, project/storage.py, editor/items_ui.py, editor/command_ui.py, editor/conditions.py, editor/command_view_model.py, editor/menus.py, engine/menu.py, engine/menu_view.py
 
 pack_events.txt — Команды событий, диалоги, условия, выбор, переменные
   Внутри: engine/world.py, project/schema.py, editor/command_ui.py, editor/command_tree.py, editor/command_view_model.py, editor/conditions.py, engine/text.py, engine/dialogue_style.py
@@ -315,10 +270,13 @@ pack_music_sound.txt — Фоновая музыка, звуки, громкос
   Внутри: engine/music.py, engine/audio.py, engine/menu.py, engine/gpu_window.py
 
 pack_project_files.txt — Формат проекта, сохранение и загрузка, проверка данных
-  Внутри: project/__init__.py, project/extra_validation.py, project/menu_config.py, project/migrate.py, project/objects_validation.py, project/schema.py, project/storage.py
+  Внутри: project/__init__.py, project/extra_validation.py, project/items_validation.py, project/menu_config.py, project/migrate.py, project/objects_validation.py, project/schema.py, project/storage.py
 
 pack_export.txt — Экспорт готовой игры, плеер, сборка exe, Win7
   Внутри: editor/export_ui.py, editor/game_export_ui.py, engine/exporter.py, engine/game_export.py, tests/test_game_export.py, main.py, build_exe.bat, build_player.bat, build_win7.bat, RPG-Constructor.spec, RPG-Player.spec, install.bat, player_main.py
 
+pack_guide.txt — Мини-гайд (демо-проект) и его тесты
+  Внутри: tools/make_guide.py, tests/test_guide_project.py, tests/test_items.py
+
 pack_tests.txt — Все тесты проекта
-  Внутри: tests/__init__.py, tests/obsolete_layout_092.py, tests/test_090.py, tests/test_091.py, tests/test_093.py, tests/test_094.py, tests/test_095.py, tests/test_and.py, tests/test_choice.py, tests/test_core.py, tests/test_dialogue_style.py, tests/test_event_anchor.py, tests/test_event_area.py, tests/test_event_move_runtime.py, tests/test_event_reshape.py, tests/test_event_resize.py, tests/test_event_tools.py, tests/test_exe_icon.py, tests/test_faces.py, tests/test_foot.py, tests/test_game_export.py, tests/test_hero_fade.py, tests/test_layers.py, tests/test_map_tools.py, tests/test_object_tools.py, tests/test_objects.py, tests/test_profile_tools.py, tests/test_video_size.py, tests/test_zones.py
+  Внутри: tests/__init__.py, tests/obsolete_layout_092.py, tests/test_090.py, tests/test_091.py, tests/test_093.py, tests/test_094.py, tests/test_095.py, tests/test_and.py, tests/test_choice.py, tests/test_core.py, tests/test_dialogue_style.py, tests/test_event_anchor.py, tests/test_event_area.py, tests/test_event_move_runtime.py, tests/test_event_reshape.py, tests/test_event_resize.py, tests/test_event_tools.py, tests/test_exe_icon.py, tests/test_faces.py, tests/test_foot.py, tests/test_game_export.py, tests/test_guide_project.py, tests/test_hero_fade.py, tests/test_items.py, tests/test_layers.py, tests/test_map_tools.py, tests/test_object_tools.py, tests/test_objects.py, tests/test_profile_tools.py, tests/test_themes.py, tests/test_video_size.py, tests/test_zones.py

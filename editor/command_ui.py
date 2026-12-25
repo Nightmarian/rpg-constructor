@@ -13,7 +13,7 @@ MAX_CHOICES = 10
 FIT_NAMES = {'auto': 'Авто (по пропорциям экрана)', 'fit': 'Вписать целиком', 'cover': 'Заполнить экран (края обрежутся)', 'stretch': 'Растянуть на весь экран'}
 POS_NAMES = {'bottom': 'Снизу', 'center': 'По центру', 'top': 'Сверху'}
 SIDE_NAMES = {'left': 'Слева', 'right': 'Справа'}
-TYPES = {'Общий переключатель': 'switch', 'Локальный переключатель': 'self_switch', 'Переменная (число)': 'variable', 'Дать предмет': 'give_item', 'Забрать предмет': 'take_item', 'Показать текст': 'text', 'Выбор (варианты ответа)': 'choice', 'Если / Иначе': 'if', 'Блок «Одновременно»': 'parallel', 'Перейти на локацию': 'transfer', 'Ожидание': 'wait', 'Проиграть звук': 'sound', 'Показать картинку': 'show_image', 'Показать видео': 'show_video', 'Скрыть картинку': 'hide_image', 'Скрыть героя': 'hide_hero', 'Показать героя': 'show_hero', 'Затемнить экран': 'fade_out', 'Осветлить экран / вспышка': 'fade_in', 'Сохранить игру': 'save_game', 'Одновременно (И)': 'and', 'Комментарий': 'comment', 'Разделитель': 'separator'}
+TYPES = {'Общий переключатель': 'switch', 'Локальный переключатель': 'self_switch', 'Переменная (число)': 'variable', 'Дать предмет': 'give_item', 'Забрать предмет': 'take_item', 'Показать текст': 'text', 'Выбор (варианты ответа)': 'choice', 'Если / Иначе': 'if', 'Блок «Одновременно»': 'parallel', 'Перейти на локацию': 'transfer', 'Ожидание': 'wait', 'Проиграть звук': 'sound', 'Показать картинку': 'show_image', 'Показать видео': 'show_video', 'Скрыть картинку': 'hide_image', 'Скрыть героя': 'hide_hero', 'Показать героя': 'show_hero', 'Затемнить экран': 'fade_out', 'Осветлить экран / вспышка': 'fade_in', 'Сохранить игру': 'save_game', 'Одновременно (И)': 'and', 'Интерактивная картинка': 'interactive', 'Комментарий': 'comment', 'Разделитель': 'separator'}
 
 def edit(a, p, old=None):
     c = copy.deepcopy(old) if old else dict(type=next(iter(TYPES.values())))
@@ -215,6 +215,15 @@ def edit(a, p, old=None):
         w.minsize(min(520, width), min(260, height))
         w.geometry(f'{width}x{height}')
 
+    scene_state = dict(layers=copy.deepcopy(c.get('layers', [])))
+
+    def open_layers():
+        from editor.hotspots_ui import edit_layers
+        got = edit_layers(a, p, values['file'].get().strip(), scene_state['layers'], w)
+        if got is not None:
+            scene_state['layers'] = got
+
+
     def toggle_else():
         if not else_on.get() and c.get('else'):
             if not messagebox.askyesno('Команда', 'В ветке «ИНАЧЕ» есть команды. Убрать ветку вместе с ними?', parent=w):
@@ -299,6 +308,11 @@ def edit(a, p, old=None):
             field(2, 'duration', 'Длительность перехода, сек', c.get('duration', 0.5))
             field(3, 'fit', 'Размещение', FIT_NAMES.get(c.get('fit', 'auto'), FIT_NAMES['auto']), list(FIT_NAMES.values()))
             ttk.Label(body, text='Авто: если пропорции видео близки к экрану, оно заполняет его (края чуть обрезаются), иначе вписывается целиком.', wraplength=520, justify='left').grid(row=4, column=0, columnspan=3, sticky='w', pady=6)
+        elif t == 'interactive':
+            file_field(0, 'file', 'Фон (картинка)', c.get('background', ''), [('Картинка', '*.png *.jpg *.jpeg *.webp')])
+            field(1, 'auto', 'Закрыть, когда слоёв не осталось', 'Да' if c.get('auto_close') else 'Нет', ['Нет', 'Да'])
+            ttk.Button(body, text='Слои и команды…', command=open_layers).grid(row=2, column=1, sticky='w', pady=8)
+            ttk.Label(body, text='Фон и слои-PNG показываются поверх карты. Мышь выделяет предмет по его контуру, клик запускает команды слоя, Esc закрывает картинку. Пока она открыта, событие ждёт.', wraplength=520, justify='left').grid(row=3, column=0, columnspan=3, sticky='w', pady=6)
         elif t == 'hide_image':
             ttk.Label(body, text='Убирает последнюю показанную картинку или видео.').pack(pady=12)
         elif t in ('hide_hero', 'show_hero'):
@@ -422,6 +436,13 @@ def edit(a, p, old=None):
                 n['seconds'] = seconds
             elif t == 'parallel':
                 n['commands'] = copy.deepcopy(c.get('commands', []))
+            elif t == 'interactive':
+                background = values['file'].get().strip()
+                if not background:
+                    raise ValueError('Выберите фоновую картинку')
+                if not scene_state['layers']:
+                    raise ValueError('Добавьте хотя бы один слой: кнопка «Слои и команды…»')
+                n.update(background=background, auto_close=values['auto'].get() == 'Да', layers=copy.deepcopy(scene_state['layers']))
             elif t in ('hide_image', 'and'):
                 pass
             else:

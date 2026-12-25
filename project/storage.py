@@ -38,6 +38,16 @@ def resolve_command_files(project, base):
                 candidate = base / file
                 if candidate.is_file():
                     c['file'] = str(candidate.resolve())
+            if c.get('type') == 'interactive':
+                owners = [(c, 'background')] + [(layer, 'file') for layer in c.get('layers') or []]
+                for owner, key in owners:
+                    value = owner.get(key)
+                    if isinstance(value, str) and value and (not os.path.isabs(value)):
+                        candidate = base / value
+                        if candidate.is_file():
+                            owner[key] = str(candidate.resolve())
+                for layer in c.get('layers') or []:
+                    visit(layer.get('commands') or [])
             visit(c.get('then') or [])
             visit(c.get('else') or [])
             for option in c.get('options') or []:

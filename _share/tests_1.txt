@@ -2050,6 +2050,141 @@ if __name__ == '__main__':
     unittest.main()
 
 
+===== FILE: tests/test_guide_project.py (5016 байт) =====
+import re
+import unittest
+from pathlib import Path
+
+from project import storage
+from engine.world import World, AND_TARGETS
+from engine.scene import Scene
+
+MEDIA = ('show_image', 'show_video', 'sound')
+
+
+def lists(items):
+    yield items
+    for c in items:
+        for key in ('then', 'else', 'cancel', 'commands'):
+            if isinstance(c.get(key), list):
+                yield from lists(c[key])
+        for option in c.get('options') or []:
+            yield from lists(option['commands'])
+
+
+def commands(items):
+    for group in lists(items):
+        yield from group
+
+
+def drain(w, pick):
+    for _ in range(600):
+        w.wait_until = 0.0
+        w.interact_cooldown = 0.0
+        w.save_request = None
+        if w.hero_fade:
+            w._update_hero_fade(99.0)
+        if w.transition.active:
+            w.transition.update(99.0, w._transfer)
+        if w.choice is not None:
+            if pick == 'cancel':
+                if w.choice_cancelable() or w.choice['cancel'] is not None:
+                    w.dialogue = w.dialogue[-1:]
+                    w.page_started = -1e9
+                    w.finish_choice(w.choice['cancel'] or [])
+                    continue
+            else:
+                w.choice['index'] = min(pick, len(w.choice['labels']) - 1)
+        if w.dialogue:
+            w.page_started = -1e9
+            w.interact()
+        w.images.clear()
+        w.advance()
+        if not (w.pending or w.dialogue or w.choice is not None or w.transition.active or w.hero_fade):
+            return True
+    return False
+
+
+class GuideProject(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.root = Path(__file__).resolve().parents[1]
+        cls.path = cls.root / 'assets' / 'guide_project.json'
+        if not cls.path.exists():
+            raise unittest.SkipTest('Мини-гайд не создан: python tools/make_guide.py')
+
+    def setUp(self):
+        self.p = storage.load(self.path, self.root)
+        self.p['transition_seconds'] = 0
+
+    def test_files_exist(self):
+        for mid, m in self.p['maps'].items():
+            self.assertTrue(Path(m['image']).is_file(), mid)
+            if m.get('music'):
+                self.assertTrue(Path(m['music']).is_file(), mid)
+            for e in m['events']:
+                for pg in e['pages']:
+                    for c in commands(pg['commands']):
+                        if c['type'] in MEDIA:
+                            self.assertTrue(Path(c['file']).is_file(), c['file'])
+        for key, item in self.p.get('items', {}).items():
+            self.assertTrue(Path(item['icon']).is_file(), key)
+        for face in self.p['faces'].values():
+            for emotion in face['emotions']:
+                self.assertTrue(Path(emotion['file']).is_file())
+
+    def test_transfers_and_texts(self):
+        for mid, m in self.p['maps'].items():
+            for e in m['events']:
+                for pg in e['pages']:
+                    for c in commands(pg['commands']):
+                        if c['type'] == 'transfer':
+                            target = self.p['maps'][c['target']]
+                            self.assertNotIn([c['tx'], c['ty']], target['blocked'], (mid, e['id']))
+                        if c['type'] == 'text':
+                            for key in re.findall(r'\{(var_\d+)\}', c['text']):
+                                self.assertIn(key, self.p['variables'])
+
+    def test_and_followed_by_allowed(self):
+        for m in self.p['maps'].values():
+            for e in m['events']:
+                for pg in e['pages']:
+                    for group in lists(pg['commands']):
+                        for i, c in enumerate(group):
+                            if c['type'] == 'and':
+                                self.assertLess(i + 1, len(group))
+                                self.assertIn(group[i + 1]['type'], AND_TARGETS)
+
+    def test_every_map_draws(self):
+        scene = Scene(self.root, self.p)
+        w = World(self.root, self.p)
+        for mid in self.p['maps']:
+            w.map_id = mid
+            self.assertEqual(scene.draw(self.p, w.snapshot(0), [960, 540]).size, (960, 540), mid)
+
+    def test_every_page_runs(self):
+        errors = []
+        for mid, m in self.p['maps'].items():
+            for e in m['events']:
+                for pg in e['pages']:
+                    for pick in (0, 1, 2, 3, 'cancel'):
+                        w = World(self.root, self.p)
+                        w.map_id = mid
+                        single = dict(e, pages=[dict(pg, condition={})])
+                        try:
+                            w.start(single)
+                            if not drain(w, pick):
+                                errors.append('%s / %s / %s: не завершилось' % (mid, e['id'], pg['name']))
+                        except Exception as exc:
+                            errors.append('%s / %s / %s: %r' % (mid, e['id'], pg['name'], exc))
+        self.assertEqual(errors, [])
+
+
+if __name__ == '__main__':
+    unittest.main()
+
+
 ===== FILE: tests/test_hero_fade.py (6945 байт) =====
 import copy
 import time
@@ -2226,6 +2361,122 @@ class CommandValidation(unittest.TestCase):
             for value in (-1, 11, 'x', float('nan')):
                 with self.assertRaises(ValueError):
                     self.check([{'type': kind, 'seconds': value}])
+
+
+if __name__ == '__main__':
+    unittest.main()
+
+
+===== FILE: tests/test_items.py (4447 байт) =====
+import copy
+import unittest
+from pathlib import Path
+
+from engine.menu import Menu
+from engine.menu_view import MenuView
+from engine.world import World
+from project import storage
+from project.schema import condition_ok, validate
+
+
+class Items(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.root = Path(__file__).resolve().parents[1]
+        cls.path = cls.root / 'assets' / 'guide_project.json'
+        if not cls.path.exists():
+            raise unittest.SkipTest('Мини-гайд не создан: python tools/make_guide.py')
+
+    def setUp(self):
+        self.p = storage.load(self.path, self.root)
+        self.p['transition_seconds'] = 0
+        self.w = World(self.root, self.p)
+
+    def test_give_take_and_limit(self):
+        w = self.w
+        w.pending = [dict(type='give_item', item='item_004', count=50)]
+        w.advance()
+        self.assertEqual(w.item_count('item_004'), self.p['items']['item_004']['stack'])
+        w.pending = [dict(type='take_item', item='item_004', count=3)]
+        w.advance()
+        self.assertEqual(w.item_count('item_004'), self.p['items']['item_004']['stack'] - 3)
+        w.pending = [dict(type='take_item', item='item_004', count=999)]
+        w.advance()
+        self.assertEqual(w.item_count('item_004'), 0)
+
+    def test_saved_with_game(self):
+        self.w.change_item('item_001', 1)
+        state = self.w.save_state()
+        other = World(self.root, self.p)
+        other.load_state(state)
+        self.assertEqual(other.item_count('item_001'), 1)
+
+    def test_use_consumes_and_runs_commands(self):
+        w = self.w
+        w.change_item('item_004', 2)
+        self.assertTrue(w.use_item('item_004'))
+        self.assertEqual(w.item_count('item_004'), 1)
+        self.assertEqual(w.flags['var:var_001'], 1)
+        self.assertTrue(w.dialogue)
+
+    def test_unusable_or_missing(self):
+        w = self.w
+        self.assertFalse(w.use_item('item_004'))
+        w.change_item('item_003', 1)
+        self.assertFalse(w.use_item('item_003'))
+        self.assertEqual(w.item_count('item_003'), 1)
+
+    def test_condition_and_text(self):
+        w = self.w
+        condition = {'item': 'item_001', 'item_op': '>=', 'item_value': 1}
+        self.assertFalse(condition_ok(condition, w.flags, {}))
+        w.change_item('item_001', 1)
+        self.assertTrue(condition_ok(condition, w.flags, {}))
+        w.change_item('item_004', 3)
+        self.assertEqual(w.fill_vars('Конфет: {item_004}'), 'Конфет: 3')
+
+    def test_parallel_block_gives_item(self):
+        w = self.w
+        w.pending = [dict(type='parallel', commands=[dict(type='give_item', item='item_002', count=1), dict(type='text', name='', text='Получено')])]
+        w.advance()
+        self.assertEqual(w.item_count('item_002'), 1)
+        self.assertTrue(w.dialogue)
+
+    def test_validation(self):
+        broken = copy.deepcopy(self.p)
+        broken['items']['item_001']['stack'] = 0
+        with self.assertRaises(ValueError):
+            validate(broken)
+        broken = copy.deepcopy(self.p)
+        broken['maps']['Холл']['events'][0]['pages'][0]['commands'].append(dict(type='give_item', item='item_999', count=1))
+        with self.assertRaises(ValueError):
+            validate(broken)
+
+    def test_inventory_screen_builds_and_renders(self):
+        w = self.w
+        for key in ('item_001', 'item_002', 'item_004'):
+            w.change_item(key, 1)
+        menu = Menu.__new__(Menu)
+        menu.project = self.p
+        menu.world = w
+        menu.view = MenuView(self.root, self.p)
+        menu.screen = 'items'
+        menu.index = 0
+        menu.sound = lambda kind: None
+        menu.changed = lambda: None
+        items = menu.items_list()
+        ids = [i['id'] for i in items]
+        for expected in ('item:item_001', 'item:item_002', 'item:item_004', 'desc', 'use', 'back'):
+            self.assertIn(expected, ids)
+        image = menu.view.render(items, 0, (960, 540), opaque=False, heading=menu.view.heading('items'), notice='', labels=None)
+        self.assertEqual(image.size, (960, 540))
+        empty = World(self.root, self.p)
+        menu.world = empty
+        menu.inv_sel = None
+        items = menu.items_list()
+        self.assertIn('desc', [i['id'] for i in items])
+        menu.view.render(items, 0, (960, 540), opaque=False, heading=menu.view.heading('items'), notice='', labels=None)
 
 
 if __name__ == '__main__':
@@ -2685,6 +2936,132 @@ class ProfileTools(unittest.TestCase):
             tools.rename(self.p, 'spare', '   ')
         with self.assertRaises(ValueError):
             tools.rename(self.p, 'missing', 'x')
+
+
+===== FILE: tests/test_themes.py (4683 байт) =====
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from editor import ambient
+from editor.theme_colors import PALETTES, THEME_TITLES, contrast
+from editor.theme_preferences import load_music, save_music, load_theme, save_theme
+
+
+class Palettes(unittest.TestCase):
+
+    def test_titles_match_palettes(self):
+        self.assertEqual([k for k, _ in THEME_TITLES], list(PALETTES))
+        for key in ('hacker', 'lambda', 'after_eight', 'space_night', 'space_nebula'):
+            self.assertIn(key, PALETTES)
+
+    def test_every_palette_readable(self):
+        for name, p in PALETTES.items():
+            for state in ('button', 'hover', 'pressed', 'field', 'bg', 'panel'):
+                self.assertGreaterEqual(contrast(p['fg'], p[state]), 4.5, (name, state))
+            self.assertGreaterEqual(contrast(p['selected'], p['select']), 4.5, name)
+
+    def test_preferences(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'settings.json'
+            self.assertEqual(load_theme(path), 'light')
+            save_theme(path, 'hacker')
+            self.assertEqual(load_theme(path), 'hacker')
+            with self.assertRaises(ValueError):
+                save_theme(path, 'unknown')
+            self.assertFalse(load_music(path)['on'])
+            save_music(path, volume=55, track='Лунный сад')
+            music = load_music(path)
+            self.assertEqual((music['on'], music['volume'], music['track']), (False, 55, 'Лунный сад'))
+            self.assertEqual(load_theme(path), 'hacker')
+            save_music(path, volume=999, on=True)
+            self.assertEqual(load_music(path)['volume'], 100)
+
+
+class Player(unittest.TestCase):
+
+    def make(self):
+        engine = ambient.Engine()
+        engine.data = (np.arange(1000, dtype=np.int16) % 200 + 1000).astype(np.int16)
+        engine.index = 0
+        engine.target = 0.5
+        return engine
+
+    def test_silent_by_default(self):
+        engine = ambient.Engine()
+        self.assertEqual(int(np.abs(engine.chunk(512, np)).sum()), 0)
+
+    def test_fade_in_and_loop(self):
+        engine = self.make()
+        first = engine.chunk(100, np)
+        self.assertEqual(len(first), 200)
+        self.assertLess(int(np.abs(first[:20]).max()), 200)
+        for _ in range(200):
+            last = engine.chunk(2048, np)
+        self.assertAlmostEqual(engine.gain, 0.5, places=3)
+        self.assertTrue(engine.finished)
+        self.assertGreater(int(np.abs(last).max()), 0)
+
+    def test_pause_fades_to_silence(self):
+        engine = self.make()
+        for _ in range(100):
+            engine.chunk(2048, np)
+        engine.paused = True
+        for _ in range(100):
+            chunk = engine.chunk(2048, np)
+        self.assertEqual(int(np.abs(chunk).sum()), 0)
+
+    def test_next_track_replaces_after_end(self):
+        engine = self.make()
+        engine.gain = 0.5
+        engine.next = (1, np.full(600, 7000, dtype=np.int16))
+        for _ in range(3):
+            engine.chunk(500, np)
+        self.assertEqual(engine.index, 1)
+        self.assertIsNone(engine.next)
+
+    def test_repeat_keeps_track(self):
+        engine = self.make()
+        engine.repeat = True
+        engine.gain = 0.5
+        engine.next = (1, np.full(600, 7000, dtype=np.int16))
+        for _ in range(4):
+            engine.chunk(500, np)
+        self.assertEqual(engine.index, 0)
+        self.assertIsNotNone(engine.next)
+
+    def test_repeat_saved(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'settings.json'
+            self.assertFalse(load_music(path)['repeat'])
+            save_music(path, repeat=True)
+            self.assertTrue(load_music(path)['repeat'])
+
+    def test_colorref(self):
+        from editor.theme_colors import colorref, is_dark
+        self.assertEqual(colorref('#112233'), 0x332211)
+        self.assertTrue(is_dark('#050816'))
+        self.assertFalse(is_dark('#edf0f4'))
+
+    def test_volume_curve(self):
+        self.assertEqual(ambient.gain_for(0), 0.0)
+        self.assertLess(ambient.gain_for(30), ambient.gain_for(60))
+        self.assertLessEqual(ambient.gain_for(100), ambient.MAX_GAIN)
+
+    def test_find_tracks(self):
+        with tempfile.TemporaryDirectory() as folder:
+            music = Path(folder) / 'assets' / 'ambient'
+            music.mkdir(parents=True)
+            (music / 'b_two.wav').write_bytes(b'x')
+            (music / 'a_one.mp3').write_bytes(b'x')
+            (music / 'note.txt').write_bytes(b'x')
+            self.assertEqual([n for n, _ in ambient.find_tracks(folder)], ['a one', 'b two'])
+
+
+if __name__ == '__main__':
+    unittest.main()
 
 
 ===== FILE: tests/test_video_size.py (963 байт) =====

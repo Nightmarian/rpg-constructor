@@ -55,6 +55,7 @@ class World:
         self.event_cooldown = {}
         self.wait_until = 0.0
         self.save_request = None
+        self.scene_view = None
         self.npcs = NPCs(self)
         self.transition = Transition()
         self._announce_music(True)
@@ -135,7 +136,7 @@ class World:
         self.advance()
 
     def is_idle(self):
-        return not (self.pending or self.dialogue or self.choice is not None or self.transition.active or self.transition.holding or self.hero_fade or time.monotonic() < self.wait_until)
+        return not (self.pending or self.dialogue or self.scene_view is not None or self.choice is not None or self.transition.active or self.transition.holding or self.hero_fade or time.monotonic() < self.wait_until)
 
     def new_game(self):
         callback = self.video_callback
@@ -274,7 +275,7 @@ class World:
         return not (self.dialogue and self.pending[1].get('type') == 'hide_image')
 
     def _busy(self):
-        return bool(self.dialogue or self.transition.active or self.hero_fade or self.save_request is not None or time.monotonic() < self.wait_until)
+        return bool(self.dialogue or self.scene_open() or self.transition.active or self.hero_fade or self.save_request is not None or time.monotonic() < self.wait_until)
 
     def _run_instant(self, c):
         kind = c.get('type')
@@ -339,9 +340,13 @@ class World:
                 self.pending = instant + chain + self.pending
                 continue
             if c.get('type') == 'and':
+                skipped = False
                 while self.pending and self.pending[0].get('type') in PARALLEL_INSTANT:
                     self._run_instant(self.pending.pop(0))
+                    skipped = True
                 if not self.pending:
+                    if not skipped:
+                        raise ValueError('После «Одновременно (И)» нет команды. Добавьте после неё текст, картинку, звук или другую команду')
                     continue
                 following = self.pending[0].get('type')
                 if following not in AND_TARGETS:
@@ -422,6 +427,10 @@ class World:
                 if self.dialogue:
                     self.dialogue_images.append(len(self.images) - 1)
                 self.event_cooldown[self.event_key] = time.monotonic() + 2.0
+            elif kind == 'interactive':
+                self.open_scene(c)
+            elif kind == 'scene_resume':
+                self.resume_scene()
             elif kind == 'hide_image':
                 self._hide_last_image()
             self.last_kind = kind
@@ -485,6 +494,76 @@ class World:
             pass
         self.video_audio = None
 
+    def scene_open(self):
+        return self.scene_view is not None and not self.scene_view.get('paused', False)
+
+    def scene_visible(self):
+        from engine import hotspots
+        view = self.scene_view
+        return hotspots.visible(view['cmd'], self.flags, self.self_flags, view['key'])
+
+    def open_scene(self, c):
+        self.player.moving = False
+        self.scene_view = dict(cmd=copy.deepcopy(c), hover=None, paused=False, key=self.event_key)
+        if c.get('auto_close') and not self.scene_visible():
+            self.scene_view = None
+
+    def resume_scene(self):
+        view = self.scene_view
+        if view is None:
+            return
+        view['paused'] = False
+        if view['cmd'].get('auto_close') and not self.scene_visible():
+            self.scene_view = None
+            self.interact_cooldown = time.monotonic() + 0.35
+
+    def scene_hit(self, pos, size):
+        from engine import hotspots
+        if not self.scene_open() or self.images:
+            return None
+        background = hotspots.load(self.scene_view['cmd'].get('background'))
+        if background is None:
+            return None
+        f, ox, oy = hotspots.geometry(background, size)[:3]
+        return hotspots.pick(self.scene_view['cmd']['layers'], self.scene_visible(), pos, f, ox, oy)
+
+    def scene_hover(self, pos, size):
+        if self.scene_view is None:
+            return None
+        index = self.scene_hit(pos, size)
+        self.scene_view['hover'] = index
+        return index
+
+    def scene_click(self, pos, size):
+        if not self.scene_open() or self.dialogue or self.transition.active:
+            return
+        if self.images:
+            self._hide_last_image()
+            return
+        index = self.scene_hit(pos, size)
+        if index is None:
+            return
+        view = self.scene_view
+        layer = view['cmd']['layers'][index]
+        if layer.get('once'):
+            from engine import hotspots
+            self.flags[hotspots.hidden_key(view['key'], index)] = True
+        view['paused'] = True
+        view['hover'] = None
+        self.pending = copy.deepcopy(layer.get('commands', [])) + [dict(type='scene_resume')] + self.pending
+        self.advance()
+
+    def close_scene(self):
+        if not self.scene_open() or self.dialogue:
+            return
+        if self.images:
+            self._hide_last_image()
+            return
+        self.scene_view = None
+        self.interact_cooldown = time.monotonic() + 0.35
+        self.advance()
+
+
     def interact(self):
         if self.transition.active or self.wait_until:
             return
@@ -501,6 +580,11 @@ class World:
             if not self.dialogue:
                 self.interact_cooldown = time.monotonic() + 0.35
                 self.advance()
+            return
+        if self.scene_view is not None:
+            if self.scene_open() and self.images:
+                self._hide_last_image()
+                self.interact_cooldown = time.monotonic() + 0.2
             return
         if self.transition.holding:
             return
@@ -530,6 +614,8 @@ class World:
                     left, top, right, bottom = rect(e, origin[0], origin[1], t)
                     if left <= ahead_x < right and top <= ahead_y < bottom:
                         underfoot.append((distance, e))
+                    elif left <= p.x + vx * t * 1.05 < right and top <= p.y + vy * t * 1.05 < bottom:
+                        in_front.append((distance, e))
             elif origin == front:
                 in_front.append((distance, e))
             elif origin == (cx, cy) and (distance <= t * 0.6 or (ex - p.x) * vx + (ey - p.y) * vy >= -t * 0.15):
@@ -563,6 +649,9 @@ class World:
                 self.advance()
             return
         if self.dialogue:
+            self.player.moving = False
+            return
+        if self.scene_view is not None:
             self.player.moving = False
             return
         if self.images:

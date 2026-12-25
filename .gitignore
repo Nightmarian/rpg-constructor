@@ -1,6 +1,7 @@
 .venv/
 build/
 dist/
+_ask/
 build_win7/
 logs/
 recordings/

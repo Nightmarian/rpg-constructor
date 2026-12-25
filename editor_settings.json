@@ -1,3 +1,9 @@
 {
-  "theme": "light"
+  "theme": "space_nebula",
+  "music": {
+    "on": false,
+    "volume": 15,
+    "track": "Лунный сад",
+    "repeat": true
+  }
 }

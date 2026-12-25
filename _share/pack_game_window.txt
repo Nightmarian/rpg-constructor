@@ -1,0 +1,2339 @@
+
+===== FILE: engine/gpu_window.py (42348 байт) =====
+import ctypes
+import math
+import os
+import subprocess
+import sys
+from pathlib import Path
+import threading
+import time
+from ctypes import wintypes
+import pygame
+from pygame._sdl2.video import Window, Renderer, Texture
+from tkinter import messagebox
+from PIL import Image
+
+KEYS = {
+    pygame.K_UP: 'Up', pygame.K_DOWN: 'Down', pygame.K_LEFT: 'Left', pygame.K_RIGHT: 'Right',
+    pygame.K_SPACE: 'space', pygame.K_RETURN: 'Return', pygame.K_KP_ENTER: 'Return',
+    pygame.K_ESCAPE: 'Escape', pygame.K_F11: 'f11', pygame.K_DELETE: 'Delete',
+}
+SCANCODES = {pygame.KSCAN_W: 'w', pygame.KSCAN_A: 'a', pygame.KSCAN_S: 's', pygame.KSCAN_D: 'd'}
+
+
+BASE = Path(__file__).resolve().parent.parent
+
+
+class DEVMODEW(ctypes.Structure):
+    _fields_ = [('dmDeviceName', ctypes.c_wchar * 32), ('dmSpecVersion', wintypes.WORD), ('dmDriverVersion', wintypes.WORD), ('dmSize', wintypes.WORD), ('dmDriverExtra', wintypes.WORD), ('dmFields', wintypes.DWORD), ('dmPositionX', ctypes.c_long), ('dmPositionY', ctypes.c_long), ('dmDisplayOrientation', wintypes.DWORD), ('dmDisplayFixedOutput', wintypes.DWORD), ('dmColor', ctypes.c_short), ('dmDuplex', ctypes.c_short), ('dmYResolution', ctypes.c_short), ('dmTTOption', ctypes.c_short), ('dmCollate', ctypes.c_short), ('dmFormName', ctypes.c_wchar * 32), ('dmLogPixels', wintypes.WORD), ('dmBitsPerPel', wintypes.DWORD), ('dmPelsWidth', wintypes.DWORD), ('dmPelsHeight', wintypes.DWORD), ('dmDisplayFlags', wintypes.DWORD), ('dmDisplayFrequency', wintypes.DWORD), ('dmICMMethod', wintypes.DWORD), ('dmICMIntent', wintypes.DWORD), ('dmMediaType', wintypes.DWORD), ('dmDitherType', wintypes.DWORD), ('dmReserved1', wintypes.DWORD), ('dmReserved2', wintypes.DWORD), ('dmPanningWidth', wintypes.DWORD), ('dmPanningHeight', wintypes.DWORD)]
+
+
+class MONITORINFOEXW(ctypes.Structure):
+    _fields_ = [('cbSize', wintypes.DWORD), ('rcMonitor', wintypes.RECT), ('rcWork', wintypes.RECT), ('dwFlags', wintypes.DWORD), ('szDevice', ctypes.c_wchar * 32)]
+
+
+def monitor_rate(hwnd):
+    try:
+        user32 = ctypes.windll.user32
+        user32.MonitorFromWindow.restype = wintypes.HANDLE
+        user32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+        monitor = user32.MonitorFromWindow(hwnd, 2)
+        info = MONITORINFOEXW()
+        info.cbSize = ctypes.sizeof(MONITORINFOEXW)
+        user32.GetMonitorInfoW.argtypes = [wintypes.HANDLE, ctypes.POINTER(MONITORINFOEXW)]
+        if not user32.GetMonitorInfoW(monitor, ctypes.byref(info)):
+            return 0
+        mode = DEVMODEW()
+        mode.dmSize = ctypes.sizeof(DEVMODEW)
+        if not user32.EnumDisplaySettingsW(info.szDevice, -1, ctypes.byref(mode)):
+            return 0
+        return int(mode.dmDisplayFrequency)
+    except Exception:
+        return 0
+
+
+def key_name(event):
+    name = SCANCODES.get(getattr(event, 'scancode', None))
+    if name:
+        return name
+    name = KEYS.get(event.key)
+    if name:
+        return name
+    return pygame.key.name(event.key).lower()
+
+
+def clip_cursor(hwnd):
+    try:
+        user32 = ctypes.windll.user32
+        if hwnd:
+            rect = wintypes.RECT()
+            user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+            user32.GetWindowRect(hwnd, ctypes.byref(rect))
+            user32.ClipCursor.argtypes = [ctypes.POINTER(wintypes.RECT)]
+            user32.ClipCursor(ctypes.byref(rect))
+        else:
+            user32.ClipCursor.argtypes = [ctypes.c_void_p]
+            user32.ClipCursor(None)
+    except Exception:
+        pass
+
+
+class GpuGame:
+
+    def __init__(self, a, settings=None):
+        self.started_at = time.perf_counter()
+        self.a = a
+        self.settings = settings or {}
+        self.keys = set()
+        self.running = True
+        self.video = None
+        self.fullscreen = False
+        self.textures = {}
+        self.tile_cache = {}
+        self.old_video_callback = a.world.video_callback
+        a.world.video_callback = self.play_video
+        width, height = a.project['output_size']
+        pygame.display.init()
+        try:
+            screen_w, screen_h = pygame.display.get_desktop_sizes()[0]
+            ratio = min(1.0, (screen_w - 40) / width, (screen_h - 120) / height)
+            width = max(320, int(width * ratio))
+            height = max(180, int(height * ratio))
+        except Exception:
+            pass
+        self.size = (width, height)
+        self.base_size = (width, height)
+        try:
+            self.window = Window('Игра', size=(width, height), resizable=True, hidden=True)
+            self.hidden = True
+        except TypeError:
+            self.window = Window('Игра', size=(width, height), resizable=True)
+            self.hidden = False
+        try:
+            self.renderer = Renderer(self.window, vsync=bool(self.settings.get('vsync', True)))
+        except Exception:
+            a.log.exception('GPU renderer vsync')
+            self.renderer = Renderer(self.window, vsync=False)
+        self.renderer.logical_size = (width, height)
+        try:
+            self.hwnd = ctypes.windll.user32.FindWindowW(None, 'Игра')
+        except Exception:
+            self.hwnd = 0
+        self.rate = 60
+        self.rate_check = 0.0
+        self.update_rate()
+        self.due = 0.0
+        self.timer = False
+        try:
+            ctypes.windll.winmm.timeBeginPeriod(1)
+            self.timer = True
+        except Exception:
+            pass
+        self.modes = self.make_modes()
+        self.last = time.perf_counter()
+        self.stat_time = self.last
+        self.stat_frames = 0
+        self.stat_plan = 0.0
+        self.stat_draw = 0.0
+        self.stat_world = 0.0
+        self.stat_present = 0.0
+        self.overlay_key = None
+        self.overlay_texture = None
+        self.overlay_box = (0, 0, 1, 1)
+        self.zoom = 1.0
+        self.hud_on = bool(self.settings.get('stats', False))
+        self.hud_stats = ''
+        self.hud_key = None
+        self.hud_texture = None
+        self.hud_font = None
+        self.hint_until = time.perf_counter() + 6.0
+        try:
+            font_started = time.perf_counter()
+            pygame.font.init()
+            self.hud_font = pygame.font.SysFont('segoeui,arial,tahoma', 16)
+            a.log.info('Старт: шрифты за %.2f с', time.perf_counter() - font_started)
+        except Exception:
+            self.a.log.exception('GPU font')
+        try:
+            import faulthandler
+            folder = Path(os.environ.get('RPGC_LOG_DIR') or Path(a.log_path).parent)
+            folder.mkdir(parents=True, exist_ok=True)
+            if not faulthandler.is_enabled():
+                self.crash_log = open(folder / 'native_crash.log', 'a', encoding='utf-8')
+                faulthandler.enable(self.crash_log, all_threads=True)
+        except Exception:
+            pass
+        self.mouse_pos = (0, 0)
+        self.focused = True
+        self.clip_at = 0.0
+        self.bg_textures = {}
+        self.noise_textures = []
+        self.menu_shown = False
+        self.menu_key = None
+        self.menu_texture = None
+        self.cursor_image = None
+        self.cursor_texture = None
+        self.menu = None
+        try:
+            from project.menu_config import ensure
+            if ensure(a.project).get('enabled'):
+                from engine.menu import Menu
+                from engine.saves import Saves
+                self.menu = Menu(a.root, a.project, a.world, Saves(a.root, getattr(a, 'path', None)), self.close)
+                self.menu.host = self
+                menu_started = time.perf_counter()
+                self.menu.start()
+                self.menu.open('title')
+                a.log.info('Старт: меню в окне за %.2f с', time.perf_counter() - menu_started)
+        except Exception:
+            a.log.exception('GPU menu')
+            self.menu = None
+        try:
+            from engine.music import jukebox, place_music
+            jukebox.enable()
+            jukebox.set_place(place_music(a.world), reset=True)
+        except Exception:
+            a.log.exception('Map music')
+        a.log.info('GPU window started size=%s refresh=%s in %.2f s', self.size, self.rate, time.perf_counter() - self.started_at)
+        self.lock_editor(True)
+        a.window.after(1, self.tick)
+
+    @property
+    def scene(self):
+        return self.a.scene
+
+    def update_rate(self):
+        rate = monitor_rate(self.hwnd) if self.hwnd else 0
+        if rate < 30:
+            try:
+                rate = pygame.display.get_current_refresh_rate()
+            except Exception:
+                rate = 0
+        self.rate = rate if rate and rate >= 30 else 60
+        mode = self.settings.get('fps_mode', 'auto')
+        if mode == 'fixed':
+            self.frame_time = 1.0 / max(10, int(self.settings.get('fps_value', 60)))
+        elif mode == 'unlimited':
+            self.frame_time = 0.0
+        else:
+            self.frame_time = 1.0 / self.rate
+        limit = getattr(self, 'fps_limit', 0)
+        if limit == -1:
+            self.frame_time = 0.0
+        elif limit > 0:
+            self.frame_time = 1.0 / limit
+        self.rate_check = time.perf_counter() + 2.0
+
+    def make_modes(self):
+        modes = {'normal': pygame.BLENDMODE_BLEND, 'add': pygame.BLENDMODE_ADD}
+        modes['multiply'] = pygame.BLENDMODE_MOD
+        modes['screen'] = pygame.BLENDMODE_ADD
+        try:
+            alpha = (pygame.BLENDFACTOR_ONE, pygame.BLENDFACTOR_ONE_MINUS_SRC_ALPHA, pygame.BLENDOPERATION_ADD)
+            modes['multiply'] = self.renderer.compose_custom_blend_mode(
+                (pygame.BLENDFACTOR_DST_COLOR, pygame.BLENDFACTOR_ONE_MINUS_SRC_ALPHA, pygame.BLENDOPERATION_ADD), alpha)
+            modes['screen'] = self.renderer.compose_custom_blend_mode(
+                (pygame.BLENDFACTOR_ONE_MINUS_DST_COLOR, pygame.BLENDFACTOR_ONE, pygame.BLENDOPERATION_ADD), alpha)
+        except Exception:
+            self.a.log.exception('Custom blend modes unavailable')
+        return modes
+
+    def play_video(self, file, fit='auto'):
+        try:
+            from engine.video_player import prepare_vlc, apply_fit, apply_volume
+            vlc = prepare_vlc()
+            hwnd = self.hwnd or ctypes.windll.user32.FindWindowW(None, 'Игра')
+            if not hwnd:
+                raise RuntimeError('Не найдено окно игры для видео')
+            ended = threading.Event()
+            instance = vlc.Instance('--no-video-title-show')
+            player = instance.media_player_new()
+            try:
+                player.video_set_key_input(False)
+                player.video_set_mouse_input(False)
+            except Exception:
+                pass
+            player.set_hwnd(hwnd)
+            media = instance.media_new(str(file))
+            player.set_media(media)
+            apply_fit(vlc, player, media, fit, self.size, file)
+            manager = player.event_manager()
+            manager.event_attach(vlc.EventType.MediaPlayerEndReached, lambda event: ended.set())
+            manager.event_attach(vlc.EventType.MediaPlayerEncounteredError, lambda event: ended.set())
+            self.keys.clear()
+            self.video = dict(player=player, instance=instance, ended=ended, started=time.perf_counter())
+            try:
+                from engine.music import jukebox
+                jukebox.set_hold(True)
+            except Exception:
+                pass
+            player.play()
+            apply_volume(player, self.a.window)
+        except Exception:
+            self.a.log.exception('GPU video')
+            self.video = None
+            try:
+                from engine.music import jukebox
+                jukebox.set_hold(False)
+            except Exception:
+                pass
+            messagebox.showerror('Видео', 'Не удалось открыть видео. Смотри журнал.', parent=self.a.window)
+            self.a.world.video_finished()
+
+    def stop_video(self, finish=True):
+        video = self.video
+        if video is None:
+            return
+        self.video = None
+        try:
+            from engine.music import jukebox
+            jukebox.set_hold(False)
+        except Exception:
+            pass
+        try:
+            video['player'].stop()
+            video['player'].set_hwnd(0)
+            video['player'].release()
+            video['instance'].release()
+        except Exception:
+            self.a.log.exception('GPU video stop')
+        self.keys.clear()
+        self.last = time.perf_counter()
+        self.overlay_key = None
+        if finish:
+            self.a.world.video_finished()
+
+    def texture(self, image):
+        hit = self.textures.get(id(image))
+        if hit is not None and hit[0] is image:
+            return hit[1]
+        if len(self.textures) > 400:
+            self.textures.clear()
+        original = image
+        try:
+            mode = 'RGBA' if image.mode == 'RGBA' else 'RGB'
+            if image.mode != mode:
+                image = image.convert(mode)
+            surface = pygame.image.frombytes(image.tobytes(), image.size, mode)
+            texture = Texture.from_surface(self.renderer, surface)
+        except Exception:
+            self.a.log.exception('GPU texture %s', image.size)
+            texture = None
+        self.textures[id(original)] = (original, texture)
+        return texture
+
+    def temporary(self, image):
+        mode = 'RGBA' if image.mode == 'RGBA' else 'RGB'
+        surface = pygame.image.frombytes(image.tobytes(), image.size, mode)
+        return Texture.from_surface(self.renderer, surface)
+
+    def sprite(self, image, left, top, width, height, opacity=1.0, blend='normal'):
+        if left >= self.size[0] or top >= self.size[1] or left + width <= 0 or top + height <= 0:
+            return
+        texture = self.texture(image)
+        if texture is None:
+            return
+        texture.blend_mode = self.modes.get(blend, pygame.BLENDMODE_BLEND)
+        texture.alpha = max(0, min(255, round(255 * opacity)))
+        texture.draw(dstrect=pygame.Rect(left, top, width, height))
+
+    def tiles(self, image):
+        hit = self.tile_cache.get(id(image))
+        if hit is not None and hit[0] is image:
+            return hit[1]
+        if len(self.tile_cache) >= 2:
+            self.tile_cache.clear()
+        size = 4096
+        mode = 'RGBA' if image.mode == 'RGBA' else 'RGB'
+        pieces = []
+        for top in range(0, image.height, size):
+            for left in range(0, image.width, size):
+                box = (left, top, min(image.width, left + size), min(image.height, top + size))
+                piece = image.crop(box)
+                surface = pygame.image.frombytes(piece.tobytes(), piece.size, mode)
+                pieces.append((pygame.Rect(box[0], box[1], box[2] - box[0], box[3] - box[1]), Texture.from_surface(self.renderer, surface)))
+        self.tile_cache[id(image)] = (image, pieces)
+        return pieces
+
+    def background(self, mid, box, sx, sy):
+        scene = self.scene
+        image = scene.bg_alpha.get(mid)
+        if image is None:
+            image = scene.backgrounds[mid]
+        if image is None:
+            return
+        x0, y0, x1, y1 = box
+        left = math.floor(x0)
+        top = math.floor(y0)
+        view = pygame.Rect(left, top, math.ceil(x1) - left, math.ceil(y1) - top)
+        blend = pygame.BLENDMODE_BLEND if image.mode == 'RGBA' else pygame.BLENDMODE_NONE
+        for rect, texture in self.tiles(image):
+            area = view.clip(rect)
+            if area.w <= 0 or area.h <= 0:
+                continue
+            dst = pygame.Rect(round((area.x - x0) * sx), round((area.y - y0) * sy), max(1, round(area.w * sx)), max(1, round(area.h * sy)))
+            texture.blend_mode = blend
+            texture.alpha = 255
+            texture.draw(srcrect=area.move(-rect.x, -rect.y), dstrect=dst)
+
+    def base(self, op):
+        _, plain, mid, box, below, x, y, sx, sy = op
+        self.renderer.draw_color = (34, 38, 46, 255)
+        self.renderer.clear()
+        for layer in below:
+            if not layer.get('visible', True):
+                continue
+            if layer['kind'] == 'background':
+                self.background(mid, box, sx, sy)
+            else:
+                self.layer(('layer', layer, x, y, sx, sy))
+
+    def layer(self, op):
+        _, layer, x, y, sx, sy = op
+        scene = self.scene
+        if layer.get('kind') != 'image' or not layer.get('visible', True):
+            return
+        data = scene.layer_frames(layer)
+        if data is None:
+            return
+        frames, durations = data
+        frame = scene.layer_frame(layer, frames, durations)
+        scale = max(0.01, float(layer.get('scale', 1.0)))
+        tile_w = frame.width * scale * sx
+        tile_h = frame.height * scale * sy
+        if tile_w < 2 or tile_h < 2:
+            return
+        k = float(layer.get('parallax', 1.0))
+        t = scene.clock
+        px = (layer.get('offset_x', 0.0) + layer.get('scroll_x', 0.0) * t - x * k) * sx
+        py = (layer.get('offset_y', 0.0) + layer.get('scroll_y', 0.0) * t - y * k) * sy
+        repeat = layer.get('repeat', 'none')
+        rx = repeat in ('x', 'both')
+        ry = repeat in ('y', 'both')
+        if rx:
+            px = px % tile_w - tile_w
+        if ry:
+            py = py % tile_h - tile_h
+        width, height = self.size
+        cols = max(1, math.ceil((width - px) / tile_w)) if rx else 1
+        rows = max(1, math.ceil((height - py) / tile_h)) if ry else 1
+        if cols * rows > 400:
+            return
+        opacity = max(0.0, min(1.0, float(layer.get('opacity', 1.0))))
+        blend = layer.get('blend', 'normal')
+        for row in range(rows):
+            top = round(py + row * tile_h)
+            dh = max(1, round(py + (row + 1) * tile_h) - top)
+            for col in range(cols):
+                left = round(px + col * tile_w)
+                dw = max(1, round(px + (col + 1) * tile_w) - left)
+                self.sprite(frame, left, top, dw, dh, opacity, blend)
+
+    def shade(self, color, amount):
+        renderer = self.renderer
+        renderer.draw_blend_mode = pygame.BLENDMODE_BLEND
+        renderer.draw_color = color + (max(0, min(255, round(255 * amount))),)
+        renderer.fill_rect(pygame.Rect(0, 0, self.size[0], self.size[1]))
+
+    def pictures(self, items):
+        scene = self.scene
+        for item in items:
+            try:
+                picture, entry = scene.media(item, self.size)
+                pw, ph, px, py = scene.picture_geometry(item, picture, self.size)
+            except Exception:
+                self.a.log.exception('GPU picture')
+                continue
+            alpha = 1.0
+            if item.get('transition', 'fade') == 'fade':
+                age = max(0.0, time.monotonic() - item.get('shown_at', time.monotonic()))
+                alpha = min(1.0, age / max(0.05, item.get('duration', 0.5)))
+            self.sprite(picture, px, py, pw, ph, alpha)
+
+    def overlay(self, plan, ops):
+        key = tuple(('d', repr(op[1]), repr(op[2]), repr(op[3])) for op in ops)
+        if key != self.overlay_key:
+            canvas = Image.new('RGBA', self.size, (0, 0, 0, 0))
+            for op in ops:
+                self.scene.dialogue(canvas, plan['project'], op[1], op[2], op[3])
+            box = canvas.getchannel('A').getbbox() or (0, 0, 1, 1)
+            self.overlay_box = box
+            self.overlay_texture = self.temporary(canvas.crop(box))
+            self.overlay_texture.blend_mode = pygame.BLENDMODE_BLEND
+            self.overlay_key = key
+        box = self.overlay_box
+        self.overlay_texture.draw(dstrect=pygame.Rect(box[0], box[1], box[2] - box[0], box[3] - box[1]))
+
+    def render(self, plan):
+        renderer = self.renderer
+        pending = []
+        for op in plan['ops']:
+            kind = op[0]
+            if kind == 'base':
+                self.base(op)
+            elif kind == 'marks':
+                renderer.draw_blend_mode = pygame.BLENDMODE_NONE
+                renderer.draw_color = (245, 70, 70, 255)
+                for left, top, right, bottom in op[1]:
+                    renderer.draw_rect(pygame.Rect(left, top, right - left, bottom - top))
+            elif kind == 'grid':
+                renderer.draw_blend_mode = pygame.BLENDMODE_NONE
+                renderer.draw_color = (100, 130, 150, 255)
+                for x0, y0, x1, y1 in op[1]:
+                    renderer.draw_line((x0, y0), (x1, y1))
+            elif kind == 'put':
+                image, left, top, width, height = op[1:6]
+                if width * height <= 4000000 and image.size != (width, height):
+                    image = self.scene.cache.sprite(image, (width, height))
+                self.sprite(image, left, top, width, height, *op[6:])
+            elif kind == 'actor':
+                _, image, left, top, width, height, alpha = op
+                if width * height <= 4000000 and image.size != (width, height):
+                    image = self.scene.cache.sprite(image, (width, height))
+                self.sprite(image, left, top, width, height, alpha)
+            elif kind == 'layer':
+                self.layer(op)
+            elif kind == 'fade':
+                self.shade((0, 0, 0), op[1])
+            elif kind == 'flash':
+                self.shade((255, 255, 255), op[1])
+            elif kind == 'pictures':
+                self.pictures(op[1])
+            elif kind == 'dialogue':
+                pending.append(op)
+        if pending:
+            self.overlay(plan, pending)
+        elif self.overlay_key is not None:
+            self.overlay_key = None
+            self.overlay_texture = None
+
+    def view(self):
+        base = self.a.project['camera_zoom']
+        width, height = self.size
+        return (960 / base / self.zoom, 960 * height / width / base / self.zoom)
+
+    def zoom_by(self, factor):
+        self.zoom = max(0.5, min(3.0, self.zoom * factor))
+
+    def hud_scale(self):
+        try:
+            physical = self.window.size
+            return max(1.0, min(physical[0] / self.size[0], physical[1] / self.size[1]))
+        except Exception:
+            return 1.0
+
+    def hud_font_for(self, scale):
+        size = max(14, round(17 * scale))
+        fonts = self.__dict__.setdefault('hud_fonts', {})
+        if size not in fonts:
+            fonts[size] = pygame.font.SysFont('segoeui,arial,tahoma', size)
+        return fonts[size]
+
+    def draw_hud(self):
+        if self.hud_font is None:
+            return
+        lines = []
+        if self.hud_on and self.hud_stats:
+            lines.append(self.hud_stats)
+        if time.perf_counter() < self.hint_until:
+            lines.append('F8 — запись экрана | F11 или Alt+Enter — полный экран | F3 — счётчик кадров | колесо или + / − — масштаб, 0 — сброс')
+        scale = round(self.hud_scale(), 2)
+        key = (tuple(lines), scale)
+        if not lines:
+            self.hud_key = None
+            return
+        if key != self.hud_key:
+            try:
+                font = self.hud_font_for(scale)
+                shift = max(1, round(scale))
+                pad = round(8 * scale)
+                rendered = [(font.render(line, True, (255, 255, 255)), font.render(line, True, (0, 0, 0))) for line in lines]
+                width = max(s[0].get_width() for s in rendered) + pad * 2 + shift
+                height = sum(s[0].get_height() for s in rendered) + pad + shift
+                surface = pygame.Surface((width, height), pygame.SRCALPHA)
+                surface.fill((0, 0, 0, 175))
+                top = pad // 2
+                for light, dark in rendered:
+                    surface.blit(dark, (pad + shift, top + shift))
+                    surface.blit(light, (pad, top))
+                    top += light.get_height()
+                self.hud_texture = Texture.from_surface(self.renderer, surface)
+                self.hud_texture.blend_mode = pygame.BLENDMODE_BLEND
+                self.hud_box = (round(width / scale), round(height / scale))
+                self.hud_key = key
+            except Exception:
+                self.a.log.exception('GPU hud')
+                self.hud_font = None
+                return
+        self.hud_texture.draw(dstrect=pygame.Rect(8, 8, self.hud_box[0], self.hud_box[1]))
+
+    def open_screen_recorder(self):
+        try:
+            if getattr(sys, 'frozen', False):
+                command = [sys.executable, '--recorder']
+            else:
+                command = [sys.executable, str(BASE / 'main.py'), '--recorder']
+            process = subprocess.Popen(command, cwd=str(Path(self.a.root)), creationflags=getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0))
+            self.a.log.info('Screen recorder started pid=%s command=%s', process.pid, command)
+        except Exception:
+            self.a.log.exception('Screen recorder')
+            messagebox.showerror('Запись экрана', 'Не удалось открыть запись экрана. Смотри журнал.', parent=self.a.window)
+
+    def toggle_fullscreen(self):
+        self.fullscreen = not self.fullscreen
+        if self.fullscreen:
+            self.window.set_fullscreen(desktop=True)
+        else:
+            self.window.set_windowed()
+        self.grab(self.fullscreen)
+
+    def capture_frame(self):
+        try:
+            a = self.a
+            width, height = self.size
+            k = min(1.0, 480 / width)
+            size = (max(2, round(width * k)), max(2, round(height * k)))
+            return a.scene.draw(a.project, a.world.view_state(), size, view=self.view())
+        except Exception:
+            self.a.log.exception('GPU screenshot')
+            return None
+
+    def grab(self, on):
+        if not on:
+            clip_cursor(0)
+        try:
+            self.window.mouse_grab = bool(on)
+        except Exception:
+            try:
+                pygame.event.set_grab(bool(on))
+            except Exception:
+                pass
+
+    def set_fps_limit(self, value):
+        self.fps_limit = value
+        self.update_rate()
+
+    def key_down(self, event):
+        raw = key_name(event)
+        menu = self.menu
+        if menu is not None and menu.capturing is not None:
+            menu.capture(raw)
+            return
+        key = menu.translate(raw) if menu is not None else raw
+        if key is None:
+            return
+        if menu is not None and menu.bindings.inverse.get(raw) == 'inventory':
+            if key not in self.keys and self.video is None:
+                menu.inventory_shortcut()
+                self.keys.add(key)
+            return
+        if raw == 'Return' and event.mod & pygame.KMOD_ALT:
+            self.toggle_fullscreen()
+            return
+        first = key not in self.keys
+        self.keys.add(key)
+        world = self.a.world
+        if self.video is not None:
+            if first and key in ('space', 'Return', 'Escape'):
+                self.stop_video()
+            return
+        menu_open = self.menu is not None and self.menu.active
+        if menu_open:
+            pass
+        elif event.key in (pygame.K_EQUALS, pygame.K_PLUS, pygame.K_KP_PLUS):
+            self.zoom_by(1.1)
+        elif event.key in (pygame.K_MINUS, pygame.K_KP_MINUS):
+            self.zoom_by(1 / 1.1)
+        elif event.key in (pygame.K_0, pygame.K_KP_0):
+            self.zoom = 1.0
+        if not first:
+            if menu_open and menu.capturing is None and (key in ('Left', 'Right', 'a', 'd') or (menu.screen == 'items' and key in ('Up', 'Down', 'w', 's'))):
+                menu.key(key)
+            return
+        if key == 'f11' or (key == 'Return' and event.mod & pygame.KMOD_ALT):
+            self.toggle_fullscreen()
+        elif key == 'f8':
+            self.open_screen_recorder()
+        elif key == 'f3':
+            self.hud_on = not self.hud_on
+            self.hud_key = None
+            if not self.hud_on:
+                self.hud_stats = ''
+        elif menu_open:
+            self.menu.key(key)
+        elif key == 'Escape' and world.choice_cancelable():
+            world.cancel_choice()
+        elif key == 'Escape' and self.menu is not None:
+            self.keys.clear()
+            self.menu.open('pause')
+        elif key == 'Escape':
+            if self.fullscreen:
+                self.toggle_fullscreen()
+            else:
+                self.close()
+        elif world.choice is not None and key in ('Up', 'Down', 'w', 's'):
+            world.choice_step(-1 if key in ('Up', 'w') else 1)
+        elif key in ('space', 'Return'):
+            try:
+                world.interact()
+            except Exception:
+                self.a.log.exception('GPU interact')
+
+    def events(self):
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT or event.type == getattr(pygame, 'WINDOWCLOSE', -1):
+                self.close()
+                return
+            if event.type == pygame.MOUSEMOTION:
+                self.mouse_pos = tuple(event.pos)
+                if self.menu is not None and self.menu.active and self.video is None:
+                    if self.menu.dragging is not None:
+                        self.menu.drag(self.mouse_pos, self.size)
+                    else:
+                        self.menu.hover(self.mouse_pos, self.size)
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                self.mouse_pos = tuple(event.pos)
+                if self.menu is not None and self.menu.active and self.video is None:
+                    self.menu.click(self.mouse_pos, self.size)
+            elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+                if self.menu is not None:
+                    self.menu.release()
+            elif event.type == pygame.MOUSEWHEEL and self.video is None and not (self.menu is not None and self.menu.active):
+                self.zoom_by(1.1 ** event.y)
+            elif event.type == pygame.MOUSEWHEEL and self.video is None and self.menu is not None and self.menu.active:
+                self.menu.wheel(event.y, self.mouse_pos, self.size)
+                self.menu.hover(self.mouse_pos, self.size)
+            elif event.type == pygame.KEYDOWN:
+                self.key_down(event)
+            elif event.type == pygame.KEYUP:
+                raw = key_name(event)
+                self.keys.discard(self.menu.translate(raw) if self.menu is not None else raw)
+            elif event.type == getattr(pygame, 'WINDOWFOCUSLOST', -1):
+                self.keys.clear()
+                self.focused = False
+                self.grab(False)
+            elif event.type == getattr(pygame, 'WINDOWFOCUSGAINED', -1):
+                self.focused = True
+                self.grab(self.fullscreen)
+                self.clip_at = 0.0
+
+    def resolution_options(self):
+        out_w, out_h = self.a.project['output_size']
+        try:
+            screen_w, screen_h = pygame.display.get_desktop_sizes()[0]
+        except Exception:
+            screen_w, screen_h = out_w, out_h
+        sizes = []
+        for height in (540, 720, 900, 1080, 1200, 1440, 1800, 2160):
+            width = round(height * out_w / out_h / 2) * 2
+            if width <= 3840:
+                sizes.append((width, height))
+        return sizes
+
+    def default_resolution(self):
+        return self.base_size
+
+    def set_resolution(self, width, height):
+        self.size = (width, height)
+        self.renderer.logical_size = (width, height)
+        if not self.fullscreen:
+            try:
+                screen_w, screen_h = pygame.display.get_desktop_sizes()[0]
+                ratio = min(1.0, (screen_w - 40) / width, (screen_h - 120) / height)
+            except Exception:
+                ratio = 1.0
+            self.window.size = (max(320, int(width * ratio)), max(180, int(height * ratio)))
+        self.overlay_key = None
+        self.menu_key = None
+        self.hud_key = None
+
+    def toggle_hud(self):
+        self.hud_on = not self.hud_on
+        self.hud_key = None
+        if not self.hud_on:
+            self.hud_stats = ''
+
+    def draw_fx(self, fx):
+        alpha = fx['alpha']
+        if alpha <= 0:
+            return
+        renderer = self.renderer
+        area = pygame.Rect(0, 0, self.size[0], self.size[1])
+        renderer.draw_blend_mode = pygame.BLENDMODE_BLEND
+        if fx['effect'] == 'noise':
+            renderer.draw_color = (0, 0, 0, int(255 * alpha * 0.5))
+            renderer.fill_rect(area)
+            if not self.noise_textures:
+                for _ in range(6):
+                    texture = self.temporary(Image.effect_noise((192, 108), 90).convert('RGB'))
+                    texture.blend_mode = pygame.BLENDMODE_BLEND
+                    self.noise_textures.append(texture)
+            texture = self.noise_textures[int(time.perf_counter() * 24) % 6]
+            texture.alpha = int(255 * min(1.0, alpha * 0.9))
+            texture.draw(dstrect=area)
+            return
+        from engine.menu_view import rgb
+        color = (255, 255, 255) if fx['effect'] == 'flash' else rgb(fx['color'])
+        renderer.draw_color = color + (int(255 * alpha),)
+        renderer.fill_rect(area)
+
+    def draw_menu_background(self):
+        renderer = self.renderer
+        renderer.draw_blend_mode = pygame.BLENDMODE_NONE
+        menu = self.menu
+        if not menu.animated():
+            renderer.draw_color = (0, 0, 0, 255)
+            renderer.clear()
+            return
+        from engine.menu_view import rgb
+        bg = menu.cfg['background']
+        renderer.draw_color = rgb(bg['color']) + (255,)
+        renderer.clear()
+        index, picture = menu.background_frame()
+        key = (bg['file'], index)
+        texture = self.bg_textures.get(key)
+        if texture is None:
+            if len(self.bg_textures) > 40:
+                self.bg_textures.clear()
+            texture = self.temporary(picture)
+            self.bg_textures[key] = texture
+        src, dst = menu.view.fit_rects(picture.size, self.size, bg.get('fit', 'auto'))
+        texture.blend_mode = pygame.BLENDMODE_NONE
+        texture.draw(srcrect=pygame.Rect(*src), dstrect=pygame.Rect(*dst))
+
+    def menu_cursor(self):
+        try:
+            menu = self.menu
+            custom = menu is not None and menu.has_cursor()
+            pygame.mouse.set_visible(not (menu is not None and (custom or not menu.active)))
+            if menu is not None and menu.active:
+                pygame.key.set_repeat(400, 45)
+            else:
+                pygame.key.set_repeat()
+        except Exception:
+            pass
+
+    def draw_menu(self):
+        menu = self.menu
+        key = (menu.version, self.size)
+        if key != self.menu_key or self.menu_texture is None:
+            self.menu_texture = self.temporary(menu.render(self.size))
+            self.menu_texture.blend_mode = pygame.BLENDMODE_BLEND
+            self.menu_key = key
+        self.menu_texture.draw(dstrect=pygame.Rect(0, 0, self.size[0], self.size[1]))
+        sprite = menu.cursor_sprite(self.size)
+        if sprite is not None:
+            image, hot = sprite
+            if self.cursor_image is not image:
+                self.cursor_image = image
+                self.cursor_texture = self.temporary(image)
+                self.cursor_texture.blend_mode = pygame.BLENDMODE_BLEND
+            x, y = self.mouse_pos
+            try:
+                self.cursor_texture.draw(dstrect=pygame.Rect(x - hot[0], y - hot[1], image.width, image.height))
+            except Exception:
+                self.cursor_image = None
+                self.cursor_texture = None  # recreate
+
+    def recover_textures(self):
+        import sys
+        text = str(sys.exc_info()[1]).lower()
+        if 'texture' not in text:
+            return False
+        now = time.perf_counter()
+        recent = [t for t in getattr(self, '_texture_resets', []) if now - t < 10.0]
+        if len(recent) >= 3:
+            return False
+        recent.append(now)
+        self._texture_resets = recent
+        self.a.log.warning('Textures invalid (%s); recreating', text)
+        for name in ('textures', 'tile_cache', 'bg_textures'):
+            getattr(self, name).clear()
+        self.noise_textures = []
+        for name in ('overlay_texture', 'menu_texture', 'cursor_texture', 'hud_texture'):
+            setattr(self, name, None)
+        for name in ('overlay_key', 'menu_key', 'hud_key', 'cursor_image'):
+            setattr(self, name, None)
+        return True
+
+    def lock_editor(self, locked):
+        try:
+            self.a.window.attributes('-disabled', bool(locked))
+        except Exception:
+            pass
+
+    def close(self):
+        if not self.running:
+            return
+        self.running = False
+        self.lock_editor(False)
+        self.grab(False)
+        if self.menu is not None:
+            self.menu.shutdown()
+        try:
+            from engine.music import jukebox
+            jukebox.shutdown()
+        except Exception:
+            pass
+        try:
+            pygame.mouse.set_visible(True)
+            pygame.key.set_repeat()
+        except Exception:
+            pass
+        if self.timer:
+            try:
+                ctypes.windll.winmm.timeEndPeriod(1)
+            except Exception:
+                pass
+            self.timer = False
+        self.stop_video(finish=False)
+        try:
+            self.a.world.video_callback = self.old_video_callback
+        except Exception:
+            pass
+        try:
+            self.textures.clear()
+            self.tile_cache.clear()
+            self.window.destroy()
+            pygame.display.quit()
+        except Exception:
+            pass
+        self.a.log.info('GPU window closed')
+
+    def tick(self):
+        if not self.running:
+            return
+        started = time.perf_counter()
+        wait = self.due - started
+        if wait > 0:
+            if wait > 0.0025:
+                time.sleep(wait - 0.0025)
+            while time.perf_counter() < self.due:
+                pass
+            started = time.perf_counter()
+        dt = min(0.25, max(0, started - self.last))
+        self.last = started
+        if started >= self.rate_check:
+            self.update_rate()
+        try:
+            self.events()
+            if not self.running:
+                return
+            if self.fullscreen and self.focused and started >= self.clip_at:
+                clip_cursor(self.hwnd or ctypes.windll.user32.FindWindowW(None, 'Игра'))
+                self.clip_at = started + 0.5
+            if self.video is not None:
+                if self.video['ended'].is_set():
+                    self.stop_video()
+                elif time.perf_counter() - self.video.get('started', 0.0) < 6.0:
+                    from engine.video_player import apply_volume_now
+                    apply_volume_now(self.video['player'])
+                self.last = time.perf_counter()
+                self.a.window.after(30, self.tick)
+                return
+            a = self.a
+            menu = self.menu
+            fx = menu.advance() if menu is not None else None
+            if a.world.save_request is not None:
+                request = a.world.save_request
+                if menu is None:
+                    a.world.save_request = None
+                elif not menu.active and menu.trans is None:
+                    a.world.save_request = None
+                    menu.save_point(request)
+            showing = menu is not None and menu.active
+            if showing != self.menu_shown:
+                self.menu_shown = showing
+                self.keys.clear()
+                self.last = time.perf_counter()
+                dt = 0.0
+                self.menu_cursor()
+            if not showing:
+                a.world.update(self.keys, dt, a.scene.size(a.project, a.world.map_id), a.collisions.get())
+            planned = time.perf_counter()
+            if showing and menu.opaque():
+                built = time.perf_counter()
+                self.draw_menu_background()
+            else:
+                plan = self.scene.plan(a.project, a.world.view_state(), self.size, view=self.view())
+                built = time.perf_counter()
+                self.renderer.draw_blend_mode = pygame.BLENDMODE_NONE
+                self.render(plan)
+            if showing and menu.want_shot and not menu.opaque():
+                menu.set_shot(self.capture_frame())
+            elif menu is not None and menu.auto_pending is not None and not showing:
+                menu.set_shot(self.capture_frame())
+                menu.auto_save()
+            if showing:
+                self.draw_menu()
+            if fx is not None:
+                self.draw_fx(fx)
+            self.draw_hud()
+            drawn = time.perf_counter()
+            self.renderer.present()
+            if self.hidden:
+                self.hidden = False
+                self.window.show()
+                try:
+                    self.window.focus()
+                except Exception:
+                    pass
+                if self.settings.get('fullscreen', False):
+                    self.toggle_fullscreen()
+            done = time.perf_counter()
+            self.stat_world += planned - started
+            self.stat_plan += built - planned
+            self.stat_draw += drawn - built
+            self.stat_present += done - drawn
+            self.stat_frames += 1
+            if done - self.stat_time >= 1.0:
+                if self.hud_on:
+                    n = max(1, self.stat_frames)
+                    text = '%d к/с (экран %d Гц) | мир %.1f | план %.1f | рисов. %.1f | показ %.1f мс' % (self.stat_frames / (done - self.stat_time), self.rate, self.stat_world / n * 1000, self.stat_plan / n * 1000, self.stat_draw / n * 1000, self.stat_present / n * 1000)
+                    self.hud_stats = text
+                    self.hud_key = None
+                self.stat_time = done
+                self.stat_frames = 0
+                self.stat_plan = 0.0
+                self.stat_draw = 0.0
+                self.stat_world = 0.0
+                self.stat_present = 0.0
+        except Exception:
+            if self.recover_textures():
+                self.a.window.after_idle(self.tick)
+                return
+            self.a.log.exception('GPU window')
+            self.close()
+            return
+        self.due = max(self.due + self.frame_time, started)
+        self.a.window.after_idle(self.tick)
+
+
+===== FILE: engine/scene.py (29789 байт) =====
+import math
+import threading
+import time
+from queue import Queue, Empty, Full
+import imageio.v2 as imageio
+from PIL import Image, ImageChops, ImageDraw, ImageFont
+from engine.resources import Resources
+from engine.render_cache import RenderCache
+from engine.text import path
+from engine.dialogue_style import resolve, rgb
+from engine.faces import cell
+from engine.layers import stack as layer_stack
+from project.schema import active_page
+
+BIG_OBJECT = 4000000
+ZDEFAULT = {'below': -100, 'normal': 0, 'above': 100}
+
+def z_of(od):
+    z = od.get('z')
+    return z if z is not None else ZDEFAULT.get(od.get('layer', 'normal'), 0)
+BLENDS = {'multiply': ImageChops.multiply, 'screen': ImageChops.screen, 'add': ImageChops.add}
+
+class VideoBuffer:
+
+    def __init__(self, file):
+        self.file = file
+        self.queue = Queue(maxsize=30)
+        self.reader = imageio.get_reader(file)
+        meta = self.reader.get_meta_data()
+        self.fps = float(meta.get('fps', 24) or 24)
+        self.thread = threading.Thread(target=self._fill, daemon=True)
+        self.thread.start()
+
+    def _fill(self):
+        try:
+            for frame in self.reader:
+                image = Image.fromarray(frame).convert('RGB')
+                while True:
+                    try:
+                        self.queue.put_nowait(image)
+                        break
+                    except Full:
+                        time.sleep(0.01)
+        except Exception:
+            pass
+
+    def next_frame(self):
+        try:
+            return self.queue.get_nowait()
+        except Empty:
+            return None
+
+    def close(self):
+        try:
+            self.reader.close()
+        except Exception:
+            pass
+
+class Scene:
+
+    def __init__(self, root, p):
+        self.root = root
+        self.resources = Resources(p['profiles'])
+        self.backgrounds = {}
+        self.bg_alpha = {}
+        self.bg_scaled = {}
+        self.layer_cache = {}
+        self.fonts = {}
+        self.face_cache = {}
+        self.cache = RenderCache()
+        self.image_cache = {}
+        self.video_cache = {}
+        self.picture_cache = {}
+        self.mask_cache = {}
+        self.clock = time.monotonic()
+        self.animate = False
+        for mid, m in p['maps'].items():
+            raw = Image.open(m['image']) if m.get('image') else None
+            image = raw.convert('RGB') if raw is not None else None
+            if image is not None and m.get('image_size') and (list(image.size) != m['image_size']):
+                raise ValueError('Background dimensions changed: ' + mid)
+            if raw is not None and ('A' in raw.getbands() or 'transparency' in raw.info):
+                rgba = raw.convert('RGBA')
+                if rgba.getchannel('A').getextrema()[0] < 255:
+                    self.bg_alpha[mid] = rgba
+            self.backgrounds[mid] = image
+        ImageFont.truetype(path(root, p), int(p['font_size']))
+
+    def size(self, p, mid):
+        im = self.backgrounds[mid]
+        m = p['maps'][mid]
+        return im.size if im is not None else (m['width'] * m['tile_size'], m['height'] * m['tile_size'])
+
+    def image(self, item):
+        key = item['file']
+        if key not in self.image_cache:
+            source = Image.open(item['file'])
+            if getattr(source, 'is_animated', False):
+                frames = []
+                durations = []
+                for index in range(source.n_frames):
+                    source.seek(index)
+                    frames.append(source.convert('RGBA'))
+                    durations.append(max(0.02, source.info.get('duration', 100) / 1000))
+                self.image_cache[key] = (frames, durations)
+            else:
+                self.image_cache[key] = ([source.convert('RGBA')], [0.0])
+        frames, durations = self.image_cache[key]
+        if len(frames) > 1:
+            elapsed = max(0.0, time.monotonic() - item.get('shown_at', time.monotonic()))
+            total = sum(durations)
+            position = elapsed % total
+            passed = 0.0
+            for frame, duration in zip(frames, durations):
+                passed += duration
+                if position < passed:
+                    return frame
+            return frames[-1]
+        return frames[0]
+
+    def video(self, item, size):
+        key = item['file']
+        entry = self.video_cache.get(key)
+        if not isinstance(entry, dict):
+            entry = {'buffer': VideoBuffer(key), 'last': 0.0, 'frame': None, 'size': None, 'resized': None}
+            self.video_cache[key] = entry
+        now = time.monotonic()
+        if entry['frame'] is None or now - entry['last'] >= 1 / entry['buffer'].fps:
+            frame = entry['buffer'].next_frame()
+            if frame is not None:
+                entry['frame'] = frame
+                entry['last'] = now
+                entry['size'] = None
+        if entry['frame'] is None:
+            entry['frame'] = Image.new('RGB', size, (0, 0, 0))
+        return entry['frame'], entry
+
+    def media(self, item, size):
+        if item['type'] == 'show_video':
+            return self.video(item, size)
+        return self.image(item), None
+
+    def resolve_fit(self, item, picture, size):
+        fit = item.get('fit', 'auto')
+        if fit != 'auto':
+            return fit
+        w, h = size
+        ratio = (picture.width / max(1, picture.height)) / (w / max(1, h))
+        return 'cover' if abs(ratio - 1.0) <= 0.15 else 'fit'
+
+    def picture_geometry(self, item, picture, size):
+        w, h = size
+        fit = self.resolve_fit(item, picture, size)
+        if fit == 'stretch':
+            return w, h, 0, 0
+        if fit == 'cover':
+            factor = max(w / picture.width, h / picture.height)
+        else:
+            factor = min(w / picture.width, h / picture.height)
+        pw = max(1, round(picture.width * factor))
+        ph = max(1, round(picture.height * factor))
+        px = (w - pw) // 2
+        py = (h - ph) // 2
+        return pw, ph, px, py
+
+    def blit(self, out, sprite, x, y, opacity=1.0, blend='normal'):
+        w, h = sprite.size
+        l = max(0, x)
+        t = max(0, y)
+        r = min(out.width, x + w)
+        b = min(out.height, y + h)
+        if r <= l or b <= t:
+            return
+        if (l, t, r, b) != (x, y, x + w, y + h):
+            sprite = sprite.crop((l - x, t - y, r - x, b - y))
+        alpha = sprite.getchannel('A')
+        if opacity < 1.0:
+            alpha = alpha.point([round(v * opacity) for v in range(256)])
+        color = sprite.convert('RGB')
+        if blend in BLENDS:
+            color = BLENDS[blend](out.crop((l, t, r, b)), color)
+        out.paste(color, (l, t), alpha)
+
+    def auto_frame(self, key, frame):
+        spec = self.resources.specs.get(key)
+        fps = spec.get('auto_fps', 0) if spec else 0
+        if self.animate and fps > 0:
+            return int(self.clock * fps)
+        return frame
+
+    def put(self, out, sprite, left, top, dw, dh, opacity=1.0, blend='normal'):
+        l = max(0, left)
+        t = max(0, top)
+        r = min(out.width, left + dw)
+        b = min(out.height, top + dh)
+        if r <= l or b <= t:
+            return
+        if dw * dh <= BIG_OBJECT:
+            piece = self.cache.sprite(sprite, (dw, dh))
+            px, py = left, top
+        else:
+            box = ((l - left) * sprite.width / dw, (t - top) * sprite.height / dh, (r - left) * sprite.width / dw, (b - top) * sprite.height / dh)
+            piece = sprite.transform((r - l, b - t), Image.Transform.EXTENT, box, Image.Resampling.NEAREST)
+            px, py = l, t
+        self.blit(out, piece, px, py, opacity, blend)
+
+    def object_op(self, o, od, x, y, sx, sy):
+        sprite, anchor = self.resources.sprite(od['profile'], 0, self.auto_frame(od['profile'], od.get('frame', 0)))
+        if sprite is None:
+            return None
+        dw = max(1, round(sprite.width * sx))
+        dh = max(1, round(sprite.height * sy))
+        left = round((o['x'] - x - anchor[0]) * sx)
+        top = round((o['y'] - y - anchor[1]) * sy)
+        return ('put', sprite, left, top, dw, dh, od.get('opacity', 1.0), od.get('blend', 'normal'))
+
+    def object(self, out, o, od, x, y, sx, sy):
+        op = self.object_op(o, od, x, y, sx, sy)
+        if op is not None:
+            self.put(out, *op[1:])
+
+    def layer_frames(self, layer):
+        n = max(1, int(layer.get('frames', 1)))
+        key = (layer.get('file'), n)
+        if key not in self.layer_cache:
+            try:
+                source = Image.open(layer['file'])
+                if getattr(source, 'is_animated', False) and n == 1:
+                    frames = []
+                    durations = []
+                    for index in range(source.n_frames):
+                        source.seek(index)
+                        frames.append(source.convert('RGBA'))
+                        durations.append(max(0.02, source.info.get('duration', 100) / 1000))
+                else:
+                    sheet = source.convert('RGBA')
+                    fw = max(1, sheet.width // n)
+                    frames = [sheet.crop((i * fw, 0, (i + 1) * fw, sheet.height)) for i in range(n)]
+                    durations = None
+                self.layer_cache[key] = (frames, durations)
+            except Exception:
+                self.layer_cache[key] = None
+        return self.layer_cache[key]
+
+    def layer_frame(self, layer, frames, durations):
+        if len(frames) == 1:
+            return frames[0]
+        if durations:
+            position = self.clock % sum(durations)
+            passed = 0.0
+            for frame, duration in zip(frames, durations):
+                passed += duration
+                if position < passed:
+                    return frame
+            return frames[-1]
+        fps = max(0.1, float(layer.get('fps', 8)))
+        return frames[int(self.clock * fps) % len(frames)]
+
+    def draw_layer(self, out, layer, x, y, sx, sy):
+        if layer.get('kind') != 'image' or not layer.get('visible', True):
+            return
+        data = self.layer_frames(layer)
+        if data is None:
+            return
+        frames, durations = data
+        frame = self.layer_frame(layer, frames, durations)
+        scale = max(0.01, float(layer.get('scale', 1.0)))
+        tile_w = frame.width * scale * sx
+        tile_h = frame.height * scale * sy
+        if tile_w < 2 or tile_h < 2:
+            return
+        k = float(layer.get('parallax', 1.0))
+        t = self.clock
+        px = (layer.get('offset_x', 0.0) + layer.get('scroll_x', 0.0) * t - x * k) * sx
+        py = (layer.get('offset_y', 0.0) + layer.get('scroll_y', 0.0) * t - y * k) * sy
+        repeat = layer.get('repeat', 'none')
+        rx = repeat in ('x', 'both')
+        ry = repeat in ('y', 'both')
+        if rx:
+            px = px % tile_w - tile_w
+        if ry:
+            py = py % tile_h - tile_h
+        cols = max(1, math.ceil((out.width - px) / tile_w)) if rx else 1
+        rows = max(1, math.ceil((out.height - py) / tile_h)) if ry else 1
+        if cols * rows > 400:
+            return
+        opacity = max(0.0, min(1.0, float(layer.get('opacity', 1.0))))
+        blend = layer.get('blend', 'normal')
+        for row in range(rows):
+            top = round(py + row * tile_h)
+            dh = max(1, round(py + (row + 1) * tile_h) - top)
+            for col in range(cols):
+                left = round(px + col * tile_w)
+                dw = max(1, round(px + (col + 1) * tile_w) - left)
+                self.put(out, frame, left, top, dw, dh, opacity, blend)
+
+    def alpha_background(self, mid, sx, sy):
+        key = (mid, round(sx, 4), round(sy, 4))
+        if key not in self.bg_scaled:
+            if len(self.bg_scaled) >= 3:
+                self.bg_scaled.clear()
+            rgba = self.bg_alpha[mid]
+            tw = max(1, round(rgba.width * sx))
+            th = max(1, round(rgba.height * sy))
+            if tw * th > 12000000:
+                self.bg_scaled[key] = None
+            else:
+                self.bg_scaled[key] = rgba.resize((tw, th), Image.Resampling.NEAREST)
+        return self.bg_scaled[key]
+
+    def compose_below(self, mid, size, box, stack, x, y, sx, sy):
+        out = Image.new('RGB', size, (34, 38, 46))
+        for layer in stack:
+            if not layer.get('visible', True):
+                continue
+            if layer['kind'] == 'background':
+                im = self.backgrounds[mid]
+                if im is None:
+                    continue
+                rgba = self.bg_alpha.get(mid)
+                if rgba is None:
+                    out.paste(self.cache.background(im, mid, size, box), (0, 0))
+                else:
+                    scaled = self.alpha_background(mid, sx, sy)
+                    if scaled is not None:
+                        left = round(x * sx)
+                        top = round(y * sy)
+                        piece = scaled.crop((left, top, left + size[0], top + size[1]))
+                    else:
+                        piece = rgba.transform(size, Image.Transform.EXTENT, box, Image.Resampling.NEAREST)
+                    self.blit(out, piece, 0, 0)
+            else:
+                self.draw_layer(out, layer, x, y, sx, sy)
+        return out
+
+    def plan(self, p, state, size=(960, 540), origin=None, view=None, grid=False, marks=False, editor=False):
+        size = tuple(size)
+        w, h = size
+        mid = state['map_id']
+        self.clock = 0.0 if editor else state.get('t', time.monotonic())
+        self.animate = not editor
+        m = p['maps'][mid]
+        player = state['player']
+        vw, vh = view or (960 / p['camera_zoom'], 960 * h / w / p['camera_zoom'])
+        bw, bh = self.size(p, mid)
+        focus_y = player['y']
+        hero_sprite, hero_anchor = self.resources.sprite(p['hero'], player['direction'], 0)
+        if hero_sprite is not None:
+            focus_y = player['y'] - hero_anchor[1] + hero_sprite.height / 2
+        if origin is not None:
+            x, y = origin
+        else:
+            x = (bw - vw) / 2 if vw >= bw else max(0, min(bw - vw, player['x'] - vw / 2))
+            y = (bh - vh) / 2 if vh >= bh else max(0, min(bh - vh, focus_y - vh / 2))
+        sx = w / vw
+        sy = h / vh
+        x = round(x * sx) / sx
+        y = round(y * sy) / sy
+        box = (x, y, x + vw, y + vh)
+        stack = layer_stack(m)
+        split = next((i for i, l in enumerate(stack) if l['kind'] == 'actors'), len(stack))
+        below = stack[:split]
+        above = [l for l in stack[split + 1:] if l['kind'] == 'image']
+        plain = len(below) == 1 and below[0]['kind'] == 'background' and below[0].get('visible', True) and mid not in self.bg_alpha
+        ops = [('base', plain, mid, box, below, x, y, sx, sy)]
+        t = m['tile_size']
+        defs = p.get('object_defs', {})
+        objs = []
+        for o in m.get('objects', []):
+            od = defs.get(o['def'])
+            if od is not None:
+                objs.append((o['y'] + od.get('sort_offset', 0) + o.get('sort_offset', 0), o, od))
+        objs.sort(key=lambda item: (z_of(item[2]), item[0]))
+        actors = []
+        for e in m['events']:
+            pg = active_page(e, state['flags'], state['self_flags'], mid + ':' + e['id'])
+            if editor and (not pg):
+                pg = e['pages'][0] if e['pages'] else None
+            if pg:
+                n = state.get('actors', {}).get(e['id'], {}) if not editor else {}
+                actors.append((n.get('y', (e['y'] + 0.85) * t), n.get('x', (e['x'] + 0.5) * t), pg['profile'], n.get('direction', pg['direction']), n.get('phase', 0) if n.get('moving', False) else self.auto_frame(pg['profile'], pg['frame']), None, 1.0))
+        if marks:
+            rects = [(round((cx * t - x) * sx), round((cy * t - y) * sy), round(((cx + 1) * t - x) * sx), round(((cy + 1) * t - y) * sy)) for cx, cy in m['blocked']]
+            ops.append(('marks', rects))
+        if grid:
+            lines = []
+            for cx in range(max(0, int(x // t)), min(m['width'], int((x + vw) // t) + 1) + 1):
+                xx = round((cx * t - x) * sx)
+                lines.append((xx, 0, xx, h))
+            for cy in range(max(0, int(y // t)), min(m['height'], int((y + vh) // t) + 1) + 1):
+                yy = round((cy * t - y) * sy)
+                lines.append((0, yy, w, yy))
+            ops.append(('grid', lines))
+        if editor:
+            hero_alpha = 1.0
+        elif state.get('hero_hidden', False):
+            hero_alpha = 0.0
+        else:
+            hero_alpha = min(1.0, max(0.0, state.get('hero_alpha', 1.0)))
+        if hero_alpha > 0:
+            actors.append((player['y'], player['x'], p['hero'], player['direction'], player['phase'] if player['moving'] else 0, None, hero_alpha))
+
+        def actor_op(ay, ax, key, direction, frame, alpha):
+            sprite, anchor = self.resources.sprite(key, direction, frame)
+            if sprite is None:
+                return None
+            sw, sh = sprite.size
+            left = round((ax - x - anchor[0]) * sx)
+            top = round((ay - y - anchor[1]) * sy)
+            return ('actor', sprite, left, top, max(1, round(sw * sx)), max(1, round(sh * sy)), alpha)
+        queue = sorted(actors, key=lambda a: a[0])
+        done = [False] * len(objs)
+
+        def over(item, ay):
+            layer = item[2].get('layer', 'normal')
+            return layer == 'above' or (layer == 'normal' and item[0] > ay)
+
+        def actor_box(ay, ax, key, direction, frame):
+            sprite, anchor = self.resources.sprite(key, direction, frame)
+            if sprite is None:
+                return None
+            left = round((ax - x - anchor[0]) * sx)
+            top = round((ay - y - anchor[1]) * sy)
+            return (left, top, left + max(1, round(sprite.width * sx)), top + max(1, round(sprite.height * sy)))
+
+        def object_box(item):
+            o, od = item[1], item[2]
+            sprite, anchor = self.resources.sprite(od['profile'], 0, self.auto_frame(od['profile'], od.get('frame', 0)))
+            if sprite is None:
+                return None
+            left = round((o['x'] - x - anchor[0]) * sx)
+            top = round((o['y'] - y - anchor[1]) * sy)
+            return (left, top, left + max(1, round(sprite.width * sx)), top + max(1, round(sprite.height * sy)))
+
+        def touches(first_box, second_box):
+            if first_box is None or second_box is None:
+                return False
+            return first_box[0] < second_box[2] and second_box[0] < first_box[2] and first_box[1] < second_box[3] and second_box[1] < first_box[3]
+
+        def add_object(item):
+            op = self.object_op(item[1], item[2], x, y, sx, sy)
+            if op is not None:
+                ops.append(op)
+        for actor in queue:
+            ay, ax, key, direction, frame, _, alpha = actor
+            first = next((i for i, item in enumerate(objs) if not done[i] and over(item, ay)), len(objs))
+            hero_box = actor_box(ay, ax, key, direction, frame)
+            for i, item in enumerate(objs):
+                if done[i]:
+                    continue
+                if i < first or (not over(item, ay) and touches(hero_box, object_box(item))):
+                    add_object(item)
+                    done[i] = True
+            op = actor_op(ay, ax, key, direction, frame, alpha)
+            if op is not None:
+                ops.append(op)
+        for i, item in enumerate(objs):
+            if not done[i]:
+                add_object(item)
+        for layer in above:
+            ops.append(('layer', layer, x, y, sx, sy))
+        fade = min(1.0, max(0.0, state.get('fade', 0.0))) if not editor else 0.0
+        if fade:
+            ops.append(('fade', fade))
+        flash = min(1.0, max(0.0, state.get('flash', 0.0))) if not editor else 0.0
+        if flash:
+            ops.append(('flash', flash))
+        if not editor and state.get('images'):
+            ops.append(('pictures', list(state['images'])))
+        if state['dialogue'] and (not editor):
+            ops.append(('dialogue', state['dialogue'][0], state.get('choice'), state.get('typed')))
+        return dict(project=p, size=size, ops=ops)
+
+    def paint(self, plan):
+        p = plan['project']
+        size = plan['size']
+        w, h = size
+        out = None
+        for op in plan['ops']:
+            kind = op[0]
+            if kind == 'base':
+                _, plain, mid, box, below, x, y, sx, sy = op
+                im = self.backgrounds[mid]
+                if plain:
+                    out = self.cache.background(im, mid, size, box) if im is not None else Image.new('RGB', size, (34, 38, 46))
+                else:
+                    out = self.compose_below(mid, size, box, below, x, y, sx, sy)
+            elif kind == 'marks':
+                d = ImageDraw.Draw(out)
+                for rect in op[1]:
+                    d.rectangle(rect, outline=(245, 70, 70), width=2)
+            elif kind == 'grid':
+                d = ImageDraw.Draw(out)
+                for line in op[1]:
+                    d.line(line, fill=(100, 130, 150))
+            elif kind == 'put':
+                self.put(out, *op[1:])
+            elif kind == 'actor':
+                _, raw, left, top, dw, dh, alpha = op
+                sprite = self.cache.sprite(raw, (dw, dh))
+                if alpha >= 0.999:
+                    out.paste(sprite, (left, top), sprite)
+                else:
+                    self.blit(out, sprite, left, top, alpha)
+            elif kind == 'layer':
+                self.draw_layer(out, *op[1:])
+            elif kind == 'fade':
+                out = out.point([round(v * (1 - op[1])) for v in range(256)] * 3)
+            elif kind == 'flash':
+                white = Image.new('RGB', out.size, (255, 255, 255))
+                out = Image.blend(out, white, op[1])
+            elif kind == 'pictures':
+                self.paint_pictures(out, op[1], size)
+            elif kind == 'dialogue':
+                self.dialogue(out, p, op[1], op[2], op[3])
+        return out
+
+    def paint_pictures(self, out, items, size):
+        w, h = size
+        for item in items:
+            picture, entry = self.media(item, size)
+            pw, ph, px, py = self.picture_geometry(item, picture, size)
+            fit = self.resolve_fit(item, picture, size)
+            if entry is not None:
+                if entry.get('size') == (pw, ph) and entry.get('resized') is not None:
+                    picture = entry['resized']
+                else:
+                    if picture.size != (pw, ph):
+                        picture = picture.resize((pw, ph), Image.BILINEAR)
+                    entry['resized'] = picture
+                    entry['size'] = (pw, ph)
+            else:
+                key = (item['file'], pw, ph, fit)
+                cached = self.picture_cache.get(key)
+                if cached is None:
+                    if picture.size != (pw, ph):
+                        cached = picture.resize((pw, ph), Image.BILINEAR)
+                    else:
+                        cached = picture
+                self.picture_cache[key] = cached
+                picture = cached
+            if fit == 'cover' and (pw > w or ph > h):
+                left = max(0, (pw - w) // 2)
+                top = max(0, (ph - h) // 2)
+                picture = picture.crop((left, top, left + min(w, pw), top + min(h, ph)))
+                px = 0
+                py = 0
+            alpha = 1.0
+            if item.get('transition', 'fade') == 'fade':
+                age = max(0.0, time.monotonic() - item.get('shown_at', time.monotonic()))
+                alpha = min(1.0, age / max(0.05, item.get('duration', 0.5)))
+            if alpha < 1.0:
+                mask_key = (item['file'], picture.size, round(alpha * 255))
+                mask = self.mask_cache.get(mask_key)
+                if mask is None:
+                    if entry is not None:
+                        mask = Image.new('L', picture.size, int(255 * alpha))
+                    else:
+                        mask = picture.getchannel('A').point(lambda value: int(value * alpha))
+                    self.mask_cache[mask_key] = mask
+                out.paste(picture, (px, py), mask)
+            else:
+                out.paste(picture, (px, py))
+
+    def draw(self, p, state, size=(960, 540), origin=None, view=None, grid=False, marks=False, editor=False):
+        return self.paint(self.plan(p, state, size, origin, view, grid, marks, editor))
+
+    def panel(self, image, box, radius, fill, edge, border, opacity):
+        alpha = round(255 * opacity / 100)
+        outline = edge if border else None
+        if image.mode == 'RGBA':
+            ImageDraw.Draw(image).rounded_rectangle(box, radius=radius, fill=fill + (alpha,), outline=outline + (255,) if outline else None, width=max(1, border))
+            return
+        if alpha >= 255:
+            ImageDraw.Draw(image).rounded_rectangle(box, radius=radius, fill=fill, outline=outline, width=max(1, border))
+            return
+        layer = Image.new('RGBA', image.size, (0, 0, 0, 0))
+        ImageDraw.Draw(layer).rounded_rectangle(box, radius=radius, fill=fill + (alpha,), outline=outline + (255,) if outline else None, width=max(1, border))
+        image.paste(Image.alpha_composite(image.convert('RGBA'), layer).convert('RGB'))
+
+    def face(self, face, size):
+        key = (face['file'], face['cols'], face['rows'], face['index'], size)
+        if key not in self.face_cache:
+            try:
+                cut = cell(face['file'], face['cols'], face['rows'], face['index'])
+                ratio = min(size / cut.width, size / cut.height)
+                self.face_cache[key] = cut.resize((max(1, round(cut.width * ratio)), max(1, round(cut.height * ratio))), Image.Resampling.LANCZOS)
+            except Exception:
+                self.face_cache[key] = None
+        return self.face_cache[key]
+
+    def dialogue(self, image, p, page, choice=None, typed=None):
+        style = page.get('style') or resolve(p)
+        w, h = image.size
+        factor = w / 960
+        fs = max(8, round(p['font_size'] * factor))
+        key = (path(self.root, p), fs)
+        if key not in self.fonts:
+            self.fonts[key] = ImageFont.truetype(*key)
+        font = self.fonts[key]
+        margin = round(style['margin'] * factor)
+        box_h = round(style['height'] * factor)
+        if style['position'] == 'top':
+            top = margin
+        elif style['position'] == 'center':
+            top = (h - box_h) // 2
+        else:
+            top = h - margin - box_h
+        radius = max(0, round(style['radius'] * factor))
+        border = round(style['border_width'] * factor)
+        if style['border_width'] > 0:
+            border = max(1, border)
+        fill = rgb(style['box_color'])
+        edge = rgb(style['border_color'])
+        self.panel(image, (margin, top, w - margin, top + box_h), radius, fill, edge, border, style['opacity'])
+        d = ImageDraw.Draw(image)
+        text_x = margin + round(24 * factor)
+        face = page.get('face')
+        if face:
+            scale = factor
+            size = max(8, round(min(style.get('face_size', 120), style['height'] - 24) * scale))
+            picture = self.face(face, size)
+            face_top = top + round(12 * scale)
+            if style.get('face_side', 'left') == 'right':
+                face_left = w - margin - round(12 * factor) - size
+            else:
+                face_left = margin + round(12 * factor)
+                text_x = face_left + size + round(16 * factor)
+            if picture is not None:
+                image.paste(picture, (face_left + (size - picture.width) // 2, face_top + (size - picture.height) // 2), picture)
+        y = top + round(12 * factor)
+        if page['name']:
+            d.text((text_x, y), page['name'], font=font, fill=rgb(style['name_color']))
+        y += round(p['font_size'] * 1.5 * factor)
+        remaining = typed
+        for line in page['lines']:
+            shown = line if remaining is None else line[:max(0, remaining)]
+            d.text((text_x, y), shown, font=font, fill=rgb(style['text_color']))
+            if remaining is not None:
+                remaining -= len(line)
+            y += round(p['font_size'] * 1.3 * factor)
+        if choice and choice.get('labels'):
+            labels = choice['labels']
+            index = max(0, min(len(labels) - 1, choice.get('index', 0)))
+            line = max(1, round(p['font_size'] * 1.5 * factor))
+            inner = round(10 * factor)
+            gap = round(8 * factor)
+            above = style['position'] != 'top'
+            room = top - 2 * gap if above else h - (top + box_h) - 2 * gap
+            visible = max(1, min(len(labels), (room - 2 * inner) // line))
+            start = max(0, min(index - visible // 2, len(labels) - visible))
+            shown_labels = labels[start:start + visible]
+            widest = max((font.getlength(label) for label in shown_labels))
+            box_w = min(w - 2 * margin, round(widest) + inner * 4)
+            x1 = w - margin
+            x0 = x1 - box_w
+            total = len(shown_labels) * line + 2 * inner
+            if above:
+                y1 = top - gap
+                y0 = y1 - total
+            else:
+                y0 = top + box_h + gap
+                y1 = y0 + total
+            self.panel(image, (x0, y0, x1, y1), radius, fill, edge, border, style['opacity'])
+            d = ImageDraw.Draw(image)
+            for k, label in enumerate(shown_labels):
+                yy = y0 + inner + k * line
+                chosen = start + k == index
+                if chosen:
+                    d.rectangle((x0 + inner // 2, yy, x1 - inner // 2, yy + line - 1), fill=(52, 82, 135))
+                d.text((x0 + inner * 2, yy + (line - fs) // 3), label, font=font, fill=(255, 255, 255) if chosen else (196, 206, 224))
+
+
+===== FILE: engine/world.py (26550 байт) =====
+import copy
+import math
+import os
+import re
+import subprocess
+import tempfile
+import time
+from engine.player import Player
+from engine.npcs import NPCs
+from engine.transition import Transition
+from engine.text import pages
+from engine.zones import object_zones
+from engine.areas import is_area, covers, rect, offset
+from project.schema import active_page, condition_ok
+
+AREA_REACH = 1.15
+OBJECT_REACH = 1.65
+VAR_LIMIT = 999999
+VAR_TEXT = re.compile(r'\{((?:var|item)_\d+)\}')
+AND_TARGETS = ('sound', 'show_image', 'show_video', 'hide_image', 'text', 'choice', 'hide_hero', 'show_hero', 'fade_out', 'fade_in')
+MEDIA_KINDS = ('show_image', 'show_video')
+PARALLEL_INSTANT = ('switch', 'self_switch', 'variable', 'give_item', 'take_item', 'comment', 'separator')
+AUTO_FADE_IN = 0.5
+
+class World:
+
+    def __init__(self, root, project):
+        self.root = root
+        self.project = project
+        self.map_id = project['start_map']
+        self.player = Player(self.map['spawn'])
+        self.flags = {}
+        for key in project.get('variables', {}):
+            self.flags['var:' + key] = 0
+        for key in project.get('items', {}):
+            self.flags['item:' + key] = 0
+        self.self_flags = {}
+        self.dialogue = []
+        self.page_started = 0.0
+        self.choice = None
+        self.pending = []
+        self.event_key = ''
+        self.touch_lock = None
+        self.touching = set()
+        self.images = []
+        self.dialogue_images = []
+        self.pending_hide = False
+        self.hero_hidden = False
+        self.hero_alpha = 1.0
+        self.hero_fade = None
+        self.last_kind = ''
+        self.video_callback = None
+        self.video_audio = None
+        self.interact_cooldown = 0.0
+        self.event_cooldown = {}
+        self.wait_until = 0.0
+        self.save_request = None
+        self.npcs = NPCs(self)
+        self.transition = Transition()
+        self._announce_music(True)
+
+    @property
+    def map(self):
+        return self.project['maps'][self.map_id]
+
+    def origin(self, e):
+        t = self.map['tile_size']
+        x, y = self.npcs.position(e)
+        return (int(x // t), int(y // t))
+
+    def touch_cover(self, cx, cy):
+        keys = set()
+        for e in self.map['events']:
+            pg = active_page(e, self.flags, self.self_flags, self.map_id + ':' + e['id'])
+            if pg and pg['trigger'] == 'touch' and covers(e, *self.origin(e), cx, cy):
+                keys.add(e['id'])
+        return keys
+
+    def collision_map(self):
+        m = dict(self.map)
+        t = m['tile_size']
+        zones = list(object_zones(self.project, self.map))
+        for e in m['events']:
+            if is_area(e):
+                pg = active_page(e, self.flags, self.self_flags, self.map_id + ':' + e['id'])
+                if pg and pg.get('solid', False):
+                    zones.append(rect(e, *self.origin(e), t))
+        m['_zones'] = zones
+        return m
+
+    def typed_chars(self):
+        if not self.dialogue:
+            return None
+        speed = self.dialogue[0].get('style', {}).get('speed', 0)
+        if speed <= 0:
+            return None
+        total = sum((len(line) for line in self.dialogue[0]['lines']))
+        count = int((time.monotonic() - self.page_started) * speed)
+        return None if count >= total else max(0, count)
+
+    def fill_vars(self, text):
+        def value(match):
+            key = ('var:' if match.group(1).startswith('var_') else 'item:') + match.group(1)
+            return str(self.flags[key]) if key in self.flags else match.group(0)
+        return VAR_TEXT.sub(value, text)
+
+    def choice_view(self):
+        if self.choice is None or len(self.dialogue) != 1 or self.typed_chars() is not None:
+            return None
+        return dict(labels=list(self.choice['labels']), index=self.choice['index'])
+
+    def choice_cancelable(self):
+        return self.choice is not None and len(self.dialogue) == 1 and (self.typed_chars() is None) and (self.choice['cancel'] is not None)
+
+    def choice_step(self, delta):
+        if self.choice is not None and len(self.dialogue) == 1 and (self.typed_chars() is None):
+            self.choice['index'] = (self.choice['index'] + delta) % len(self.choice['labels'])
+
+    def cancel_choice(self):
+        if self.choice_cancelable():
+            self.finish_choice(self.choice['cancel'])
+
+    def begin_choice(self, c):
+        options = c['options']
+        self.dialogue = pages(self.root, self.project, self.fill_vars(c.get('name', '')), self.fill_vars(c.get('text', '')), c.get('style'), c.get('face'))
+        self.page_started = time.monotonic()
+        cancel = c.get('cancel')
+        self.choice = dict(labels=[o['label'] for o in options], branches=[copy.deepcopy(o['commands']) for o in options], cancel=copy.deepcopy(cancel) if cancel is not None else None, index=0)
+
+    def finish_choice(self, branch):
+        self.choice = None
+        self.dialogue = []
+        self.interact_cooldown = time.monotonic() + 0.35
+        self.pending = list(branch) + self.pending
+        self.advance()
+
+    def is_idle(self):
+        return not (self.pending or self.dialogue or self.choice is not None or self.transition.active or self.transition.holding or self.hero_fade or time.monotonic() < self.wait_until)
+
+    def new_game(self):
+        callback = self.video_callback
+        self.__init__(self.root, self.project)
+        self.video_callback = callback
+
+    def save_state(self):
+        p = self.player
+        return dict(map_id=self.map_id, x=p.x, y=p.y, direction=p.direction, pose=p.pose, flags=dict(self.flags), self_flags=dict(self.self_flags), hero_hidden=bool(self.hero_hidden), hero_alpha=float(self.hero_alpha))
+
+    def load_state(self, state):
+        if state.get('map_id') not in self.project['maps']:
+            raise ValueError('карта не найдена')
+        callback = self.video_callback
+        self.__init__(self.root, self.project)
+        self.video_callback = callback
+        self.map_id = state['map_id']
+        player = Player([float(state['x']), float(state['y'])])
+        player.direction = int(state.get('direction', 0)) % 4
+        pose = state.get('pose')
+        player.pose = pose if pose in (4, 5, 6, 7) else None
+        self.player = player
+        for key, value in state.get('flags', {}).items():
+            if type(value) in (bool, int):
+                self.flags[key] = value
+        self.self_flags = {k: v for k, v in state.get('self_flags', {}).items() if type(v) is bool}
+        self.hero_hidden = bool(state.get('hero_hidden', False))
+        self.hero_alpha = float(state.get('hero_alpha', 0.0 if self.hero_hidden else 1.0))
+        t = self.map['tile_size']
+        self.touch_lock = (self.map_id, int(player.x // t), int(player.y // t))
+        self.touching = self.touch_cover(self.touch_lock[1], self.touch_lock[2])
+        self._announce_music(True)
+
+    def snapshot(self, t):
+        return dict(t=t, map_id=self.map_id, player=self.player.state(), hero_hidden=self.hero_hidden, hero_alpha=self.hero_alpha, flags=copy.deepcopy(self.flags), self_flags=copy.deepcopy(self.self_flags), dialogue=copy.deepcopy(self.dialogue), choice=self.choice_view(), typed=self.typed_chars(), actors=self.npcs.snapshot(), fade=self.transition.alpha, flash=self.transition.flash_alpha, images=copy.deepcopy(self.images))
+
+    def view_state(self):
+        return dict(map_id=self.map_id, player=self.player.state(), hero_hidden=self.hero_hidden, hero_alpha=self.hero_alpha, flags=self.flags, self_flags=self.self_flags, dialogue=self.dialogue, choice=self.choice_view(), typed=self.typed_chars(), actors=self.npcs.snapshot(), fade=self.transition.alpha, flash=self.transition.flash_alpha, images=self.images)
+
+    def _announce_music(self, reset=False):
+        try:
+            from engine.music import jukebox, place_music
+            jukebox.set_fades(self.project.get('music_fade_out'), self.project.get('music_fade_in'))
+            jukebox.set_place(place_music(self), reset=reset)
+        except Exception as exc:
+            print('Music error:', exc)
+
+    def _transfer(self, c):
+        self.map_id = c['target']
+        t = self.map['tile_size']
+        self.player = Player([(c['tx'] + 0.5) * t, (c['ty'] + 0.85) * t])
+        self.player.direction = c.get('direction', 0)
+        self.touch_lock = (self.map_id, int(self.player.x // t), int(self.player.y // t))
+        self.touching = self.touch_cover(self.touch_lock[1], self.touch_lock[2])
+        self._announce_music()
+
+    def start(self, event):
+        if self.transition.active:
+            return
+        key = self.map_id + ':' + event['id']
+        if time.monotonic() < self.event_cooldown.get(key, 0.0):
+            return
+        self.event_key = key
+        self.last_kind = ''
+        pg = active_page(event, self.flags, self.self_flags, self.event_key)
+        if pg:
+            self.npcs.face(event)
+            self.pending = copy.deepcopy(pg['commands'])
+            self.advance()
+
+    def _replace_event_images(self):
+        kept = [i for i, image in enumerate(self.images) if image.get('event') != self.event_key]
+        remap = {old: new for new, old in enumerate(kept)}
+        self.images = [self.images[i] for i in kept]
+        self.dialogue_images = [remap[i] for i in self.dialogue_images if i in remap]
+
+    def _hide_last_image(self):
+        if not self.images:
+            return
+        index = len(self.images) - 1
+        item = self.images.pop()
+        self.dialogue_images = [i for i in self.dialogue_images if i != index]
+        if item.get('type') == 'show_video':
+            self._stop_video_audio()
+
+    def _release_linked_images(self):
+        if self.pending or self.dialogue or self.transition.active or not self.dialogue_images:
+            return
+        had_video = False
+        for index in sorted(set(self.dialogue_images), reverse=True):
+            if 0 <= index < len(self.images):
+                if self.images[index].get('type') == 'show_video':
+                    had_video = True
+                self.images.pop(index)
+        self.dialogue_images.clear()
+        if had_video:
+            self._stop_video_audio()
+
+    def _release_black(self):
+        if self.pending or self.dialogue or not self.transition.holding:
+            return
+        self.transition.fade_in(AUTO_FADE_IN)
+
+    def _hero_fade(self, seconds, target):
+        if seconds <= 0 or abs(self.hero_alpha - target) < 1e-09:
+            self.hero_alpha = target
+            self.hero_hidden = target <= 0
+            self.hero_fade = None
+            return
+        if target > 0:
+            self.hero_hidden = False
+        self.hero_fade = [0.0, seconds, self.hero_alpha, target]
+        self.player.moving = False
+
+    def _update_hero_fade(self, dt):
+        # Плавное исчезновение/появление героя. True — только что закончилось.
+        if not self.hero_fade:
+            return False
+        elapsed, duration, start, target = self.hero_fade
+        elapsed += max(0.0, dt)
+        ratio = min(1.0, elapsed / duration)
+        self.hero_alpha = start + (target - start) * ratio
+        if ratio >= 1.0 - 1e-09:
+            self.hero_alpha = target
+            self.hero_hidden = target <= 0
+            self.hero_fade = None
+            return True
+        self.hero_fade[0] = elapsed
+        return False
+
+    def _linked(self):
+        if len(self.pending) < 2 or self.pending[0].get('type') != 'and':
+            return False
+        if time.monotonic() < self.wait_until:
+            return False
+        return not (self.dialogue and self.pending[1].get('type') == 'hide_image')
+
+    def _busy(self):
+        return bool(self.dialogue or self.transition.active or self.hero_fade or self.save_request is not None or time.monotonic() < self.wait_until)
+
+    def _run_instant(self, c):
+        kind = c.get('type')
+        if kind in ('switch', 'self_switch'):
+            states = self.flags if kind == 'switch' else self.self_flags
+            key = c['flag'] if kind == 'switch' else self.event_key + ':' + c['flag']
+            states[key] = not states.get(key, False) if c['operation'] == 'toggle' else c['operation'] == 'on'
+        elif kind == 'variable':
+            key = 'var:' + c['var']
+            current = self.flags.get(key, 0)
+            amount = int(c.get('value', 0))
+            if c['operation'] == 'set':
+                current = amount
+            elif c['operation'] == 'add':
+                current += amount
+            else:
+                current -= amount
+            self.flags[key] = max(-VAR_LIMIT, min(VAR_LIMIT, current))
+        elif kind in ('give_item', 'take_item'):
+            self.change_item(c['item'], int(c.get('count', 1)) * (1 if kind == 'give_item' else -1))
+
+    def item_count(self, key):
+        return int(self.flags.get('item:' + key, 0))
+
+    def change_item(self, key, amount):
+        item = self.project.get('items', {}).get(key)
+        if item is None:
+            return
+        limit = int(item.get('stack', 99))
+        self.flags['item:' + key] = max(0, min(limit, self.item_count(key) + int(amount)))
+
+    def use_item(self, key):
+        item = self.project.get('items', {}).get(key)
+        if item is None or self.item_count(key) <= 0 or not item.get('on_use'):
+            return False
+        if item.get('consume', True):
+            self.change_item(key, -1)
+        self.event_key = 'item:' + key
+        self.last_kind = ''
+        self.pending = copy.deepcopy(item['on_use'])
+        self.advance()
+        return True
+
+    def advance(self):
+        if self.wait_until and time.monotonic() >= self.wait_until:
+            self.wait_until = 0.0
+        processed = 0
+        while self.pending and (self._linked() or not self._busy()):
+            processed += 1
+            if processed > 10000:
+                raise RuntimeError('Too many event commands in one interaction')
+            c = self.pending.pop(0)
+            if c.get('type') == 'parallel':
+                instant = [copy.deepcopy(i) for i in c['commands'] if i.get('type') in PARALLEL_INSTANT]
+                chain = []
+                for item in c['commands']:
+                    if item.get('type') in PARALLEL_INSTANT:
+                        continue
+                    if chain:
+                        chain.append(dict(type='and'))
+                    chain.append(copy.deepcopy(item))
+                self.pending = instant + chain + self.pending
+                continue
+            if c.get('type') == 'and':
+                while self.pending and self.pending[0].get('type') in PARALLEL_INSTANT:
+                    self._run_instant(self.pending.pop(0))
+                if not self.pending:
+                    continue
+                following = self.pending[0].get('type')
+                if following not in AND_TARGETS:
+                    raise ValueError('После «Одновременно (И)» используйте текст, выбор, звук, картинку, видео, героя или затемнение/осветление. Сейчас после неё идёт команда «' + str(following) + '»')
+                if following in ('text', 'choice'):
+                    if self.dialogue:
+                        raise ValueError('Нельзя показывать два текста одновременно')
+                    if self.last_kind in MEDIA_KINDS and self.images:
+                        self.dialogue_images.append(len(self.images) - 1)
+                c = self.pending.pop(0)
+            kind = c['type']
+            if kind == 'text':
+                self.dialogue = pages(self.root, self.project, self.fill_vars(c.get('name', '')), self.fill_vars(c.get('text', '')), c.get('style'), c.get('face'))
+                self.page_started = time.monotonic()
+            elif kind == 'choice':
+                self.begin_choice(c)
+            elif kind in ('switch', 'self_switch'):
+                states = self.flags if kind == 'switch' else self.self_flags
+                key = c['flag'] if kind == 'switch' else self.event_key + ':' + c['flag']
+                states[key] = not states.get(key, False) if c['operation'] == 'toggle' else c['operation'] == 'on'
+            elif kind == 'variable':
+                key = 'var:' + c['var']
+                current = self.flags.get(key, 0)
+                amount = int(c.get('value', 0))
+                if c['operation'] == 'set':
+                    current = amount
+                elif c['operation'] == 'add':
+                    current += amount
+                else:
+                    current -= amount
+                self.flags[key] = max(-VAR_LIMIT, min(VAR_LIMIT, current))
+            elif kind in ('give_item', 'take_item'):
+                self.change_item(c['item'], int(c.get('count', 1)) * (1 if kind == 'give_item' else -1))
+            elif kind == 'if':
+                branch = 'then' if condition_ok(c['condition'], self.flags, self.self_flags, self.event_key) else 'else'
+                self.pending = copy.deepcopy(c[branch]) + self.pending
+            elif kind == 'transfer':
+                duration = self.project.get('transition_seconds', 0.25)
+                if c.get('fade', True) and duration > 0 and (not self.transition.holding):
+                    self.player.moving = False
+                    self.transition.start(c, duration)
+                else:
+                    self._transfer(c)
+            elif kind == 'hide_hero':
+                self._hero_fade(float(c.get('seconds', 0)), 0.0)
+            elif kind == 'show_hero':
+                self._hero_fade(float(c.get('seconds', 0)), 1.0)
+            elif kind == 'fade_out':
+                if self.transition.fade_out(float(c.get('seconds', 0.5))):
+                    self.player.moving = False
+            elif kind == 'fade_in':
+                self.transition.fade_in(float(c.get('seconds', 0.5)))
+            elif kind == 'wait':
+                self.wait_until = time.monotonic() + float(c.get('seconds', 1.0))
+                self.player.moving = False
+            elif kind == 'sound':
+                self._play_sound(c)
+            elif kind == 'save_game':
+                self.player.moving = False
+                self.save_request = dict(mode=c.get('mode', 'window'), slot=int(c.get('slot', 1)))
+            elif kind == 'show_video':
+                if self.video_callback:
+                    self.video_callback(c['file'], c.get('fit', 'auto'))
+                else:
+                    item = dict(c)
+                    item['shown_at'] = time.monotonic()
+                    item['event'] = self.event_key
+                    self.images.append(item)
+                    if self.dialogue:
+                        self.dialogue_images.append(len(self.images) - 1)
+                    self._play_video_audio(c['file'])
+            elif kind == 'show_image':
+                self._replace_event_images()
+                item = dict(c)
+                item['shown_at'] = time.monotonic()
+                item['event'] = self.event_key
+                self.images.append(item)
+                if self.dialogue:
+                    self.dialogue_images.append(len(self.images) - 1)
+                self.event_cooldown[self.event_key] = time.monotonic() + 2.0
+            elif kind == 'hide_image':
+                self._hide_last_image()
+            self.last_kind = kind
+        self._release_linked_images()
+        self._release_black()
+
+    def video_finished(self):
+        for index in range(len(self.images) - 1, -1, -1):
+            if self.images[index].get('type') == 'show_video':
+                self.images.pop(index)
+                self.dialogue_images = [i for i in self.dialogue_images if i != index]
+                break
+        self._stop_video_audio()
+        self.advance()
+
+    def _play_sound(self, c):
+        try:
+            from engine.menu import play_file, level
+            gain = max(0, min(100, int(c.get('volume', 100)))) / 100
+            if level('sfx') * gain < 0.999:
+                play_file(c['file'], 'sfx', gain)
+                return
+            if os.name == 'nt':
+                import winsound
+                flags = winsound.SND_FILENAME | winsound.SND_ASYNC
+                winsound.PlaySound(c['file'], flags)
+        except Exception as exc:
+            print('Sound error:', exc)
+
+    def _play_video_audio(self, file):
+        try:
+            self._stop_video_audio()
+            from imageio_ffmpeg import get_ffmpeg_exe
+            ffmpeg = get_ffmpeg_exe()
+            handle = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
+            handle.close()
+            command = [ffmpeg, '-y', '-nostdin', '-i', file, '-vn', '-map', '0:a:0?', '-acodec', 'pcm_s16le', '-ar', '44100', '-ac', '2', handle.name]
+            result = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, check=False)
+            if result.returncode != 0:
+                raise RuntimeError((result.stderr or '').strip()[-500:])
+            self.video_audio = handle.name
+            from engine.menu import play_video_audio
+            if not play_video_audio(handle.name) and os.name == 'nt':
+                import winsound
+                winsound.PlaySound(handle.name, winsound.SND_FILENAME | winsound.SND_ASYNC)
+        except Exception as exc:
+            self.video_audio = None
+            print('Video audio error:', exc)
+
+    def _stop_video_audio(self):
+        if not self.video_audio:
+            return
+        try:
+            from engine.menu import stop_video_audio
+            stop_video_audio()
+            if os.name == 'nt':
+                import winsound
+                winsound.PlaySound(None, 0)
+            os.remove(self.video_audio)
+        except Exception:
+            pass
+        self.video_audio = None
+
+    def interact(self):
+        if self.transition.active or self.wait_until:
+            return
+        if self.dialogue:
+            if self.typed_chars() is not None:
+                self.page_started = -1000000000.0
+                return
+            if self.choice is not None and len(self.dialogue) == 1:
+                self.finish_choice(self.choice['branches'][self.choice['index']])
+                return
+            self.dialogue.pop(0)
+            if self.dialogue:
+                self.page_started = time.monotonic()
+            if not self.dialogue:
+                self.interact_cooldown = time.monotonic() + 0.35
+                self.advance()
+            return
+        if self.transition.holding:
+            return
+        if time.monotonic() < self.interact_cooldown:
+            return
+        p = self.player
+        t = self.map['tile_size']
+        vx, vy = {0: (0, 1), 1: (-1, 0), 2: (1, 0), 3: (0, -1)}[p.direction]
+        cx = int((p.x - vx) // t)
+        cy = int((p.y - vy) // t)
+        front = (cx + vx, cy + vy)
+        ahead_x = p.x + vx * t * 0.3
+        ahead_y = p.y + vy * t * 0.3
+        in_front = []
+        underfoot = []
+        for e in self.map['events']:
+            pg = active_page(e, self.flags, self.self_flags, self.map_id + ':' + e['id'])
+            if not pg or pg['trigger'] != 'action':
+                continue
+            ex, ey = self.npcs.position(e)
+            origin = (int(ex // t), int(ey // t))
+            distance = math.hypot(ex - p.x, ey - p.y)
+            if is_area(e):
+                if covers(e, origin[0], origin[1], front[0], front[1]):
+                    in_front.append((distance, e))
+                else:
+                    left, top, right, bottom = rect(e, origin[0], origin[1], t)
+                    if left <= ahead_x < right and top <= ahead_y < bottom:
+                        underfoot.append((distance, e))
+            elif origin == front:
+                in_front.append((distance, e))
+            elif origin == (cx, cy) and (distance <= t * 0.6 or (ex - p.x) * vx + (ey - p.y) * vy >= -t * 0.15):
+                underfoot.append((distance, e))
+        pool = in_front or underfoot
+        event = min(pool, key=lambda item: item[0])[1] if pool else None
+        if event is not None:
+            key = self.map_id + ':' + event['id']
+            if self.images and self.images[-1].get('event') == key:
+                for index in range(len(self.images) - 1, -1, -1):
+                    if self.images[index].get('event') == key:
+                        self.images.pop(index)
+                        self.dialogue_images = [i for i in self.dialogue_images if i != index]
+                        break
+                self.event_cooldown[key] = time.monotonic() + 2.0
+                return
+            self.start(event)
+
+    def update(self, keys, dt, size, collisions):
+        if self._update_hero_fade(dt) and not self.transition.active and (not self.wait_until) and (not self.dialogue):
+            self.advance()
+        if self.wait_until:
+            if time.monotonic() < self.wait_until:
+                self.npcs.update(dt, size)
+                return
+            self.advance()
+            if self.wait_until:
+                return
+        if self.transition.active:
+            if self.transition.update(dt, self._transfer):
+                self.advance()
+            return
+        if self.dialogue:
+            self.player.moving = False
+            return
+        if self.images:
+            self.player.moving = False
+            return
+        self.npcs.update(dt, size)
+        if self.hero_hidden or self.hero_fade or self.transition.holding:
+            self.player.moving = False
+            return
+        m = self.collision_map()
+        m['_bodies'] = self.npcs.bodies()
+        self.player.step(keys, dt, size, m, self.project, collisions)
+        t = m['tile_size']
+        location = (self.map_id, int(self.player.x // t), int(self.player.y // t))
+        cover = self.touch_cover(location[1], location[2])
+        self.touching &= cover
+        if location != self.touch_lock:
+            self.touch_lock = None
+            for e in m['events']:
+                pg = active_page(e, self.flags, self.self_flags, self.map_id + ':' + e['id'])
+                if pg and pg['trigger'] == 'touch' and (e['id'] in cover) and (e['id'] not in self.touching):
+                    if time.monotonic() < self.event_cooldown.get(self.map_id + ':' + e['id'], 0.0):
+                        continue
+                    self.touch_lock = location
+                    self.touching.add(e['id'])
+                    self.start(e)
+                    break
+
+
+===== FILE: engine/bindings.py (2464 байт) =====
+ACTIONS = [('up', 'Вверх'), ('down', 'Вниз'), ('left', 'Влево'), ('right', 'Вправо'), ('interact', 'Действие'), ('pause', 'Меню / назад'), ('inventory', 'Инвентарь')]
+CANON = {'up': 'Up', 'down': 'Down', 'left': 'Left', 'right': 'Right', 'interact': 'space', 'pause': 'Escape', 'inventory': 'inventory'}
+DEFAULTS = {'up': ['Up', 'w'], 'down': ['Down', 's'], 'left': ['Left', 'a'], 'right': ['Right', 'd'], 'interact': ['space', 'Return'], 'pause': ['Escape', ''], 'inventory': ['i', '']}
+RESERVED = ('f3', 'f8', 'f11')
+NAMES = {'Up': 'Вверх', 'Down': 'Вниз', 'Left': 'Влево', 'Right': 'Вправо', 'space': 'Пробел', 'Return': 'Enter', 'Escape': 'Esc', 'Delete': 'Del', 'tab': 'Tab', 'backspace': 'Backspace', 'left shift': 'Shift', 'right shift': 'Shift', 'left ctrl': 'Ctrl', 'right ctrl': 'Ctrl'}
+DEFAULT_KEYS = {key for keys in DEFAULTS.values() for key in keys if key}
+
+
+def label(key):
+    if not key:
+        return '—'
+    if key in NAMES:
+        return NAMES[key]
+    return key.upper() if len(key) <= 2 else key.capitalize()
+
+
+class Bindings:
+
+    def __init__(self, data=None):
+        self.data = {action: list(keys) for action, keys in DEFAULTS.items()}
+        if isinstance(data, dict):
+            for action in self.data:
+                keys = data.get(action)
+                if isinstance(keys, list) and len(keys) == 2 and all(isinstance(k, str) and len(k) <= 30 for k in keys):
+                    self.data[action] = list(keys)
+        self.rebuild()
+
+    def rebuild(self):
+        self.inverse = {}
+        for action, keys in self.data.items():
+            for key in keys:
+                if key and key not in self.inverse:
+                    self.inverse[key] = action
+
+    def translate(self, raw):
+        action = self.inverse.get(raw)
+        if action:
+            return CANON[action]
+        if raw in DEFAULT_KEYS:
+            return None
+        return raw
+
+    def assign(self, action, slot, key):
+        for keys in self.data.values():
+            for i, value in enumerate(keys):
+                if value == key:
+                    keys[i] = ''
+        self.data[action][slot] = key
+        self.rebuild()
+
+    def reset(self):
+        self.data = {action: list(keys) for action, keys in DEFAULTS.items()}
+        self.rebuild()
+
+    def labels(self):
+        return {action: (label(keys[0]), label(keys[1])) for action, keys in self.data.items()}
+

@@ -16,10 +16,10 @@ from project.schema import active_page, condition_ok
 AREA_REACH = 1.15
 OBJECT_REACH = 1.65
 VAR_LIMIT = 999999
-VAR_TEXT = re.compile(r'\{(var_\d+)\}')
+VAR_TEXT = re.compile(r'\{((?:var|item)_\d+)\}')
 AND_TARGETS = ('sound', 'show_image', 'show_video', 'hide_image', 'text', 'choice', 'hide_hero', 'show_hero', 'fade_out', 'fade_in')
 MEDIA_KINDS = ('show_image', 'show_video')
-PARALLEL_INSTANT = ('switch', 'self_switch', 'variable', 'comment', 'separator')
+PARALLEL_INSTANT = ('switch', 'self_switch', 'variable', 'give_item', 'take_item', 'comment', 'separator')
 AUTO_FADE_IN = 0.5
 
 class World:
@@ -32,6 +32,8 @@ class World:
         self.flags = {}
         for key in project.get('variables', {}):
             self.flags['var:' + key] = 0
+        for key in project.get('items', {}):
+            self.flags['item:' + key] = 0
         self.self_flags = {}
         self.dialogue = []
         self.page_started = 0.0
@@ -98,7 +100,7 @@ class World:
 
     def fill_vars(self, text):
         def value(match):
-            key = 'var:' + match.group(1)
+            key = ('var:' if match.group(1).startswith('var_') else 'item:') + match.group(1)
             return str(self.flags[key]) if key in self.flags else match.group(0)
         return VAR_TEXT.sub(value, text)
 
@@ -291,6 +293,30 @@ class World:
             else:
                 current -= amount
             self.flags[key] = max(-VAR_LIMIT, min(VAR_LIMIT, current))
+        elif kind in ('give_item', 'take_item'):
+            self.change_item(c['item'], int(c.get('count', 1)) * (1 if kind == 'give_item' else -1))
+
+    def item_count(self, key):
+        return int(self.flags.get('item:' + key, 0))
+
+    def change_item(self, key, amount):
+        item = self.project.get('items', {}).get(key)
+        if item is None:
+            return
+        limit = int(item.get('stack', 99))
+        self.flags['item:' + key] = max(0, min(limit, self.item_count(key) + int(amount)))
+
+    def use_item(self, key):
+        item = self.project.get('items', {}).get(key)
+        if item is None or self.item_count(key) <= 0 or not item.get('on_use'):
+            return False
+        if item.get('consume', True):
+            self.change_item(key, -1)
+        self.event_key = 'item:' + key
+        self.last_kind = ''
+        self.pending = copy.deepcopy(item['on_use'])
+        self.advance()
+        return True
 
     def advance(self):
         if self.wait_until and time.monotonic() >= self.wait_until:
@@ -347,6 +373,8 @@ class World:
                 else:
                     current -= amount
                 self.flags[key] = max(-VAR_LIMIT, min(VAR_LIMIT, current))
+            elif kind in ('give_item', 'take_item'):
+                self.change_item(c['item'], int(c.get('count', 1)) * (1 if kind == 'give_item' else -1))
             elif kind == 'if':
                 branch = 'then' if condition_ok(c['condition'], self.flags, self.self_flags, self.event_key) else 'else'
                 self.pending = copy.deepcopy(c[branch]) + self.pending

@@ -1,0 +1,720 @@
+
+===== FILE: project/__init__.py (0 байт) =====
+
+
+===== FILE: project/extra_validation.py (2822 байт) =====
+import math
+
+def number(v, lo, hi):
+    return type(v) in (int, float) and math.isfinite(v) and (lo <= v <= hi)
+
+def check(p):
+    if p.get('random_seed') is not None and type(p['random_seed']) is not int:
+        raise ValueError('Random seed must be an integer or null')
+    if not number(p.get('transition_seconds', 0.25), 0, 2):
+        raise ValueError('Invalid transition duration')
+    for key, s in p['profiles'].items():
+        if not number(s.get('scale', 1), 0.1, 8):
+            raise ValueError('Invalid scale: ' + key)
+        w, h = s['frame_size']
+        if type(w) is not int or type(h) is not int or min(w, h) < 1:
+            raise ValueError('Invalid frame size')
+        if len(s['anchor']) != 2 or not all((number(v, 0, limit) for v, limit in zip(s['anchor'], (w, h)))):
+            raise ValueError('Invalid anchor')
+        if s['kind'] not in ('character', 'object') or len(s['counts']) not in ((4, 6, 8) if s['kind'] == 'character' else (1,)) or any((type(v) is not int or v < 1 for v in s['counts'])):
+            raise ValueError('Invalid sprite rows')
+    for m in p['maps'].values():
+        for edge in m.get('edges', []):
+            if len(edge) != 3 or any((type(v) is not int for v in edge)) or (not (0 <= edge[0] < m['width'] and 0 <= edge[1] < m['height'] and (edge[2] in range(4)))):
+                raise ValueError('Invalid passage edge')
+        for e in m['events']:
+            for pg in e['pages']:
+                if pg['direction'] not in range(4):
+                    raise ValueError('Invalid direction')
+                cfg = pg.get('movement', {})
+                if cfg.get('mode', 'fixed') not in ('fixed', 'random', 'approach', 'route'):
+                    raise ValueError('Invalid movement mode')
+                if not number(cfg.get('speed', 100), 1, 2000) or not number(cfg.get('delay', 0.3), 0, 60) or (not number(cfg.get('radius', 3), 1, 100)):
+                    raise ValueError('Invalid movement speed/delay/radius')
+                for c in cfg.get('route', []):
+                    if c.get('op') == 'random_wait':
+                        lo = c.get('min_seconds', 1)
+                        hi = c.get('max_seconds', 3)
+                        if not number(lo, 0, 60) or not number(hi, 0, 60) or lo > hi:
+                            raise ValueError('Invalid random wait range')
+                    if c.get('op') not in ('up', 'down', 'left', 'right', 'turn', 'wait', 'random_step', 'random_wait'):
+                        raise ValueError('Invalid route command')
+                    if c['op'] == 'wait' and (not number(c.get('seconds', 1), 0, 60)):
+                        raise ValueError('Invalid wait')
+                    if c['op'] == 'turn' and c.get('direction', 0) not in range(4):
+                        raise ValueError('Invalid turn')
+
+
+===== FILE: project/menu_config.py (10193 байт) =====
+import copy
+import math
+import re
+
+SCREENS = ('title', 'pause')
+ALL_SCREENS = ('title', 'pause', 'slots', 'items', 'settings', 'audio', 'video', 'keys')
+OVERRIDE_KEYS = ('text', 'x', 'y', 'w', 'h', 'size', 'color', 'image', 'image_hover', 'visible')
+BUTTONS = {
+    'title': [('new', 'Новая игра'), ('continue', 'Продолжить'), ('load', 'Загрузить'), ('settings', 'Настройки'), ('exit', 'Выход')],
+    'pause': [('resume', 'Продолжить'), ('items', 'Предметы'), ('save', 'Сохранить'), ('load', 'Загрузить'), ('settings', 'Настройки'), ('title', 'В главное меню'), ('exit', 'Выход')],
+}
+SLOT_COUNT = 30
+COLOR = re.compile(r'^#[0-9a-fA-F]{6}$')
+FITS = ('auto', 'fit', 'cover', 'stretch')
+EFFECTS = ('none', 'fade', 'flash', 'noise')
+
+
+def stack(screen):
+    items = BUTTONS[screen]
+    first = 0.42 if screen == 'title' else 0.26
+    step = 0.10
+    return [dict(id=key, text=text, x=0.5, y=round(first + i * step, 4), w=0.3, h=0.085, image='', image_hover='', visible=True) for i, (key, text) in enumerate(items)]
+
+
+def default_menu():
+    return {
+        'enabled': False,
+        'allow_save': True,
+        'title': {'text': 'Моя игра', 'x': 0.5, 'y': 0.2, 'size': 64, 'color': '#ffffff', 'visible': True},
+        'pause_head': {'text': 'Пауза', 'x': 0.5, 'y': 0.2, 'size': 48, 'color': '#ffffff', 'visible': True},
+        'labels': {name: [] for name in ('title', 'pause', 'slots', 'items', 'settings', 'audio', 'video', 'keys')},
+        'overrides': {},
+        'transition': {'effect': 'fade', 'duration': 1.0, 'color': '#000000'},
+        'pause_title': 'Пауза',
+        'font': '',
+        'text_style': {'outline': 0, 'outline_color': '#000000', 'shadow': 0, 'shadow_blur': 0, 'shadow_color': '#000000', 'shadow_opacity': 0.6},
+        'title_style': {'outline': 0, 'outline_color': '#000000', 'shadow': 0, 'shadow_blur': 0, 'shadow_color': '#000000', 'shadow_opacity': 0.6},
+        'music': '',
+        'music_pause': '',
+        'background': {'file': '', 'color': '#1c2230', 'fit': 'auto'},
+        'pause_dim': 0.55,
+        'font_size': 30,
+        'colors': {'text': '#e8ecf4', 'text_hover': '#10243e', 'button': '#2b3342', 'button_hover': '#ffd35e', 'border': '#6a7a99', 'disabled': '#7b8394'},
+        'button_style': {'radius': 14, 'border': 2, 'opacity': 0.92},
+        'sounds': {'hover': '', 'click': '', 'back': '', 'load': '', 'save': ''},
+        'cursor': {'file': '', 'hotspot': [0, 0], 'scale': 1.0},
+        'screens': {'title': stack('title'), 'pause': stack('pause')},
+    }
+
+
+def merge(target, default):
+    for key, value in default.items():
+        if key not in target:
+            target[key] = copy.deepcopy(value)
+        elif isinstance(value, dict) and isinstance(target[key], dict):
+            merge(target[key], value)
+    return target
+
+
+_done = {'menu': None}
+
+
+def ensure(project):
+    menu = project.get('menu')
+    if menu is not None and menu is _done['menu']:
+        return menu
+    if isinstance(menu, dict) and 'pause_head' not in menu:
+        t = menu.get('title') if isinstance(menu.get('title'), dict) else {}
+        menu['pause_head'] = dict(text=menu.get('pause_title', 'Пауза'), x=t.get('x', 0.5), y=t.get('y', 0.2), size=max(16, round(t.get('size', 64) * 0.75)), color=t.get('color', '#ffffff'), visible=t.get('visible', True))
+    if not isinstance(menu, dict):
+        menu = project['menu'] = default_menu()
+    merge(menu, {k: v for k, v in default_menu().items() if k != 'screens'})
+    screens = menu.setdefault('screens', {})
+    for screen in SCREENS:
+        current = screens.get(screen)
+        if not isinstance(current, list):
+            current = screens[screen] = []
+        known = {b.get('id'): b for b in current if isinstance(b, dict)}
+        base = stack(screen)
+        if set(known) != {b['id'] for b in base}:
+            fresh = []
+            for b in base:
+                old = known.get(b['id'])
+                if old:
+                    b = dict(b, text=old.get('text', b['text']), image=old.get('image', ''), image_hover=old.get('image_hover', ''), visible=old.get('visible', True))
+                fresh.append(b)
+            screens[screen] = fresh
+            continue
+        screens[screen] = [merge(known[b['id']], b) for b in base]
+    _done['menu'] = menu
+    return menu
+
+
+def number(v, lo, hi):
+    return type(v) in (int, float) and math.isfinite(v) and lo <= v <= hi
+
+
+def text_ok(v, limit=120):
+    return isinstance(v, str) and len(v) <= limit
+
+
+def check(menu):
+    if not isinstance(menu, dict):
+        raise ValueError('Invalid menu')
+    if type(menu.get('enabled', False)) is not bool or type(menu.get('allow_save', True)) is not bool:
+        raise ValueError('Invalid menu switch')
+    title = menu.get('title', {})
+    if not text_ok(title.get('text', '')) or not number(title.get('x', 0.5), -1, 2) or not number(title.get('y', 0.2), -1, 2) or not number(title.get('size', 64), 8, 400) or not COLOR.match(str(title.get('color', '#ffffff'))):
+        raise ValueError('Invalid menu title')
+    for name in ('text_style', 'title_style'):
+        st = menu.get(name, {})
+        if not number(st.get('outline', 0), 0, 30) or not number(st.get('shadow', 0), 0, 60) or not number(st.get('shadow_blur', 0), 0, 40) or not number(st.get('shadow_opacity', 0.6), 0, 1) or not COLOR.match(str(st.get('outline_color', '#000000'))) or not COLOR.match(str(st.get('shadow_color', '#000000'))):
+            raise ValueError('Invalid text style: ' + name)
+    head = menu.get('pause_head', {})
+    if not text_ok(head.get('text', ''), 300) or not number(head.get('x', 0.5), -1, 2) or not number(head.get('y', 0.2), -1, 2) or not number(head.get('size', 48), 6, 400) or not COLOR.match(str(head.get('color', '#ffffff'))) or type(head.get('visible', True)) is not bool:
+        raise ValueError('Invalid pause heading')
+    for screen, table in menu.get('overrides', {}).items():
+        if screen not in ALL_SCREENS or not isinstance(table, dict):
+            raise ValueError('Invalid menu overrides')
+        for key, ov in table.items():
+            if not text_ok(key, 40) or not isinstance(ov, dict):
+                raise ValueError('Invalid override')
+            for name, value in ov.items():
+                if name not in OVERRIDE_KEYS:
+                    raise ValueError('Invalid override field')
+                if name in ('text', 'image', 'image_hover') and not text_ok(value, 1000):
+                    raise ValueError('Invalid override text')
+                if name == 'color' and not COLOR.match(str(value)):
+                    raise ValueError('Invalid override color')
+                if name == 'visible' and type(value) is not bool:
+                    raise ValueError('Invalid override flag')
+                if name in ('x', 'y', 'w', 'h', 'size') and not number(value, -1, 400):
+                    raise ValueError('Invalid override number')
+    fx = menu.get('transition', {})
+    if fx.get('effect', 'fade') not in EFFECTS or not number(fx.get('duration', 1.0), 0, 10) or not COLOR.match(str(fx.get('color', '#000000'))):
+        raise ValueError('Invalid transition')
+    if type(title.get('visible', True)) is not bool:
+        raise ValueError('Invalid title flag')
+    for screen, items in menu.get('labels', {}).items():
+        if screen not in ALL_SCREENS or not isinstance(items, list) or len(items) > 60:
+            raise ValueError('Invalid menu labels')
+        for item in items:
+            if not isinstance(item, dict) or not text_ok(item.get('text', ''), 300) or not number(item.get('x', 0.5), -1, 2) or not number(item.get('y', 0.5), -1, 2) or not number(item.get('size', 24), 6, 400) or not COLOR.match(str(item.get('color', '#ffffff'))) or type(item.get('visible', True)) is not bool:
+                raise ValueError('Invalid menu label')
+    if not text_ok(menu.get('music', ''), 1000) or not text_ok(menu.get('music_pause', ''), 1000) or not text_ok(menu.get('font', ''), 1000) or not text_ok(menu.get('pause_title', '')):
+        raise ValueError('Invalid pause title')
+    bg = menu.get('background', {})
+    if not text_ok(bg.get('file', ''), 1000) or not COLOR.match(str(bg.get('color', '#000000'))) or bg.get('fit', 'auto') not in FITS:
+        raise ValueError('Invalid menu background')
+    if not number(menu.get('pause_dim', 0.55), 0, 1) or not number(menu.get('font_size', 30), 6, 200):
+        raise ValueError('Invalid menu numbers')
+    for key, value in menu.get('colors', {}).items():
+        if not COLOR.match(str(value)):
+            raise ValueError('Invalid menu color: ' + key)
+    style = menu.get('button_style', {})
+    if not number(style.get('radius', 14), 0, 200) or not number(style.get('border', 2), 0, 40) or not number(style.get('opacity', 0.92), 0, 1):
+        raise ValueError('Invalid button style')
+    for key, value in menu.get('sounds', {}).items():
+        if not text_ok(value, 1000):
+            raise ValueError('Invalid menu sound: ' + key)
+    cursor = menu.get('cursor', {})
+    hot = cursor.get('hotspot', [0, 0])
+    if not text_ok(cursor.get('file', ''), 1000) or not isinstance(hot, list) or len(hot) != 2 or not all(number(v, -2000, 2000) for v in hot) or not number(cursor.get('scale', 1.0), 0.1, 8):
+        raise ValueError('Invalid menu cursor')
+    for screen in SCREENS:
+        items = menu.get('screens', {}).get(screen)
+        if items is None:
+            continue
+        if not isinstance(items, list) or not {b.get('id') for b in items} <= {key for key, _ in BUTTONS[screen]}:
+            raise ValueError('Invalid menu buttons: ' + screen)
+        for b in items:
+            if not text_ok(b.get('text', ''), 60) or not number(b.get('x', 0.5), -0.5, 1.5) or not number(b.get('y', 0.5), -0.5, 1.5) or not number(b.get('w', 0.3), 0.02, 2) or not number(b.get('h', 0.08), 0.02, 2):
+                raise ValueError('Invalid menu button')
+            if not text_ok(b.get('image', ''), 1000) or not text_ok(b.get('image_hover', ''), 1000) or type(b.get('visible', True)) is not bool:
+                raise ValueError('Invalid menu button media')
+
+
+===== FILE: project/migrate.py (3486 байт) =====
+import copy
+from project.schema import page
+
+def convert(d):
+    d = copy.deepcopy(d)
+    v = d.get('format_version')
+    if v in (1, 2, 3):
+        m = {k: d.get(k) for k in ('width', 'height', 'tile_size', 'image', 'image_size')}
+        m.update(spawn=d.get('spawn', [m['width'] * m['tile_size'] / 2, m['height'] * m['tile_size'] / 2]), blocked=d.get('blocked', []), events=[])
+        d = dict(format_version=4, start_map='map_1', maps={'map_1': m}, speed=d.get('speed', 240), animation_fps=d.get('animation_fps', 10), camera_zoom=d.get('camera_zoom', 1))
+        v = 4
+    if v == 4:
+        d['switches'] = {}
+        for m in d['maps'].values():
+            for e in m['events']:
+                kind = e.pop('kind')
+                flag = e.get('flag', '')
+                e['profile'] = 'npc_green' if kind == 'npc' else 'lever_red' if kind == 'lever' else 'none'
+                e['visual_flag'] = flag
+                if kind in ('text', 'npc'):
+                    cmds = [dict(type='text', name=e.get('name', ''), text=text.strip()) for text in e.get('text', '').split('|') if text.strip()]
+                elif kind == 'lever':
+                    flag = flag or e['id']
+                    e['visual_flag'] = flag
+                    cmds = [dict(type='switch', flag=flag, operation='toggle')]
+                else:
+                    cmds = [dict(type='transfer', target=e['target'], tx=e['tx'], ty=e['ty'], direction=e.get('direction', 0))]
+                    if flag:
+                        cmds[0].update(condition=flag, expected=True)
+                        cmds.insert(0, dict(type='text', name='', text=e.get('text') or 'Заперто.', condition=flag, expected=False))
+                if flag:
+                    d['switches'][flag] = flag
+                e['commands'] = cmds
+        v = 5
+    if v == 5:
+
+        def commands(old):
+            result = []
+            for c in old:
+                c = copy.deepcopy(c)
+                cond = c.pop('condition', '')
+                expected = c.pop('expected', True)
+                if cond:
+                    c = dict(type='if', condition=dict(switch=cond, value=expected), then=[c], **{'else': []})
+                result.append(c)
+            return result
+        for m in d['maps'].values():
+            for e in m['events']:
+                p = page('Основное', e.get('profile', 'none'), 0, commands(e.get('commands', [])))
+                p.update(trigger=e.get('trigger', 'action'), direction=e.get('direction', 0))
+                pages = [p]
+                flag = e.get('visual_flag', '')
+                if flag:
+                    other = copy.deepcopy(p)
+                    other.update(name='Включено', frame=1, condition=dict(switch=flag, value=True))
+                    pages.append(other)
+                e['pages'] = pages
+                for key in ('commands', 'profile', 'visual_flag', 'trigger', 'direction'):
+                    e.pop(key, None)
+        d['format_version'] = 6
+    if d.get('format_version') == 6:
+        d['format_version'] = 7
+    if d.get('format_version') == 7:
+        d['format_version'] = 8
+    d.setdefault('hero', 'hero_blue')
+    d.setdefault('switches', {})
+    d.setdefault('font', '')
+    d.setdefault('font_size', 22)
+    d.setdefault('preview', 'native')
+    d.setdefault('output_size', [1920, 1080])
+    d.setdefault('object_defs', {})
+    for m in d.get('maps', {}).values():
+        m.setdefault('objects', [])
+    return d
+
+
+===== FILE: project/objects_validation.py (3032 байт) =====
+import math
+
+LAYERS = ('below', 'normal', 'above')
+BLENDS = ('normal', 'multiply', 'screen', 'add')
+MAX_ZONES = 32
+LIMIT = 10000000
+
+def number(v, lo, hi):
+    return type(v) in (int, float) and math.isfinite(v) and (lo <= v <= hi)
+
+def check_zone(zone):
+    if type(zone) not in (list, tuple) or len(zone) != 4:
+        raise ValueError('Invalid collision zone')
+    x, y, w, h = zone
+    if not (number(x, -LIMIT, LIMIT) and number(y, -LIMIT, LIMIT) and number(w, 0.01, LIMIT) and number(h, 0.01, LIMIT)):
+        raise ValueError('Invalid collision zone')
+
+def check_definition(key, d, p):
+    if not isinstance(key, str) or not key or type(d) is not dict:
+        raise ValueError('Invalid object definition')
+    profile = d.get('profile')
+    spec = p['profiles'].get(profile) if isinstance(profile, str) else None
+    if spec is None or spec['kind'] != 'object':
+        raise ValueError('Object graphics missing or not an object: ' + key)
+    frame = d.get('frame', 0)
+    if type(frame) is not int or not 0 <= frame < spec['counts'][0]:
+        raise ValueError('Invalid object frame: ' + key)
+    if d.get('layer', 'normal') not in LAYERS:
+        raise ValueError('Invalid object layer: ' + key)
+    if d.get('blend', 'normal') not in BLENDS:
+        raise ValueError('Invalid object blend mode: ' + key)
+    if not number(d.get('opacity', 1.0), 0, 1):
+        raise ValueError('Invalid object opacity: ' + key)
+    if not number(d.get('sort_offset', 0), -LIMIT, LIMIT):
+        raise ValueError('Invalid object sort offset: ' + key)
+    if not number(d.get('z', 0), -1000, 1000):
+        raise ValueError('Invalid object layer order: ' + key)
+    if not isinstance(d.get('name', ''), str):
+        raise ValueError('Invalid object name: ' + key)
+    zones = d.get('zones', [])
+    if type(zones) is not list or len(zones) > MAX_ZONES:
+        raise ValueError('Invalid collision zones: ' + key)
+    for zone in zones:
+        check_zone(zone)
+
+def check(p):
+    defs = p.get('object_defs', {})
+    if type(defs) is not dict:
+        raise ValueError('Invalid object library')
+    for key, d in defs.items():
+        check_definition(key, d, p)
+    for mid, m in p['maps'].items():
+        items = m.get('objects', [])
+        if type(items) is not list:
+            raise ValueError('Invalid objects list: ' + mid)
+        seen = set()
+        for o in items:
+            if type(o) is not dict or not isinstance(o.get('id'), str) or (not o['id']) or (o['id'] in seen):
+                raise ValueError('Invalid or duplicate object ID: ' + mid)
+            seen.add(o['id'])
+            if not isinstance(o.get('def'), str) or o['def'] not in defs:
+                raise ValueError('Missing object definition: ' + mid)
+            if not number(o.get('x'), -LIMIT, LIMIT) or not number(o.get('y'), -LIMIT, LIMIT):
+                raise ValueError('Invalid object position: ' + mid)
+            if not number(o.get('sort_offset', 0), -LIMIT, LIMIT):
+                raise ValueError('Invalid object sort offset: ' + mid)
+
+
+===== FILE: project/schema.py (12101 байт) =====
+import math
+import operator
+
+COMPARE = {'==': operator.eq, '!=': operator.ne, '>': operator.gt, '>=': operator.ge, '<': operator.lt, '<=': operator.le}
+VAR_LIMIT = 999999
+PARALLEL_OK = ('sound', 'show_image', 'show_video', 'hide_image', 'text', 'choice', 'hide_hero', 'show_hero', 'fade_out', 'fade_in', 'switch', 'self_switch', 'variable', 'give_item', 'take_item', 'comment', 'separator')
+
+def page(name='Состояние', profile='none', frame=0, commands=None, condition=None):
+    return dict(name=name, profile=profile, frame=frame, direction=0, trigger='action', condition=condition or {}, commands=commands or [])
+
+def condition_ok(condition, flags, self_flags, event_key=''):
+    if condition.get('switch'):
+        if bool(flags.get(condition['switch'], False)) != bool(condition.get('value', True)):
+            return False
+    if condition.get('self'):
+        if bool(self_flags.get(event_key + ':' + condition['self'], False)) != bool(condition.get('self_value', True)):
+            return False
+    if condition.get('var'):
+        current = flags.get('var:' + condition['var'], 0)
+        if not COMPARE[condition.get('op', '>=')](current, condition.get('var_value', 0)):
+            return False
+    if condition.get('item'):
+        if not COMPARE[condition.get('item_op', '>=')](flags.get('item:' + condition['item'], 0), condition.get('item_value', 1)):
+            return False
+    return True
+
+def active_page(event, flags, self_flags, event_key):
+    return next((p for p in reversed(event['pages']) if condition_ok(p.get('condition', {}), flags, self_flags, event_key)), None)
+
+def validate(p):
+    from engine.dialogue_style import check as check_style
+    from engine.faces import check as check_faces, check_ref
+    if p.get('format_version') != 8:
+        raise ValueError('Unsupported project format')
+    if not p.get('maps') or p.get('start_map') not in p['maps']:
+        raise ValueError('Invalid maps/start map')
+    for key, lo, hi in (('speed', 1, 2000), ('animation_fps', 1, 60), ('camera_zoom', 0.25, 4), ('font_size', 12, 48)):
+        v = p[key]
+        if type(v) not in (int, float) or not math.isfinite(v) or (not lo <= v <= hi):
+            raise ValueError('Invalid ' + key)
+    for key in ('reach_object', 'reach_area'):
+        if key in p:
+            v = p[key]
+            if type(v) not in (int, float) or not math.isfinite(v) or not 0.5 <= v <= 5:
+                raise ValueError('Invalid ' + key)
+    if 'dialogue_style' in p:
+        check_style(p['dialogue_style'])
+    if 'faces' in p:
+        check_faces(p['faces'])
+    if 'menu' in p:
+        from project.menu_config import check as check_menu
+        check_menu(p['menu'])
+    w, h = p['output_size']
+    if type(w) is not int or type(h) is not int or (not (180 <= w <= 3840 and 180 <= h <= 3840)) or w * h > 3840 * 2160 or w % 2 or h % 2 or (not 0.4 <= w / h <= 2.4):
+        raise ValueError('Недопустимый размер видео: стороны чётные, от 180 до 3840, площадь не больше 3840×2160, соотношение сторон от 2:5 до 12:5')
+    if p['hero'] not in p['profiles'] or p['profiles'][p['hero']]['kind'] != 'character':
+        raise ValueError('Invalid hero profile')
+
+    def check_condition(c):
+        if c.get('switch') and c['switch'] not in p['switches']:
+            raise ValueError('Missing switch')
+        if c.get('self') and c['self'] not in ('A', 'B', 'C', 'D'):
+            raise ValueError('Invalid local switch')
+        if c.get('var'):
+            if c['var'] not in p.get('variables', {}):
+                raise ValueError('Missing variable')
+            if c.get('op', '>=') not in COMPARE:
+                raise ValueError('Invalid variable comparison')
+            if type(c.get('var_value', 0)) is not int or abs(c.get('var_value', 0)) > VAR_LIMIT:
+                raise ValueError('Invalid variable value')
+        if c.get('item'):
+            if c['item'] not in p.get('items', {}):
+                raise ValueError('Missing item')
+            if c.get('item_op', '>=') not in COMPARE:
+                raise ValueError('Invalid item comparison')
+            if type(c.get('item_value', 1)) is not int or not 0 <= c.get('item_value', 1) <= 999:
+                raise ValueError('Invalid item count')
+
+    def seconds_ok(value):
+        return type(value) in (int, float) and math.isfinite(value) and 0 <= value <= 10
+
+    def commands(items, depth=0):
+        if depth > 20:
+            raise ValueError('Condition nesting exceeds 20')
+        for c in items:
+            kind = c['type']
+            if kind == 'if':
+                check_condition(c['condition'])
+                commands(c['then'], depth + 1)
+                commands(c['else'], depth + 1)
+            elif kind == 'choice':
+                options = c.get('options')
+                if type(options) is not list or not 2 <= len(options) <= 10:
+                    raise ValueError('Invalid choice options')
+                if type(c.get('name', '')) is not str or type(c.get('text', '')) is not str:
+                    raise ValueError('Invalid choice text')
+                if 'style' in c:
+                    check_style(c['style'], True)
+                if c.get('face') is not None:
+                    check_ref(p, c['face'])
+                for option in options:
+                    label = option.get('label') if isinstance(option, dict) else None
+                    if type(label) is not str or not label.strip() or len(label) > 60 or type(option.get('commands')) is not list:
+                        raise ValueError('Invalid choice option')
+                    commands(option['commands'], depth + 1)
+                cancel = c.get('cancel')
+                if cancel is not None:
+                    if type(cancel) is not list:
+                        raise ValueError('Invalid choice cancel branch')
+                    commands(cancel, depth + 1)
+            elif kind == 'parallel':
+                inner = c.get('commands')
+                if type(inner) is not list or len(inner) > 30:
+                    raise ValueError('Invalid parallel block')
+                if any((i.get('type') not in PARALLEL_OK for i in inner)):
+                    raise ValueError('Unsupported command inside parallel block')
+                if sum((1 for i in inner if i.get('type') in ('text', 'choice'))) > 1:
+                    raise ValueError('Only one text or choice is allowed in a parallel block')
+                commands(inner, depth + 1)
+            elif kind == 'text':
+                if 'style' in c:
+                    check_style(c['style'], True)
+                if c.get('face') is not None:
+                    check_ref(p, c['face'])
+            elif kind == 'switch':
+                if c['flag'] not in p['switches'] or c['operation'] not in ('on', 'off', 'toggle'):
+                    raise ValueError('Invalid switch command')
+            elif kind == 'variable':
+                if c.get('var') not in p.get('variables', {}) or c.get('operation') not in ('set', 'add', 'sub'):
+                    raise ValueError('Invalid variable command')
+                if type(c.get('value', 0)) is not int or abs(c.get('value', 0)) > VAR_LIMIT:
+                    raise ValueError('Invalid variable value')
+            elif kind == 'self_switch':
+                if c['flag'] not in ('A', 'B', 'C', 'D') or c['operation'] not in ('on', 'off', 'toggle'):
+                    raise ValueError('Invalid local command')
+            elif kind == 'transfer':
+                if c['target'] not in p['maps']:
+                    raise ValueError('Missing destination map')
+                m = p['maps'][c['target']]
+                if any((type(c[k]) is not int for k in ('tx', 'ty'))) or not (0 <= c['tx'] < m['width'] and 0 <= c['ty'] < m['height']) or c.get('direction', 0) not in range(4):
+                    raise ValueError('Invalid destination')
+            elif kind == 'sound':
+                if not c.get('file'):
+                    raise ValueError('Missing sound file')
+                if type(c.get('volume', 100)) is not int or not 0 <= c.get('volume', 100) <= 100:
+                    raise ValueError('Invalid sound volume')
+            elif kind in ('show_image', 'show_video'):
+                if not c.get('file'):
+                    raise ValueError('Missing media file')
+                if c.get('transition', 'fade') not in ('fade', 'none'):
+                    raise ValueError('Invalid media transition')
+                duration = c.get('duration', 0.5)
+                if type(duration) not in (int, float) or not math.isfinite(duration) or not 0.05 <= duration <= 5:
+                    raise ValueError('Invalid media duration')
+            elif kind in ('give_item', 'take_item'):
+                if c.get('item') not in p.get('items', {}):
+                    raise ValueError('Missing item')
+                if type(c.get('count', 1)) is not int or not 1 <= c.get('count', 1) <= 999:
+                    raise ValueError('Invalid item count')
+            elif kind in ('hide_image', 'and', 'hide_hero', 'show_hero'):
+                pass
+            elif kind == 'save_game':
+                if c.get('mode', 'window') not in ('window', 'auto') or type(c.get('slot', 1)) is not int or not 1 <= c.get('slot', 1) <= 30:
+                    raise ValueError('Invalid save command')
+            elif kind == 'wait':
+                if not seconds_ok(c.get('seconds', 1.0)):
+                    raise ValueError('Invalid wait duration')
+            elif kind in ('fade_out', 'fade_in'):
+                if not seconds_ok(c.get('seconds', 0.5)):
+                    raise ValueError('Invalid fade duration')
+            elif kind not in ('comment', 'separator'):
+                raise ValueError('Unknown command')
+    from project.items_validation import check as check_items
+    check_items(p)
+    for item in p.get('items', {}).values():
+        commands(item.get('on_use', []))
+    from project.extra_validation import check
+    check(p)
+    from project.objects_validation import check as check_objects
+    check_objects(p)
+    for mid, m in p['maps'].items():
+        for key in ('width', 'height', 'tile_size'):
+            if type(m[key]) is not int or m[key] < 1:
+                raise ValueError('Invalid map ' + mid)
+        if len(m['spawn']) != 2 or any((type(v) not in (int, float) or not math.isfinite(v) for v in m['spawn'])):
+            raise ValueError('Invalid spawn')
+        seen = set()
+        for e in m['events']:
+            if not e['id'] or e['id'] in seen:
+                raise ValueError('Duplicate event ID')
+            seen.add(e['id'])
+            if type(e['x']) is not int or type(e['y']) is not int or (not (0 <= e['x'] < m['width'] and 0 <= e['y'] < m['height'])):
+                raise ValueError('Event outside map')
+            ew = e.get('w', 1)
+            eh = e.get('h', 1)
+            ox = e.get('ox', 0)
+            oy = e.get('oy', 0)
+            if any((type(v) is not int for v in (ew, eh, ox, oy))) or ew < 1 or eh < 1 or ox < 0 or oy < 0 or ox >= ew or oy >= eh or (e['x'] - ox < 0) or (e['y'] - oy < 0) or (e['x'] - ox + ew > m['width']) or (e['y'] - oy + eh > m['height']):
+                raise ValueError('Invalid event size')
+            for pg in e['pages']:
+                check_condition(pg.get('condition', {}))
+                key = pg['profile']
+                if key != 'none':
+                    if key not in p['profiles']:
+                        raise ValueError('Missing profile: ' + key)
+                    spec = p['profiles'][key]
+                    count = spec['counts'][pg['direction']] if spec['kind'] == 'character' else spec['counts'][0]
+                    if type(pg['frame']) is not int or not 0 <= pg['frame'] < count:
+                        raise ValueError('Invalid frame')
+                if pg['direction'] not in range(4) or pg['trigger'] not in ('action', 'touch'):
+                    raise ValueError('Invalid page settings')
+                commands(pg['commands'])
+    return p
+
+
+===== FILE: project/storage.py (5322 байт) =====
+import json
+import copy
+import os
+import hashlib
+from pathlib import Path
+from PIL import Image
+from project.migrate import convert
+from project.schema import validate
+
+def resolve_profiles(specs, base, root):
+    specs = copy.deepcopy(specs)
+    for key, spec in specs.items():
+        if spec['kind'] == 'object' and 'files' in spec:
+            frames = [Image.open(base / file).convert('RGBA') for file in spec.pop('files')]
+            w = max((im.width for im in frames))
+            h = max((im.height for im in frames))
+            sheet = Image.new('RGBA', (w * len(frames), h))
+            for i, im in enumerate(frames):
+                sheet.paste(im, (i * w, 0))
+            folder = root / 'assets' / 'imported'
+            folder.mkdir(exist_ok=True)
+            path = folder / ('migrated_' + hashlib.sha256(sheet.tobytes()).hexdigest()[:16] + '.png')
+            sheet.save(path)
+            spec.update(file=str(path.resolve()), frame_size=[w, h], counts=[len(frames)])
+        else:
+            spec['file'] = str((base / spec['file']).resolve())
+    return specs
+
+MEDIA_COMMANDS = ('show_image', 'show_video', 'sound')
+
+def resolve_command_files(project, base):
+    base = Path(base)
+
+    def visit(items):
+        for c in items:
+            file = c.get('file')
+            if c.get('type') in MEDIA_COMMANDS and isinstance(file, str) and file and (not os.path.isabs(file)):
+                candidate = base / file
+                if candidate.is_file():
+                    c['file'] = str(candidate.resolve())
+            visit(c.get('then') or [])
+            visit(c.get('else') or [])
+            for option in c.get('options') or []:
+                visit(option.get('commands') or [])
+            visit(c.get('cancel') or [])
+            visit(c.get('commands') or [])
+    for m in project['maps'].values():
+        for e in m['events']:
+            for pg in e['pages']:
+                visit(pg['commands'])
+
+def load(path, root):
+    path = Path(path)
+    raw = json.loads(path.read_text(encoding='utf-8'))
+    p = convert(raw)
+    for m in p['maps'].values():
+        if m.get('image'):
+            m['image'] = str((path.parent / m['image']).resolve())
+        if m.get('music'):
+            m['music'] = str((path.parent / m['music']).resolve())
+        for layer in m.get('layers', []):
+            if isinstance(layer, dict) and layer.get('file'):
+                layer['file'] = str((path.parent / layer['file']).resolve())
+    if p.get('font'):
+        p['font'] = str((path.parent / p['font']).resolve())
+    for item in (p.get('items') or {}).values():
+        if item.get('icon'):
+            item['icon'] = str((path.parent / item['icon']).resolve())
+    for face in (p.get('faces') or {}).values():
+        for emotion in face.get('emotions', []):
+            if emotion.get('file'):
+                emotion['file'] = str((path.parent / emotion['file']).resolve())
+    resolve_command_files(p, path.parent)
+    if 'profiles' in p:
+        p['profiles'] = resolve_profiles(p['profiles'], path.parent, root)
+    else:
+        manifest = root / 'assets' / 'profiles.json'
+        specs = resolve_profiles(json.loads(manifest.read_text(encoding='utf-8')), manifest.parent, root)
+        for folder in [path.parent, *list(path.parents)[:4]]:
+            candidate = folder / 'assets' / 'profiles.json'
+            if candidate.is_file() and candidate.resolve() != manifest.resolve():
+                specs.update(resolve_profiles(json.loads(candidate.read_text(encoding='utf-8')), candidate.parent, root))
+                break
+        p['profiles'] = specs
+    for m in p['maps'].values():
+        for e in m['events']:
+            for pg in e['pages']:
+                if pg['profile'] != 'none':
+                    spec = p['profiles'].get(pg['profile'])
+                    if not spec:
+                        raise ValueError('Missing custom graphics ' + pg['profile'] + '; open original project from its original folder')
+                    count = spec['counts'][pg['direction']] if spec['kind'] == 'character' else spec['counts'][0]
+                    pg['frame'] = min(pg['frame'], count - 1)
+    return validate(p)
+
+def save(path, project):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    p = copy.deepcopy(validate(project))
+
+    def rel(value):
+        try:
+            return os.path.relpath(value, path.parent)
+        except ValueError:
+            return value
+    for m in p['maps'].values():
+        if m.get('image'):
+            m['image'] = rel(m['image'])
+        if m.get('music'):
+            m['music'] = rel(m['music'])
+        for layer in m.get('layers', []):
+            if isinstance(layer, dict) and layer.get('file'):
+                layer['file'] = rel(layer['file'])
+    for spec in p['profiles'].values():
+        spec['file'] = rel(spec['file'])
+    if p.get('font'):
+        p['font'] = rel(p['font'])
+    for item in (p.get('items') or {}).values():
+        if item.get('icon'):
+            item['icon'] = rel(item['icon'])
+    for face in (p.get('faces') or {}).values():
+        for emotion in face.get('emotions', []):
+            emotion['file'] = rel(emotion['file'])
+    tmp = path.with_suffix('.tmp')
+    tmp.write_text(json.dumps(p, ensure_ascii=False, indent=2), encoding='utf-8')
+    tmp.replace(path)
+

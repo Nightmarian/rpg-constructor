@@ -1,0 +1,324 @@
+Снимок проекта: 25.12.2026 11:20:10
+
+Последние коммиты:
+ec75b02 24.12.2026 17:39 Добавлен экспортер игры.
+ece477d 23.12.2026 15:30 Журнал ошибок рядом с exe файлом
+dee433f 23.12.2026 15:08 Фикс звука
+0feb15c 23.12.2026 14:38 Работа со звуками
+72b9f94 23.12.2026 10:29 Стало проще переписывать файлы
+459586c 22.12.2026 17:34 Баг фикс
+deadc86 22.12.2026 16:10 Улучшено главное меню
+15eca14 22.12.2026 15:45 Добавлено меню игры
+98c4caf 22.12.2026 11:54 Добавлена возможность добавлять дополнительные ракурсы персонажей.
+04d10a3 15.12.2026 11:15 Улучшены мелкие вещи
+bf23ff3 15.12.2026 10:58 Подправлены мелкие графические изменения
+cb457ee 15.12.2026 10:13 Можно сделать любое разрешение у видео
+242d5a3 15.12.2026 09:48 Косметические изменения редактора, исправлена логику срабатывания событий
+e80ed9a 15.12.2026 03:50 Улучшен интерфейс, доработаны команды и их интерфейс
+68c5143 15.12.2026 00:57 Улучшен интерфейс
+
+Изменено, но не закоммичено:
+M editor/__pycache__/app.cpython-312.pyc
+ M editor/__pycache__/command_ui.cpython-312.pyc
+ M editor/__pycache__/command_view_model.cpython-312.pyc
+ M editor/__pycache__/conditions.cpython-312.pyc
+ M editor/__pycache__/menus.cpython-312.pyc
+ M editor/__pycache__/theme.cpython-312.pyc
+ M editor/__pycache__/theme_colors.cpython-312.pyc
+ M editor/__pycache__/theme_preferences.cpython-312.pyc
+ M editor/app.py
+ M editor/command_ui.py
+ M editor/command_view_model.py
+ M editor/conditions.py
+ M editor/menu_ui.py
+ M editor/menus.py
+ M editor/project_picker.py
+ M editor/theme.py
+ M editor/theme_colors.py
+ M editor/theme_preferences.py
+ M editor_settings.json
+ M engine/__pycache__/world.cpython-312.pyc
+ M engine/bindings.py
+ M engine/gpu_window.py
+ M engine/menu.py
+ M engine/menu_view.py
+ M engine/world.py
+ M main.py
+ D patch_update_19.bat
+ D patch_update_19.py
+ M project/__pycache__/schema.cpython-312.pyc
+ M project/__pycache__/storage.cpython-312.pyc
+ M project/menu_config.py
+ M project/schema.py
+ M project/storage.py
+ M projects/recent_projects.json
+ M projects/recovery.json
+ M "projects/\320\272\320\276\320\274\320\275\320\260\321\202\320\260.json"
+?? _backup/20261224-175425_update20/
+?? _backup/20261224-175628_update21/
+?? _backup/20261224-181349_update22/
+?? _backup/20261224-183631_update23/
+?? _backup/20261224-184856_update24/
+?? _backup/20261224-190739_update25/
+?? _backup/20261225-092544_update26/
+?? _backup/20261225-092603-146130_update27/
+?? _backup/20261225-100437_update28/
+?? _backup/20261225-100443-603202_update29/
+?? _backup/20261225-101644_update28/
+?? _backup/20261225-102829-837986_update30/
+?? _backup/20261225-103238-686618_update31/
+?? _backup/20261225-104546-277474_update32/
+?? _backup/20261225-105556-015677_update33/
+?? _backup/20261225-110006_update34/
+?? _backup/20261225-110411-926852_update35/
+?? assets/ambient/
+?? assets/guide_click.wav
+?? assets/guide_ding.wav
+?? assets/guide_faces.png
+?? assets/guide_hub.png
+?? assets/guide_item_badge.png
+?? assets/guide_item_candy.png
+?? assets/guide_item_key.png
+?? assets/guide_item_note.png
+?? assets/guide_music_cinema.wav
+?? assets/guide_music_hub.wav
+?? assets/guide_picture.png
+?? assets/guide_project.json
+?? assets/guide_room_areas.png
+?? assets/guide_room_cinema.png
+?? assets/guide_room_dialogs.png
+?? assets/guide_room_hub.png
+?? assets/guide_room_movement.png
+?? assets/guide_room_switches.png
+?? assets/guide_room_variables.png
+?? editor/ambient.py
+?? editor/dropdown.py
+?? editor/items_ui.py
+?? project/items_validation.py
+?? saves/guide_project_e12dfa/
+?? share_sources.bat
+?? share_sources.py
+?? tests/test_guide_project.py
+?? tests/test_items.py
+?? tests/test_themes.py
+?? tools/make_ambient.py
+?? tools/make_guide.py
+
+Файлы:
+  .github/write-test.txt
+  -> .github_1.txt
+  editor/__init__.py
+  editor/actions.py
+  editor/app.py
+  editor/assets_ui.py
+  editor/command_tree.py
+  editor/command_ui.py
+  editor/command_view_model.py
+  editor/conditions.py
+  editor/dialogue_ui.py
+  editor/door_ui.py
+  editor/edge_edit.py
+  editor/event_area.py
+  editor/event_list.py
+  editor/event_tools.py
+  editor/event_ui.py
+  editor/export_ui.py
+  editor/faces_ui.py
+  editor/frame_loop.py
+  editor/free_edges.py
+  editor/game_export_ui.py
+  editor/game_window.py
+  editor/graphics_ui.py
+  editor/layer_drag.py
+  editor/layers_ui.py
+  editor/log_ui.py
+  editor/map_music_ui.py
+  editor/map_tools.py
+  -> editor_1.txt
+  editor/menu_ui.py
+  editor/menus.py
+  editor/modal.py
+  editor/movement_ui.py
+  editor/navigation.py
+  editor/object_overlay.py
+  editor/object_tools.py
+  editor/objects_ui.py
+  editor/obstacle_overlay.py
+  editor/overlay.py
+  editor/passage_ui.py
+  editor/play_settings.py
+  editor/point_picker.py
+  editor/profile_tools.py
+  editor/profiles_ui.py
+  editor/project_picker.py
+  editor/pusto.txt
+  editor/scroll_panel.py
+  editor/settings.py
+  editor/templates.py
+  editor/theme.py
+  editor/theme_colors.py
+  editor/theme_preferences.py
+  editor/toolbar_tabs.py
+  editor/wall_tools.py
+  -> editor_2.txt
+  engine/__init__.py
+  engine/areas.py
+  engine/audio.py
+  engine/bindings.py
+  engine/dialogue_style.py
+  engine/exe_icon.py
+  engine/exporter.py
+  engine/faces.py
+  engine/game_export.py
+  engine/gpu_window.py
+  engine/layers.py
+  engine/menu.py
+  engine/menu_view.py
+  engine/music.py
+  engine/npcs.py
+  engine/passage.py
+  engine/player.py
+  engine/player_app.py
+  engine/random_movement.py
+  engine/render_cache.py
+  engine/resources.py
+  engine/saves.py
+  engine/scene.py
+  -> engine_1.txt
+  engine/take.py
+  engine/text.py
+  engine/thumbnail.py
+  engine/transition.py
+  engine/video_player.py
+  engine/world.py
+  engine/zones.py
+  -> engine_2.txt
+  icon/1.txt
+  -> icon_1.txt
+  project/__init__.py
+  project/extra_validation.py
+  project/menu_config.py
+  project/migrate.py
+  project/objects_validation.py
+  project/schema.py
+  project/storage.py
+  -> project_1.txt
+  projects/1.txt
+  projects/recent_projects.json
+  projects/recovery.json
+  -> projects_1.txt
+  AI_HANDOFF_RU.md
+  CHANGELOG.md
+  COLLECT_SOURCES_090.bat
+  COPY_OLD_ASSETS.bat
+  HOTFIX_092_RU.md
+  HOTFIX_VERSION.txt
+  KNOWN_ISSUES.md
+  PROJECT_MAP.md
+  README.md
+  README_080_REFERENCE.md
+  README_RU.md
+  RESTORE_090_LAYOUT_RU.md
+  RPG-Constructor.spec
+  RPG-Player.spec
+  START_HERE_RU.txt
+  TEST_STATUS_094_RU.md
+  TEST_STATUS_095_RU.md
+  TEST_STATUS_RU.md
+  UPDATE_094_RU.md
+  UPDATE_095_RU.md
+  UPDATE_NOTES_091_RU.md
+  _environment_090.json
+  apply_update.bat
+  apply_update.py
+  build_exe.bat
+  build_player.bat
+  build_win7.bat
+  changes_report.py
+  check.bat
+  copy_old_assets.py
+  editor_settings.json
+  -> root_1.txt
+  icon_debug.txt
+  install.bat
+  install_miniaudio.bat
+  main.py
+  player_main.py
+  -> root_2.txt
+  render_settings.json
+  requirements.txt
+  run_debug.bat
+  run_editor.bat
+  start_launcher.py
+  -> root_3.txt
+  screen_recorder/recorder_app.py
+  -> screen_recorder_1.txt
+  support/__init__.py
+  support/crashlog.py
+  support/dpi.py
+  support/keys.py
+  -> support_1.txt
+  tests/__init__.py
+  tests/obsolete_layout_092.py
+  tests/test_090.py
+  tests/test_091.py
+  tests/test_093.py
+  tests/test_094.py
+  tests/test_095.py
+  tests/test_and.py
+  tests/test_choice.py
+  tests/test_core.py
+  tests/test_dialogue_style.py
+  tests/test_event_anchor.py
+  tests/test_event_area.py
+  tests/test_event_move_runtime.py
+  tests/test_event_reshape.py
+  tests/test_event_resize.py
+  tests/test_event_tools.py
+  tests/test_exe_icon.py
+  tests/test_faces.py
+  tests/test_foot.py
+  tests/test_game_export.py
+  tests/test_hero_fade.py
+  tests/test_layers.py
+  tests/test_map_tools.py
+  tests/test_object_tools.py
+  tests/test_objects.py
+  tests/test_profile_tools.py
+  tests/test_video_size.py
+  tests/test_zones.py
+  -> tests_1.txt
+  tools/check_py38.py
+  tools/make_win7.py
+  -> tools_1.txt
+
+
+ПАКЕТЫ ПО ЗАДАЧАМ (прикрепляй один файл pack_*.txt под свою задачу):
+
+pack_menu.txt — Меню игры, инвентарь (вид и управление), настройки, горячие клавиши
+  Внутри: engine/menu.py, engine/menu_view.py, engine/gpu_window.py, engine/bindings.py, engine/saves.py, project/menu_config.py, editor/menu_ui.py
+
+pack_menu_editor.txt — Редактор меню (экраны, перетаскивание, цвета, шрифты)
+  Внутри: editor/menu_ui.py, project/menu_config.py, engine/menu_view.py, engine/menu.py
+
+pack_items.txt — Предметы: команды, условия, редактор предметов, использование
+  Внутри: engine/world.py, project/schema.py, project/storage.py, editor/command_ui.py, editor/conditions.py, editor/command_view_model.py, editor/menus.py, engine/menu.py, engine/menu_view.py
+
+pack_events.txt — Команды событий, диалоги, условия, выбор, переменные
+  Внутри: engine/world.py, project/schema.py, editor/command_ui.py, editor/command_tree.py, editor/command_view_model.py, editor/conditions.py, engine/text.py, engine/dialogue_style.py
+
+pack_game_window.txt — Окно игры: отрисовка, ввод, видео, FPS, полный экран
+  Внутри: engine/gpu_window.py, engine/scene.py, engine/world.py, engine/bindings.py
+  (нет в проекте: engine/videoplayer.py, engine/game_window.py)
+
+pack_music_sound.txt — Фоновая музыка, звуки, громкость
+  Внутри: engine/music.py, engine/audio.py, engine/menu.py, engine/gpu_window.py
+
+pack_project_files.txt — Формат проекта, сохранение и загрузка, проверка данных
+  Внутри: project/__init__.py, project/extra_validation.py, project/menu_config.py, project/migrate.py, project/objects_validation.py, project/schema.py, project/storage.py
+
+pack_export.txt — Экспорт готовой игры, плеер, сборка exe, Win7
+  Внутри: editor/export_ui.py, editor/game_export_ui.py, engine/exporter.py, engine/game_export.py, tests/test_game_export.py, main.py, build_exe.bat, build_player.bat, build_win7.bat, RPG-Constructor.spec, RPG-Player.spec, install.bat, player_main.py
+
+pack_tests.txt — Все тесты проекта
+  Внутри: tests/__init__.py, tests/obsolete_layout_092.py, tests/test_090.py, tests/test_091.py, tests/test_093.py, tests/test_094.py, tests/test_095.py, tests/test_and.py, tests/test_choice.py, tests/test_core.py, tests/test_dialogue_style.py, tests/test_event_anchor.py, tests/test_event_area.py, tests/test_event_move_runtime.py, tests/test_event_reshape.py, tests/test_event_resize.py, tests/test_event_tools.py, tests/test_exe_icon.py, tests/test_faces.py, tests/test_foot.py, tests/test_game_export.py, tests/test_hero_fade.py, tests/test_layers.py, tests/test_map_tools.py, tests/test_object_tools.py, tests/test_objects.py, tests/test_profile_tools.py, tests/test_video_size.py, tests/test_zones.py

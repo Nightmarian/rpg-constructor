@@ -1,0 +1,1994 @@
+
+===== FILE: engine/world.py (26550 байт) =====
+import copy
+import math
+import os
+import re
+import subprocess
+import tempfile
+import time
+from engine.player import Player
+from engine.npcs import NPCs
+from engine.transition import Transition
+from engine.text import pages
+from engine.zones import object_zones
+from engine.areas import is_area, covers, rect, offset
+from project.schema import active_page, condition_ok
+
+AREA_REACH = 1.15
+OBJECT_REACH = 1.65
+VAR_LIMIT = 999999
+VAR_TEXT = re.compile(r'\{((?:var|item)_\d+)\}')
+AND_TARGETS = ('sound', 'show_image', 'show_video', 'hide_image', 'text', 'choice', 'hide_hero', 'show_hero', 'fade_out', 'fade_in')
+MEDIA_KINDS = ('show_image', 'show_video')
+PARALLEL_INSTANT = ('switch', 'self_switch', 'variable', 'give_item', 'take_item', 'comment', 'separator')
+AUTO_FADE_IN = 0.5
+
+class World:
+
+    def __init__(self, root, project):
+        self.root = root
+        self.project = project
+        self.map_id = project['start_map']
+        self.player = Player(self.map['spawn'])
+        self.flags = {}
+        for key in project.get('variables', {}):
+            self.flags['var:' + key] = 0
+        for key in project.get('items', {}):
+            self.flags['item:' + key] = 0
+        self.self_flags = {}
+        self.dialogue = []
+        self.page_started = 0.0
+        self.choice = None
+        self.pending = []
+        self.event_key = ''
+        self.touch_lock = None
+        self.touching = set()
+        self.images = []
+        self.dialogue_images = []
+        self.pending_hide = False
+        self.hero_hidden = False
+        self.hero_alpha = 1.0
+        self.hero_fade = None
+        self.last_kind = ''
+        self.video_callback = None
+        self.video_audio = None
+        self.interact_cooldown = 0.0
+        self.event_cooldown = {}
+        self.wait_until = 0.0
+        self.save_request = None
+        self.npcs = NPCs(self)
+        self.transition = Transition()
+        self._announce_music(True)
+
+    @property
+    def map(self):
+        return self.project['maps'][self.map_id]
+
+    def origin(self, e):
+        t = self.map['tile_size']
+        x, y = self.npcs.position(e)
+        return (int(x // t), int(y // t))
+
+    def touch_cover(self, cx, cy):
+        keys = set()
+        for e in self.map['events']:
+            pg = active_page(e, self.flags, self.self_flags, self.map_id + ':' + e['id'])
+            if pg and pg['trigger'] == 'touch' and covers(e, *self.origin(e), cx, cy):
+                keys.add(e['id'])
+        return keys
+
+    def collision_map(self):
+        m = dict(self.map)
+        t = m['tile_size']
+        zones = list(object_zones(self.project, self.map))
+        for e in m['events']:
+            if is_area(e):
+                pg = active_page(e, self.flags, self.self_flags, self.map_id + ':' + e['id'])
+                if pg and pg.get('solid', False):
+                    zones.append(rect(e, *self.origin(e), t))
+        m['_zones'] = zones
+        return m
+
+    def typed_chars(self):
+        if not self.dialogue:
+            return None
+        speed = self.dialogue[0].get('style', {}).get('speed', 0)
+        if speed <= 0:
+            return None
+        total = sum((len(line) for line in self.dialogue[0]['lines']))
+        count = int((time.monotonic() - self.page_started) * speed)
+        return None if count >= total else max(0, count)
+
+    def fill_vars(self, text):
+        def value(match):
+            key = ('var:' if match.group(1).startswith('var_') else 'item:') + match.group(1)
+            return str(self.flags[key]) if key in self.flags else match.group(0)
+        return VAR_TEXT.sub(value, text)
+
+    def choice_view(self):
+        if self.choice is None or len(self.dialogue) != 1 or self.typed_chars() is not None:
+            return None
+        return dict(labels=list(self.choice['labels']), index=self.choice['index'])
+
+    def choice_cancelable(self):
+        return self.choice is not None and len(self.dialogue) == 1 and (self.typed_chars() is None) and (self.choice['cancel'] is not None)
+
+    def choice_step(self, delta):
+        if self.choice is not None and len(self.dialogue) == 1 and (self.typed_chars() is None):
+            self.choice['index'] = (self.choice['index'] + delta) % len(self.choice['labels'])
+
+    def cancel_choice(self):
+        if self.choice_cancelable():
+            self.finish_choice(self.choice['cancel'])
+
+    def begin_choice(self, c):
+        options = c['options']
+        self.dialogue = pages(self.root, self.project, self.fill_vars(c.get('name', '')), self.fill_vars(c.get('text', '')), c.get('style'), c.get('face'))
+        self.page_started = time.monotonic()
+        cancel = c.get('cancel')
+        self.choice = dict(labels=[o['label'] for o in options], branches=[copy.deepcopy(o['commands']) for o in options], cancel=copy.deepcopy(cancel) if cancel is not None else None, index=0)
+
+    def finish_choice(self, branch):
+        self.choice = None
+        self.dialogue = []
+        self.interact_cooldown = time.monotonic() + 0.35
+        self.pending = list(branch) + self.pending
+        self.advance()
+
+    def is_idle(self):
+        return not (self.pending or self.dialogue or self.choice is not None or self.transition.active or self.transition.holding or self.hero_fade or time.monotonic() < self.wait_until)
+
+    def new_game(self):
+        callback = self.video_callback
+        self.__init__(self.root, self.project)
+        self.video_callback = callback
+
+    def save_state(self):
+        p = self.player
+        return dict(map_id=self.map_id, x=p.x, y=p.y, direction=p.direction, pose=p.pose, flags=dict(self.flags), self_flags=dict(self.self_flags), hero_hidden=bool(self.hero_hidden), hero_alpha=float(self.hero_alpha))
+
+    def load_state(self, state):
+        if state.get('map_id') not in self.project['maps']:
+            raise ValueError('карта не найдена')
+        callback = self.video_callback
+        self.__init__(self.root, self.project)
+        self.video_callback = callback
+        self.map_id = state['map_id']
+        player = Player([float(state['x']), float(state['y'])])
+        player.direction = int(state.get('direction', 0)) % 4
+        pose = state.get('pose')
+        player.pose = pose if pose in (4, 5, 6, 7) else None
+        self.player = player
+        for key, value in state.get('flags', {}).items():
+            if type(value) in (bool, int):
+                self.flags[key] = value
+        self.self_flags = {k: v for k, v in state.get('self_flags', {}).items() if type(v) is bool}
+        self.hero_hidden = bool(state.get('hero_hidden', False))
+        self.hero_alpha = float(state.get('hero_alpha', 0.0 if self.hero_hidden else 1.0))
+        t = self.map['tile_size']
+        self.touch_lock = (self.map_id, int(player.x // t), int(player.y // t))
+        self.touching = self.touch_cover(self.touch_lock[1], self.touch_lock[2])
+        self._announce_music(True)
+
+    def snapshot(self, t):
+        return dict(t=t, map_id=self.map_id, player=self.player.state(), hero_hidden=self.hero_hidden, hero_alpha=self.hero_alpha, flags=copy.deepcopy(self.flags), self_flags=copy.deepcopy(self.self_flags), dialogue=copy.deepcopy(self.dialogue), choice=self.choice_view(), typed=self.typed_chars(), actors=self.npcs.snapshot(), fade=self.transition.alpha, flash=self.transition.flash_alpha, images=copy.deepcopy(self.images))
+
+    def view_state(self):
+        return dict(map_id=self.map_id, player=self.player.state(), hero_hidden=self.hero_hidden, hero_alpha=self.hero_alpha, flags=self.flags, self_flags=self.self_flags, dialogue=self.dialogue, choice=self.choice_view(), typed=self.typed_chars(), actors=self.npcs.snapshot(), fade=self.transition.alpha, flash=self.transition.flash_alpha, images=self.images)
+
+    def _announce_music(self, reset=False):
+        try:
+            from engine.music import jukebox, place_music
+            jukebox.set_fades(self.project.get('music_fade_out'), self.project.get('music_fade_in'))
+            jukebox.set_place(place_music(self), reset=reset)
+        except Exception as exc:
+            print('Music error:', exc)
+
+    def _transfer(self, c):
+        self.map_id = c['target']
+        t = self.map['tile_size']
+        self.player = Player([(c['tx'] + 0.5) * t, (c['ty'] + 0.85) * t])
+        self.player.direction = c.get('direction', 0)
+        self.touch_lock = (self.map_id, int(self.player.x // t), int(self.player.y // t))
+        self.touching = self.touch_cover(self.touch_lock[1], self.touch_lock[2])
+        self._announce_music()
+
+    def start(self, event):
+        if self.transition.active:
+            return
+        key = self.map_id + ':' + event['id']
+        if time.monotonic() < self.event_cooldown.get(key, 0.0):
+            return
+        self.event_key = key
+        self.last_kind = ''
+        pg = active_page(event, self.flags, self.self_flags, self.event_key)
+        if pg:
+            self.npcs.face(event)
+            self.pending = copy.deepcopy(pg['commands'])
+            self.advance()
+
+    def _replace_event_images(self):
+        kept = [i for i, image in enumerate(self.images) if image.get('event') != self.event_key]
+        remap = {old: new for new, old in enumerate(kept)}
+        self.images = [self.images[i] for i in kept]
+        self.dialogue_images = [remap[i] for i in self.dialogue_images if i in remap]
+
+    def _hide_last_image(self):
+        if not self.images:
+            return
+        index = len(self.images) - 1
+        item = self.images.pop()
+        self.dialogue_images = [i for i in self.dialogue_images if i != index]
+        if item.get('type') == 'show_video':
+            self._stop_video_audio()
+
+    def _release_linked_images(self):
+        if self.pending or self.dialogue or self.transition.active or not self.dialogue_images:
+            return
+        had_video = False
+        for index in sorted(set(self.dialogue_images), reverse=True):
+            if 0 <= index < len(self.images):
+                if self.images[index].get('type') == 'show_video':
+                    had_video = True
+                self.images.pop(index)
+        self.dialogue_images.clear()
+        if had_video:
+            self._stop_video_audio()
+
+    def _release_black(self):
+        if self.pending or self.dialogue or not self.transition.holding:
+            return
+        self.transition.fade_in(AUTO_FADE_IN)
+
+    def _hero_fade(self, seconds, target):
+        if seconds <= 0 or abs(self.hero_alpha - target) < 1e-09:
+            self.hero_alpha = target
+            self.hero_hidden = target <= 0
+            self.hero_fade = None
+            return
+        if target > 0:
+            self.hero_hidden = False
+        self.hero_fade = [0.0, seconds, self.hero_alpha, target]
+        self.player.moving = False
+
+    def _update_hero_fade(self, dt):
+        # Плавное исчезновение/появление героя. True — только что закончилось.
+        if not self.hero_fade:
+            return False
+        elapsed, duration, start, target = self.hero_fade
+        elapsed += max(0.0, dt)
+        ratio = min(1.0, elapsed / duration)
+        self.hero_alpha = start + (target - start) * ratio
+        if ratio >= 1.0 - 1e-09:
+            self.hero_alpha = target
+            self.hero_hidden = target <= 0
+            self.hero_fade = None
+            return True
+        self.hero_fade[0] = elapsed
+        return False
+
+    def _linked(self):
+        if len(self.pending) < 2 or self.pending[0].get('type') != 'and':
+            return False
+        if time.monotonic() < self.wait_until:
+            return False
+        return not (self.dialogue and self.pending[1].get('type') == 'hide_image')
+
+    def _busy(self):
+        return bool(self.dialogue or self.transition.active or self.hero_fade or self.save_request is not None or time.monotonic() < self.wait_until)
+
+    def _run_instant(self, c):
+        kind = c.get('type')
+        if kind in ('switch', 'self_switch'):
+            states = self.flags if kind == 'switch' else self.self_flags
+            key = c['flag'] if kind == 'switch' else self.event_key + ':' + c['flag']
+            states[key] = not states.get(key, False) if c['operation'] == 'toggle' else c['operation'] == 'on'
+        elif kind == 'variable':
+            key = 'var:' + c['var']
+            current = self.flags.get(key, 0)
+            amount = int(c.get('value', 0))
+            if c['operation'] == 'set':
+                current = amount
+            elif c['operation'] == 'add':
+                current += amount
+            else:
+                current -= amount
+            self.flags[key] = max(-VAR_LIMIT, min(VAR_LIMIT, current))
+        elif kind in ('give_item', 'take_item'):
+            self.change_item(c['item'], int(c.get('count', 1)) * (1 if kind == 'give_item' else -1))
+
+    def item_count(self, key):
+        return int(self.flags.get('item:' + key, 0))
+
+    def change_item(self, key, amount):
+        item = self.project.get('items', {}).get(key)
+        if item is None:
+            return
+        limit = int(item.get('stack', 99))
+        self.flags['item:' + key] = max(0, min(limit, self.item_count(key) + int(amount)))
+
+    def use_item(self, key):
+        item = self.project.get('items', {}).get(key)
+        if item is None or self.item_count(key) <= 0 or not item.get('on_use'):
+            return False
+        if item.get('consume', True):
+            self.change_item(key, -1)
+        self.event_key = 'item:' + key
+        self.last_kind = ''
+        self.pending = copy.deepcopy(item['on_use'])
+        self.advance()
+        return True
+
+    def advance(self):
+        if self.wait_until and time.monotonic() >= self.wait_until:
+            self.wait_until = 0.0
+        processed = 0
+        while self.pending and (self._linked() or not self._busy()):
+            processed += 1
+            if processed > 10000:
+                raise RuntimeError('Too many event commands in one interaction')
+            c = self.pending.pop(0)
+            if c.get('type') == 'parallel':
+                instant = [copy.deepcopy(i) for i in c['commands'] if i.get('type') in PARALLEL_INSTANT]
+                chain = []
+                for item in c['commands']:
+                    if item.get('type') in PARALLEL_INSTANT:
+                        continue
+                    if chain:
+                        chain.append(dict(type='and'))
+                    chain.append(copy.deepcopy(item))
+                self.pending = instant + chain + self.pending
+                continue
+            if c.get('type') == 'and':
+                while self.pending and self.pending[0].get('type') in PARALLEL_INSTANT:
+                    self._run_instant(self.pending.pop(0))
+                if not self.pending:
+                    continue
+                following = self.pending[0].get('type')
+                if following not in AND_TARGETS:
+                    raise ValueError('После «Одновременно (И)» используйте текст, выбор, звук, картинку, видео, героя или затемнение/осветление. Сейчас после неё идёт команда «' + str(following) + '»')
+                if following in ('text', 'choice'):
+                    if self.dialogue:
+                        raise ValueError('Нельзя показывать два текста одновременно')
+                    if self.last_kind in MEDIA_KINDS and self.images:
+                        self.dialogue_images.append(len(self.images) - 1)
+                c = self.pending.pop(0)
+            kind = c['type']
+            if kind == 'text':
+                self.dialogue = pages(self.root, self.project, self.fill_vars(c.get('name', '')), self.fill_vars(c.get('text', '')), c.get('style'), c.get('face'))
+                self.page_started = time.monotonic()
+            elif kind == 'choice':
+                self.begin_choice(c)
+            elif kind in ('switch', 'self_switch'):
+                states = self.flags if kind == 'switch' else self.self_flags
+                key = c['flag'] if kind == 'switch' else self.event_key + ':' + c['flag']
+                states[key] = not states.get(key, False) if c['operation'] == 'toggle' else c['operation'] == 'on'
+            elif kind == 'variable':
+                key = 'var:' + c['var']
+                current = self.flags.get(key, 0)
+                amount = int(c.get('value', 0))
+                if c['operation'] == 'set':
+                    current = amount
+                elif c['operation'] == 'add':
+                    current += amount
+                else:
+                    current -= amount
+                self.flags[key] = max(-VAR_LIMIT, min(VAR_LIMIT, current))
+            elif kind in ('give_item', 'take_item'):
+                self.change_item(c['item'], int(c.get('count', 1)) * (1 if kind == 'give_item' else -1))
+            elif kind == 'if':
+                branch = 'then' if condition_ok(c['condition'], self.flags, self.self_flags, self.event_key) else 'else'
+                self.pending = copy.deepcopy(c[branch]) + self.pending
+            elif kind == 'transfer':
+                duration = self.project.get('transition_seconds', 0.25)
+                if c.get('fade', True) and duration > 0 and (not self.transition.holding):
+                    self.player.moving = False
+                    self.transition.start(c, duration)
+                else:
+                    self._transfer(c)
+            elif kind == 'hide_hero':
+                self._hero_fade(float(c.get('seconds', 0)), 0.0)
+            elif kind == 'show_hero':
+                self._hero_fade(float(c.get('seconds', 0)), 1.0)
+            elif kind == 'fade_out':
+                if self.transition.fade_out(float(c.get('seconds', 0.5))):
+                    self.player.moving = False
+            elif kind == 'fade_in':
+                self.transition.fade_in(float(c.get('seconds', 0.5)))
+            elif kind == 'wait':
+                self.wait_until = time.monotonic() + float(c.get('seconds', 1.0))
+                self.player.moving = False
+            elif kind == 'sound':
+                self._play_sound(c)
+            elif kind == 'save_game':
+                self.player.moving = False
+                self.save_request = dict(mode=c.get('mode', 'window'), slot=int(c.get('slot', 1)))
+            elif kind == 'show_video':
+                if self.video_callback:
+                    self.video_callback(c['file'], c.get('fit', 'auto'))
+                else:
+                    item = dict(c)
+                    item['shown_at'] = time.monotonic()
+                    item['event'] = self.event_key
+                    self.images.append(item)
+                    if self.dialogue:
+                        self.dialogue_images.append(len(self.images) - 1)
+                    self._play_video_audio(c['file'])
+            elif kind == 'show_image':
+                self._replace_event_images()
+                item = dict(c)
+                item['shown_at'] = time.monotonic()
+                item['event'] = self.event_key
+                self.images.append(item)
+                if self.dialogue:
+                    self.dialogue_images.append(len(self.images) - 1)
+                self.event_cooldown[self.event_key] = time.monotonic() + 2.0
+            elif kind == 'hide_image':
+                self._hide_last_image()
+            self.last_kind = kind
+        self._release_linked_images()
+        self._release_black()
+
+    def video_finished(self):
+        for index in range(len(self.images) - 1, -1, -1):
+            if self.images[index].get('type') == 'show_video':
+                self.images.pop(index)
+                self.dialogue_images = [i for i in self.dialogue_images if i != index]
+                break
+        self._stop_video_audio()
+        self.advance()
+
+    def _play_sound(self, c):
+        try:
+            from engine.menu import play_file, level
+            gain = max(0, min(100, int(c.get('volume', 100)))) / 100
+            if level('sfx') * gain < 0.999:
+                play_file(c['file'], 'sfx', gain)
+                return
+            if os.name == 'nt':
+                import winsound
+                flags = winsound.SND_FILENAME | winsound.SND_ASYNC
+                winsound.PlaySound(c['file'], flags)
+        except Exception as exc:
+            print('Sound error:', exc)
+
+    def _play_video_audio(self, file):
+        try:
+            self._stop_video_audio()
+            from imageio_ffmpeg import get_ffmpeg_exe
+            ffmpeg = get_ffmpeg_exe()
+            handle = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
+            handle.close()
+            command = [ffmpeg, '-y', '-nostdin', '-i', file, '-vn', '-map', '0:a:0?', '-acodec', 'pcm_s16le', '-ar', '44100', '-ac', '2', handle.name]
+            result = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, check=False)
+            if result.returncode != 0:
+                raise RuntimeError((result.stderr or '').strip()[-500:])
+            self.video_audio = handle.name
+            from engine.menu import play_video_audio
+            if not play_video_audio(handle.name) and os.name == 'nt':
+                import winsound
+                winsound.PlaySound(handle.name, winsound.SND_FILENAME | winsound.SND_ASYNC)
+        except Exception as exc:
+            self.video_audio = None
+            print('Video audio error:', exc)
+
+    def _stop_video_audio(self):
+        if not self.video_audio:
+            return
+        try:
+            from engine.menu import stop_video_audio
+            stop_video_audio()
+            if os.name == 'nt':
+                import winsound
+                winsound.PlaySound(None, 0)
+            os.remove(self.video_audio)
+        except Exception:
+            pass
+        self.video_audio = None
+
+    def interact(self):
+        if self.transition.active or self.wait_until:
+            return
+        if self.dialogue:
+            if self.typed_chars() is not None:
+                self.page_started = -1000000000.0
+                return
+            if self.choice is not None and len(self.dialogue) == 1:
+                self.finish_choice(self.choice['branches'][self.choice['index']])
+                return
+            self.dialogue.pop(0)
+            if self.dialogue:
+                self.page_started = time.monotonic()
+            if not self.dialogue:
+                self.interact_cooldown = time.monotonic() + 0.35
+                self.advance()
+            return
+        if self.transition.holding:
+            return
+        if time.monotonic() < self.interact_cooldown:
+            return
+        p = self.player
+        t = self.map['tile_size']
+        vx, vy = {0: (0, 1), 1: (-1, 0), 2: (1, 0), 3: (0, -1)}[p.direction]
+        cx = int((p.x - vx) // t)
+        cy = int((p.y - vy) // t)
+        front = (cx + vx, cy + vy)
+        ahead_x = p.x + vx * t * 0.3
+        ahead_y = p.y + vy * t * 0.3
+        in_front = []
+        underfoot = []
+        for e in self.map['events']:
+            pg = active_page(e, self.flags, self.self_flags, self.map_id + ':' + e['id'])
+            if not pg or pg['trigger'] != 'action':
+                continue
+            ex, ey = self.npcs.position(e)
+            origin = (int(ex // t), int(ey // t))
+            distance = math.hypot(ex - p.x, ey - p.y)
+            if is_area(e):
+                if covers(e, origin[0], origin[1], front[0], front[1]):
+                    in_front.append((distance, e))
+                else:
+                    left, top, right, bottom = rect(e, origin[0], origin[1], t)
+                    if left <= ahead_x < right and top <= ahead_y < bottom:
+                        underfoot.append((distance, e))
+            elif origin == front:
+                in_front.append((distance, e))
+            elif origin == (cx, cy) and (distance <= t * 0.6 or (ex - p.x) * vx + (ey - p.y) * vy >= -t * 0.15):
+                underfoot.append((distance, e))
+        pool = in_front or underfoot
+        event = min(pool, key=lambda item: item[0])[1] if pool else None
+        if event is not None:
+            key = self.map_id + ':' + event['id']
+            if self.images and self.images[-1].get('event') == key:
+                for index in range(len(self.images) - 1, -1, -1):
+                    if self.images[index].get('event') == key:
+                        self.images.pop(index)
+                        self.dialogue_images = [i for i in self.dialogue_images if i != index]
+                        break
+                self.event_cooldown[key] = time.monotonic() + 2.0
+                return
+            self.start(event)
+
+    def update(self, keys, dt, size, collisions):
+        if self._update_hero_fade(dt) and not self.transition.active and (not self.wait_until) and (not self.dialogue):
+            self.advance()
+        if self.wait_until:
+            if time.monotonic() < self.wait_until:
+                self.npcs.update(dt, size)
+                return
+            self.advance()
+            if self.wait_until:
+                return
+        if self.transition.active:
+            if self.transition.update(dt, self._transfer):
+                self.advance()
+            return
+        if self.dialogue:
+            self.player.moving = False
+            return
+        if self.images:
+            self.player.moving = False
+            return
+        self.npcs.update(dt, size)
+        if self.hero_hidden or self.hero_fade or self.transition.holding:
+            self.player.moving = False
+            return
+        m = self.collision_map()
+        m['_bodies'] = self.npcs.bodies()
+        self.player.step(keys, dt, size, m, self.project, collisions)
+        t = m['tile_size']
+        location = (self.map_id, int(self.player.x // t), int(self.player.y // t))
+        cover = self.touch_cover(location[1], location[2])
+        self.touching &= cover
+        if location != self.touch_lock:
+            self.touch_lock = None
+            for e in m['events']:
+                pg = active_page(e, self.flags, self.self_flags, self.map_id + ':' + e['id'])
+                if pg and pg['trigger'] == 'touch' and (e['id'] in cover) and (e['id'] not in self.touching):
+                    if time.monotonic() < self.event_cooldown.get(self.map_id + ':' + e['id'], 0.0):
+                        continue
+                    self.touch_lock = location
+                    self.touching.add(e['id'])
+                    self.start(e)
+                    break
+
+
+===== FILE: project/schema.py (12101 байт) =====
+import math
+import operator
+
+COMPARE = {'==': operator.eq, '!=': operator.ne, '>': operator.gt, '>=': operator.ge, '<': operator.lt, '<=': operator.le}
+VAR_LIMIT = 999999
+PARALLEL_OK = ('sound', 'show_image', 'show_video', 'hide_image', 'text', 'choice', 'hide_hero', 'show_hero', 'fade_out', 'fade_in', 'switch', 'self_switch', 'variable', 'give_item', 'take_item', 'comment', 'separator')
+
+def page(name='Состояние', profile='none', frame=0, commands=None, condition=None):
+    return dict(name=name, profile=profile, frame=frame, direction=0, trigger='action', condition=condition or {}, commands=commands or [])
+
+def condition_ok(condition, flags, self_flags, event_key=''):
+    if condition.get('switch'):
+        if bool(flags.get(condition['switch'], False)) != bool(condition.get('value', True)):
+            return False
+    if condition.get('self'):
+        if bool(self_flags.get(event_key + ':' + condition['self'], False)) != bool(condition.get('self_value', True)):
+            return False
+    if condition.get('var'):
+        current = flags.get('var:' + condition['var'], 0)
+        if not COMPARE[condition.get('op', '>=')](current, condition.get('var_value', 0)):
+            return False
+    if condition.get('item'):
+        if not COMPARE[condition.get('item_op', '>=')](flags.get('item:' + condition['item'], 0), condition.get('item_value', 1)):
+            return False
+    return True
+
+def active_page(event, flags, self_flags, event_key):
+    return next((p for p in reversed(event['pages']) if condition_ok(p.get('condition', {}), flags, self_flags, event_key)), None)
+
+def validate(p):
+    from engine.dialogue_style import check as check_style
+    from engine.faces import check as check_faces, check_ref
+    if p.get('format_version') != 8:
+        raise ValueError('Unsupported project format')
+    if not p.get('maps') or p.get('start_map') not in p['maps']:
+        raise ValueError('Invalid maps/start map')
+    for key, lo, hi in (('speed', 1, 2000), ('animation_fps', 1, 60), ('camera_zoom', 0.25, 4), ('font_size', 12, 48)):
+        v = p[key]
+        if type(v) not in (int, float) or not math.isfinite(v) or (not lo <= v <= hi):
+            raise ValueError('Invalid ' + key)
+    for key in ('reach_object', 'reach_area'):
+        if key in p:
+            v = p[key]
+            if type(v) not in (int, float) or not math.isfinite(v) or not 0.5 <= v <= 5:
+                raise ValueError('Invalid ' + key)
+    if 'dialogue_style' in p:
+        check_style(p['dialogue_style'])
+    if 'faces' in p:
+        check_faces(p['faces'])
+    if 'menu' in p:
+        from project.menu_config import check as check_menu
+        check_menu(p['menu'])
+    w, h = p['output_size']
+    if type(w) is not int or type(h) is not int or (not (180 <= w <= 3840 and 180 <= h <= 3840)) or w * h > 3840 * 2160 or w % 2 or h % 2 or (not 0.4 <= w / h <= 2.4):
+        raise ValueError('Недопустимый размер видео: стороны чётные, от 180 до 3840, площадь не больше 3840×2160, соотношение сторон от 2:5 до 12:5')
+    if p['hero'] not in p['profiles'] or p['profiles'][p['hero']]['kind'] != 'character':
+        raise ValueError('Invalid hero profile')
+
+    def check_condition(c):
+        if c.get('switch') and c['switch'] not in p['switches']:
+            raise ValueError('Missing switch')
+        if c.get('self') and c['self'] not in ('A', 'B', 'C', 'D'):
+            raise ValueError('Invalid local switch')
+        if c.get('var'):
+            if c['var'] not in p.get('variables', {}):
+                raise ValueError('Missing variable')
+            if c.get('op', '>=') not in COMPARE:
+                raise ValueError('Invalid variable comparison')
+            if type(c.get('var_value', 0)) is not int or abs(c.get('var_value', 0)) > VAR_LIMIT:
+                raise ValueError('Invalid variable value')
+        if c.get('item'):
+            if c['item'] not in p.get('items', {}):
+                raise ValueError('Missing item')
+            if c.get('item_op', '>=') not in COMPARE:
+                raise ValueError('Invalid item comparison')
+            if type(c.get('item_value', 1)) is not int or not 0 <= c.get('item_value', 1) <= 999:
+                raise ValueError('Invalid item count')
+
+    def seconds_ok(value):
+        return type(value) in (int, float) and math.isfinite(value) and 0 <= value <= 10
+
+    def commands(items, depth=0):
+        if depth > 20:
+            raise ValueError('Condition nesting exceeds 20')
+        for c in items:
+            kind = c['type']
+            if kind == 'if':
+                check_condition(c['condition'])
+                commands(c['then'], depth + 1)
+                commands(c['else'], depth + 1)
+            elif kind == 'choice':
+                options = c.get('options')
+                if type(options) is not list or not 2 <= len(options) <= 10:
+                    raise ValueError('Invalid choice options')
+                if type(c.get('name', '')) is not str or type(c.get('text', '')) is not str:
+                    raise ValueError('Invalid choice text')
+                if 'style' in c:
+                    check_style(c['style'], True)
+                if c.get('face') is not None:
+                    check_ref(p, c['face'])
+                for option in options:
+                    label = option.get('label') if isinstance(option, dict) else None
+                    if type(label) is not str or not label.strip() or len(label) > 60 or type(option.get('commands')) is not list:
+                        raise ValueError('Invalid choice option')
+                    commands(option['commands'], depth + 1)
+                cancel = c.get('cancel')
+                if cancel is not None:
+                    if type(cancel) is not list:
+                        raise ValueError('Invalid choice cancel branch')
+                    commands(cancel, depth + 1)
+            elif kind == 'parallel':
+                inner = c.get('commands')
+                if type(inner) is not list or len(inner) > 30:
+                    raise ValueError('Invalid parallel block')
+                if any((i.get('type') not in PARALLEL_OK for i in inner)):
+                    raise ValueError('Unsupported command inside parallel block')
+                if sum((1 for i in inner if i.get('type') in ('text', 'choice'))) > 1:
+                    raise ValueError('Only one text or choice is allowed in a parallel block')
+                commands(inner, depth + 1)
+            elif kind == 'text':
+                if 'style' in c:
+                    check_style(c['style'], True)
+                if c.get('face') is not None:
+                    check_ref(p, c['face'])
+            elif kind == 'switch':
+                if c['flag'] not in p['switches'] or c['operation'] not in ('on', 'off', 'toggle'):
+                    raise ValueError('Invalid switch command')
+            elif kind == 'variable':
+                if c.get('var') not in p.get('variables', {}) or c.get('operation') not in ('set', 'add', 'sub'):
+                    raise ValueError('Invalid variable command')
+                if type(c.get('value', 0)) is not int or abs(c.get('value', 0)) > VAR_LIMIT:
+                    raise ValueError('Invalid variable value')
+            elif kind == 'self_switch':
+                if c['flag'] not in ('A', 'B', 'C', 'D') or c['operation'] not in ('on', 'off', 'toggle'):
+                    raise ValueError('Invalid local command')
+            elif kind == 'transfer':
+                if c['target'] not in p['maps']:
+                    raise ValueError('Missing destination map')
+                m = p['maps'][c['target']]
+                if any((type(c[k]) is not int for k in ('tx', 'ty'))) or not (0 <= c['tx'] < m['width'] and 0 <= c['ty'] < m['height']) or c.get('direction', 0) not in range(4):
+                    raise ValueError('Invalid destination')
+            elif kind == 'sound':
+                if not c.get('file'):
+                    raise ValueError('Missing sound file')
+                if type(c.get('volume', 100)) is not int or not 0 <= c.get('volume', 100) <= 100:
+                    raise ValueError('Invalid sound volume')
+            elif kind in ('show_image', 'show_video'):
+                if not c.get('file'):
+                    raise ValueError('Missing media file')
+                if c.get('transition', 'fade') not in ('fade', 'none'):
+                    raise ValueError('Invalid media transition')
+                duration = c.get('duration', 0.5)
+                if type(duration) not in (int, float) or not math.isfinite(duration) or not 0.05 <= duration <= 5:
+                    raise ValueError('Invalid media duration')
+            elif kind in ('give_item', 'take_item'):
+                if c.get('item') not in p.get('items', {}):
+                    raise ValueError('Missing item')
+                if type(c.get('count', 1)) is not int or not 1 <= c.get('count', 1) <= 999:
+                    raise ValueError('Invalid item count')
+            elif kind in ('hide_image', 'and', 'hide_hero', 'show_hero'):
+                pass
+            elif kind == 'save_game':
+                if c.get('mode', 'window') not in ('window', 'auto') or type(c.get('slot', 1)) is not int or not 1 <= c.get('slot', 1) <= 30:
+                    raise ValueError('Invalid save command')
+            elif kind == 'wait':
+                if not seconds_ok(c.get('seconds', 1.0)):
+                    raise ValueError('Invalid wait duration')
+            elif kind in ('fade_out', 'fade_in'):
+                if not seconds_ok(c.get('seconds', 0.5)):
+                    raise ValueError('Invalid fade duration')
+            elif kind not in ('comment', 'separator'):
+                raise ValueError('Unknown command')
+    from project.items_validation import check as check_items
+    check_items(p)
+    for item in p.get('items', {}).values():
+        commands(item.get('on_use', []))
+    from project.extra_validation import check
+    check(p)
+    from project.objects_validation import check as check_objects
+    check_objects(p)
+    for mid, m in p['maps'].items():
+        for key in ('width', 'height', 'tile_size'):
+            if type(m[key]) is not int or m[key] < 1:
+                raise ValueError('Invalid map ' + mid)
+        if len(m['spawn']) != 2 or any((type(v) not in (int, float) or not math.isfinite(v) for v in m['spawn'])):
+            raise ValueError('Invalid spawn')
+        seen = set()
+        for e in m['events']:
+            if not e['id'] or e['id'] in seen:
+                raise ValueError('Duplicate event ID')
+            seen.add(e['id'])
+            if type(e['x']) is not int or type(e['y']) is not int or (not (0 <= e['x'] < m['width'] and 0 <= e['y'] < m['height'])):
+                raise ValueError('Event outside map')
+            ew = e.get('w', 1)
+            eh = e.get('h', 1)
+            ox = e.get('ox', 0)
+            oy = e.get('oy', 0)
+            if any((type(v) is not int for v in (ew, eh, ox, oy))) or ew < 1 or eh < 1 or ox < 0 or oy < 0 or ox >= ew or oy >= eh or (e['x'] - ox < 0) or (e['y'] - oy < 0) or (e['x'] - ox + ew > m['width']) or (e['y'] - oy + eh > m['height']):
+                raise ValueError('Invalid event size')
+            for pg in e['pages']:
+                check_condition(pg.get('condition', {}))
+                key = pg['profile']
+                if key != 'none':
+                    if key not in p['profiles']:
+                        raise ValueError('Missing profile: ' + key)
+                    spec = p['profiles'][key]
+                    count = spec['counts'][pg['direction']] if spec['kind'] == 'character' else spec['counts'][0]
+                    if type(pg['frame']) is not int or not 0 <= pg['frame'] < count:
+                        raise ValueError('Invalid frame')
+                if pg['direction'] not in range(4) or pg['trigger'] not in ('action', 'touch'):
+                    raise ValueError('Invalid page settings')
+                commands(pg['commands'])
+    return p
+
+
+===== FILE: editor/command_ui.py (31736 байт) =====
+import copy
+import time
+import tkinter as tk
+from tkinter import ttk, messagebox, filedialog, colorchooser
+from PIL import Image, ImageTk
+from engine.text import pages as make_pages
+from editor.modal import wait
+from editor.scroll_panel import ScrollPanel, fit_dialog
+from editor.conditions import Condition, options, get_key, label, var_options, var_label, item_options, item_label
+from engine.dialogue_style import check as check_style
+
+MAX_CHOICES = 10
+FIT_NAMES = {'auto': 'Авто (по пропорциям экрана)', 'fit': 'Вписать целиком', 'cover': 'Заполнить экран (края обрежутся)', 'stretch': 'Растянуть на весь экран'}
+POS_NAMES = {'bottom': 'Снизу', 'center': 'По центру', 'top': 'Сверху'}
+SIDE_NAMES = {'left': 'Слева', 'right': 'Справа'}
+TYPES = {'Общий переключатель': 'switch', 'Локальный переключатель': 'self_switch', 'Переменная (число)': 'variable', 'Дать предмет': 'give_item', 'Забрать предмет': 'take_item', 'Показать текст': 'text', 'Выбор (варианты ответа)': 'choice', 'Если / Иначе': 'if', 'Блок «Одновременно»': 'parallel', 'Перейти на локацию': 'transfer', 'Ожидание': 'wait', 'Проиграть звук': 'sound', 'Показать картинку': 'show_image', 'Показать видео': 'show_video', 'Скрыть картинку': 'hide_image', 'Скрыть героя': 'hide_hero', 'Показать героя': 'show_hero', 'Затемнить экран': 'fade_out', 'Осветлить экран / вспышка': 'fade_in', 'Сохранить игру': 'save_game', 'Одновременно (И)': 'and', 'Комментарий': 'comment', 'Разделитель': 'separator'}
+
+def edit(a, p, old=None):
+    c = copy.deepcopy(old) if old else dict(type=next(iter(TYPES.values())))
+    result = [None]
+    w = tk.Toplevel(a.window)
+    w.title('Команда')
+    fit_dialog(w, 620, 280)
+    footer = ttk.Frame(w, padding=8)
+    footer.pack(side='bottom', fill='x')
+    kind = tk.StringVar(value=next((k for k, v in TYPES.items() if v == c['type'])))
+    combo = ttk.Combobox(w, textvariable=kind, values=list(TYPES), state='readonly', width=40)
+    combo.pack(padx=10, pady=8)
+    scroll = ScrollPanel(w)
+    scroll.pack(side='left', fill='both', expand=True)
+    body = scroll.content
+    preview_frame = ttk.Frame(w, padding=8)
+    ttk.Label(preview_frame, text='Так будет выглядеть окно').pack(anchor='w')
+    preview_label = tk.Label(preview_frame)
+    preview_label.pack()
+    insert_var = tk.StringVar()
+    ttk.Label(preview_frame, text='Вставить значение переменной в текст:').pack(anchor='w', pady=(12, 2))
+    insert_box = ttk.Combobox(preview_frame, textvariable=insert_var, values=var_options(p)[1:], state='readonly', width=40)
+    insert_box.pack(anchor='w')
+
+    def insert_variable():
+        key = get_key(insert_var.get())
+        if key and extra[0] is not None:
+            extra[0].insert('insert', '{' + key + '}')
+            extra[0].focus_set()
+            refresh_preview()
+    ttk.Button(preview_frame, text='Вставить в текст', command=insert_variable).pack(anchor='w', pady=4)
+    ttk.Label(preview_frame, text='В игре {var_001} заменится текущим числом.', wraplength=420).pack(anchor='w')
+    traced = set()
+    values = {}
+    extra = [None]
+    rows = [dict(var=tk.StringVar(value=o.get('label', '')), commands=copy.deepcopy(o.get('commands', []))) for o in c.get('options', [])]
+    if not rows:
+        rows = [dict(var=tk.StringVar(value='Да'), commands=[]), dict(var=tk.StringVar(value='Нет'), commands=[])]
+    else_on = tk.BooleanVar(value=bool(c.get('has_else', bool(c.get('else')))))
+    cancel = dict(on=tk.BooleanVar(value=c.get('cancel') is not None), commands=copy.deepcopy(c.get('cancel') or []))
+
+    def field(row, key, text, value, choices=None):
+        ttk.Label(body, text=text).grid(row=row, column=0, sticky='w', pady=6)
+        var = tk.StringVar(value=str(value))
+        values[key] = var
+        widget = ttk.Combobox(body, textvariable=var, values=choices, state='readonly', width=44) if choices is not None else ttk.Entry(body, textvariable=var, width=44)
+        widget.grid(row=row, column=1, pady=6, sticky='w')
+        return widget
+
+    def face_fields(row):
+        faces = p.get('faces', {})
+        ref = c.get('face') or {}
+        current = faces.get(ref.get('id'))
+        field(row, 'face_id', 'Аватарка', current['name'] if current else 'Нет', ['Нет'] + [f['name'] for f in faces.values()])
+        names = [e['name'] for e in current['emotions']] if current else []
+        chosen = next((e['name'] for e in (current or {}).get('emotions', []) if e['id'] == ref.get('emotion')), names[0] if names else '')
+        emotion_widget = field(row + 1, 'face_emotion', 'Эмоция', chosen, names)
+        ttk.Label(body, text='Аватарки и эмоции создаются в меню Ресурсы → Аватарки и эмоции…').grid(row=row + 2, column=0, columnspan=3, sticky='w')
+
+        def update(*_):
+            face = next((f for f in faces.values() if f['name'] == values['face_id'].get()), None)
+            listing = [e['name'] for e in face['emotions']] if face else []
+            emotion_widget['values'] = listing
+            values['face_emotion'].set(listing[0] if listing else '')
+        values['face_id'].trace_add('write', update)
+
+    def read_face():
+        faces = p.get('faces', {})
+        name = values['face_id'].get()
+        fid, face = next(((k, f) for k, f in faces.items() if f['name'] == name), (None, None))
+        if face is None:
+            return None
+        eid = next((e['id'] for e in face['emotions'] if e['name'] == values['face_emotion'].get()), None)
+        if eid is None:
+            raise ValueError('Выберите эмоцию аватарки (добавьте её в Ресурсы → Аватарки и эмоции…)')
+        return dict(id=fid, emotion=eid)
+
+    def style_fields(row):
+        s = c.get('style', {})
+        ttk.Label(body, text='Окно этой реплики (пусто — как в настройках проекта)').grid(row=row, column=0, columnspan=3, sticky='w', pady=(12, 2))
+        field(row + 1, 'st_position', 'Положение окна', POS_NAMES.get(s.get('position'), 'Как в проекте'), ['Как в проекте'] + list(POS_NAMES.values()))
+        field(row + 2, 'st_face_side', 'Сторона аватарки', SIDE_NAMES.get(s.get('face_side'), 'Как в проекте'), ['Как в проекте'] + list(SIDE_NAMES.values()))
+        field(row + 3, 'st_text_color', 'Цвет текста, #rrggbb', s.get('text_color', ''))
+        field(row + 4, 'st_name_color', 'Цвет имени, #rrggbb', s.get('name_color', ''))
+        field(row + 5, 'st_speed', 'Печать, символов/с', s.get('speed', ''))
+        for shift_row, color_key in ((3, 'st_text_color'), (4, 'st_name_color')):
+            def choose_color(var=values[color_key]):
+                current = var.get().strip()
+                start = current if len(current) == 7 and current.startswith('#') else None
+                chosen = colorchooser.askcolor(color=start, parent=w)
+                if chosen and chosen[1]:
+                    var.set(chosen[1])
+            ttk.Button(body, text='Выбрать…', command=choose_color).grid(row=row + shift_row, column=2, padx=4)
+
+    def read_style():
+        style = {}
+        position = {name: key for key, name in POS_NAMES.items()}.get(values['st_position'].get())
+        if position:
+            style['position'] = position
+        side = {name: key for key, name in SIDE_NAMES.items()}.get(values['st_face_side'].get())
+        if side:
+            style['face_side'] = side
+        for key in ('text_color', 'name_color'):
+            text = values['st_' + key].get().strip()
+            if text:
+                style[key] = text
+        speed = values['st_speed'].get().strip()
+        if speed:
+            style['speed'] = int(speed)
+        check_style(style, True)
+        return style
+
+    def file_field(row, key, text, value, patterns):
+        ttk.Label(body, text=text).grid(row=row, column=0, sticky='w', pady=6)
+        var = tk.StringVar(value=str(value))
+        values[key] = var
+        ttk.Entry(body, textvariable=var, width=44).grid(row=row, column=1, pady=6, sticky='w')
+        def choose():
+            name = filedialog.askopenfilename(parent=w, filetypes=patterns)
+            if name:
+                var.set(name)
+        ttk.Button(body, text='Выбрать…', command=choose).grid(row=row, column=2, padx=4)
+
+    def draw_rows(holder, controls):
+        for child in holder.winfo_children():
+            child.destroy()
+        for child in controls.winfo_children():
+            child.destroy()
+        for i, row in enumerate(rows):
+            ttk.Entry(holder, textvariable=row['var'], width=44).grid(row=i, column=1, pady=3)
+            ttk.Button(holder, text='↑', width=3, command=lambda i=i: shift(i, -1, holder, controls)).grid(row=i, column=2, padx=2)
+            ttk.Button(holder, text='↓', width=3, command=lambda i=i: shift(i, 1, holder, controls)).grid(row=i, column=3, padx=2)
+            ttk.Button(holder, text='✕', width=3, command=lambda i=i: remove(i, holder, controls)).grid(row=i, column=4, padx=2)
+        add = ttk.Button(controls, text='Добавить вариант', command=lambda: add_row(holder, controls))
+        add.pack(side='left')
+        ttk.Label(controls, text='  (от 2 до ' + str(MAX_CHOICES) + ')').pack(side='left')
+        if len(rows) >= MAX_CHOICES:
+            add.state(['disabled'])
+        for row in rows:
+            if id(row['var']) not in traced:
+                traced.add(id(row['var']))
+                row['var'].trace_add('write', refresh_preview)
+        refresh_preview()
+
+    def shift(i, delta, holder, controls):
+        j = i + delta
+        if 0 <= j < len(rows):
+            rows[i], rows[j] = (rows[j], rows[i])
+            draw_rows(holder, controls)
+
+    def remove(i, holder, controls):
+        if len(rows) <= 2:
+            messagebox.showinfo('Выбор', 'Нужно минимум два варианта.', parent=w)
+            return
+        if rows[i]['commands'] and (not messagebox.askyesno('Выбор', 'У этого варианта есть команды. Удалить вариант вместе с ними?', parent=w)):
+            return
+        rows.pop(i)
+        draw_rows(holder, controls)
+
+    def add_row(holder, controls):
+        if len(rows) < MAX_CHOICES:
+            rows.append(dict(var=tk.StringVar(value=''), commands=[]))
+            draw_rows(holder, controls)
+
+    def pick_point():
+        from editor.point_picker import pick
+        try:
+            current = (int(values['tx'].get()), int(values['ty'].get()))
+        except ValueError:
+            current = None
+        got = pick(a, p, values['target'].get(), current)
+        if got:
+            values['tx'].set(got[0])
+            values['ty'].set(got[1])
+
+    def refresh_preview(*_):
+        try:
+            kind_now = TYPES[kind.get()]
+            if kind_now not in ('text', 'choice') or extra[0] is None:
+                return
+            style = read_style()
+            face = read_face()
+            listing = make_pages(a.root, p, values['name'].get(), extra[0].get('1.0', 'end-1c'), style or None, face)
+            image = Image.new('RGB', (480, 270), (52, 70, 92))
+            if listing:
+                choice = dict(labels=[r['var'].get() or '...' for r in rows], index=0) if kind_now == 'choice' else None
+                a.scene.dialogue(image, p, listing[0], choice)
+            photo = ImageTk.PhotoImage(image)
+            preview_label.configure(image=photo)
+            preview_label.image = photo
+        except Exception:
+            pass
+
+    def resize_for(t):
+        w.update_idletasks()
+        side = preview_frame.winfo_reqwidth() if t in ('text', 'choice') else 0
+        width = min(max(520, body.winfo_reqwidth() + side + 50), max(400, w.winfo_screenwidth() - 100))
+        height = min(max(260, body.winfo_reqheight() + combo.winfo_reqheight() + footer.winfo_reqheight() + 75), max(260, w.winfo_screenheight() - 160))
+        w.minsize(min(520, width), min(260, height))
+        w.geometry(f'{width}x{height}')
+
+    def toggle_else():
+        if not else_on.get() and c.get('else'):
+            if not messagebox.askyesno('Команда', 'В ветке «ИНАЧЕ» есть команды. Убрать ветку вместе с ними?', parent=w):
+                else_on.set(True)
+
+    def rebuild(*_):
+        for child in body.winfo_children():
+            child.destroy()
+        values.clear()
+        extra[0] = None
+        scroll.canvas.yview_moveto(0)
+        t = TYPES[kind.get()]
+        if t in ('text', 'comment'):
+            if t == 'text':
+                field(0, 'name', 'Имя', c.get('name', ''))
+            ttk.Label(body, text='Текст' if t == 'text' else 'Заметка').grid(row=1, column=0, sticky='nw', pady=6, padx=(0, 8))
+            text = tk.Text(body, width=56, height=14, wrap='word', font=('Segoe UI', 11))
+            text.grid(row=1, column=1, columnspan=2, pady=6, sticky='w')
+            text.insert('1.0', c.get('text', ''))
+            extra[0] = text
+            if t == 'text':
+                face_fields(2)
+                style_fields(5)
+            else:
+                ttk.Label(body, text='Заметка для автора: в игре не показывается и ничего не делает. Нужна, чтобы подписать кусок события (например, «Здесь начинается квест»).', wraplength=520, justify='left').grid(row=2, column=0, columnspan=3, sticky='w', pady=6)
+        elif t == 'choice':
+            field(0, 'name', 'Имя', c.get('name', ''))
+            ttk.Label(body, text='Вопрос или реплика').grid(row=1, column=0, sticky='nw', pady=6, padx=(0, 8))
+            text = tk.Text(body, width=56, height=7, wrap='word', font=('Segoe UI', 11))
+            text.grid(row=1, column=1, columnspan=2, pady=6, sticky='w')
+            text.insert('1.0', c.get('text', ''))
+            extra[0] = text
+            ttk.Label(body, text='Варианты ответа').grid(row=3, column=0, sticky='nw', pady=6, padx=(0, 8))
+            holder = ttk.Frame(body)
+            holder.grid(row=3, column=1, sticky='w', pady=2)
+            controls = ttk.Frame(body)
+            controls.grid(row=4, column=1, sticky='w', pady=6)
+            draw_rows(holder, controls)
+            ttk.Checkbutton(body, text='Можно отменить (Escape)', variable=cancel['on']).grid(row=5, column=0, columnspan=3, sticky='w', pady=4)
+            ttk.Label(body, text='Команды каждого варианта добавляются в списке команд под самим выбором: выберите строку «ВАРИАНТ …» и нажмите «Добавить». Чтобы запомнить выбор, включите в варианте локальный или общий переключатель.', wraplength=520, justify='left').grid(row=6, column=0, columnspan=3, sticky='w', pady=6)
+            face_fields(7)
+            style_fields(10)
+        elif t == 'separator':
+            ttk.Label(body, text='Визуальная разделительная строка. Ничего не выполняет.').pack(pady=12)
+        elif t in ('switch', 'self_switch'):
+            choices = options(p)[1:] if t == 'switch' else ['A', 'B', 'C', 'D']
+            value = label(p, c.get('flag', '')) if t == 'switch' else c.get('flag', 'A')
+            field(0, 'flag', 'Переключатель', value if value in choices else choices[0] if choices else '', choices)
+            field(1, 'operation', 'Действие', {'on': 'Включить', 'off': 'Выключить', 'toggle': 'Переключить'}.get(c.get('operation'), 'Включить'), ['Включить', 'Выключить', 'Переключить'])
+        elif t == 'variable':
+            choices = var_options(p)[1:]
+            value = var_label(p, c.get('var', ''))
+            field(0, 'var', 'Переменная', value if value in choices else choices[0] if choices else '', choices)
+            field(1, 'operation', 'Действие', {'set': 'Установить', 'add': 'Прибавить', 'sub': 'Вычесть'}.get(c.get('operation'), 'Установить'), ['Установить', 'Прибавить', 'Вычесть'])
+            field(2, 'amount', 'Число', c.get('value', 0))
+            ttk.Label(body, text='Переменные создаются в меню Сцена → Переменные…').grid(row=3, column=0, columnspan=2, sticky='w', pady=8)
+        elif t in ('give_item', 'take_item'):
+            choices = item_options(p)[1:]
+            current = item_label(p, c.get('item', ''))
+            field(0, 'item', 'Предмет', current if current in choices else choices[0] if choices else '', choices)
+            field(1, 'count', 'Количество', c.get('count', 1))
+            ttk.Label(body, text='Предметы создаются в меню Ресурсы → Предметы…').grid(row=2, column=0, columnspan=2, sticky='w', pady=8)
+        elif t == 'transfer':
+            field(0, 'target', 'Карта', c.get('target', a.world.map_id), list(p['maps']))
+            field(1, 'tx', 'Клетка X', c.get('tx', 1))
+            field(2, 'ty', 'Клетка Y', c.get('ty', 1))
+            field(3, 'direction', 'Направление 0↓1←2→3↑', c.get('direction', 0), ['0', '1', '2', '3'])
+            field(4, 'fade', 'Переход', 'Затемнение' if c.get('fade', True) else 'Без эффекта', ['Затемнение', 'Без эффекта'])
+            ttk.Button(body, text='Выбрать точку на карте…', command=pick_point).grid(row=5, column=1, sticky='w', pady=6)
+        elif t == 'sound':
+            file_field(0, 'file', 'Файл WAV', c.get('file', ''), [('WAV-звук', '*.wav')])
+            field(1, 'volume', 'Громкость 0–100', c.get('volume', 100))
+        elif t == 'show_image':
+            file_field(0, 'file', 'Картинка или GIF', c.get('file', ''), [('Картинка или GIF', '*.png *.jpg *.jpeg *.gif')])
+            field(1, 'transition', 'Появление', 'Плавно' if c.get('transition', 'fade') == 'fade' else 'Сразу', ['Плавно', 'Сразу'])
+            field(2, 'duration', 'Длительность перехода, сек', c.get('duration', 0.5))
+            field(3, 'fit', 'Размещение', FIT_NAMES.get(c.get('fit', 'auto'), FIT_NAMES['auto']), list(FIT_NAMES.values()))
+            ttk.Label(body, text='Авто: если пропорции картинки близки к экрану, она заполняет его (края чуть обрезаются), иначе вписывается целиком.', wraplength=520, justify='left').grid(row=4, column=0, columnspan=3, sticky='w', pady=6)
+        elif t == 'show_video':
+            file_field(0, 'file', 'Видео MP4/WebM', c.get('file', ''), [('Видео', '*.mp4 *.webm *.avi')])
+            field(1, 'transition', 'Появление', 'Плавно' if c.get('transition', 'fade') == 'fade' else 'Сразу', ['Плавно', 'Сразу'])
+            field(2, 'duration', 'Длительность перехода, сек', c.get('duration', 0.5))
+            field(3, 'fit', 'Размещение', FIT_NAMES.get(c.get('fit', 'auto'), FIT_NAMES['auto']), list(FIT_NAMES.values()))
+            ttk.Label(body, text='Авто: если пропорции видео близки к экрану, оно заполняет его (края чуть обрезаются), иначе вписывается целиком.', wraplength=520, justify='left').grid(row=4, column=0, columnspan=3, sticky='w', pady=6)
+        elif t == 'hide_image':
+            ttk.Label(body, text='Убирает последнюю показанную картинку или видео.').pack(pady=12)
+        elif t in ('hide_hero', 'show_hero'):
+            field(0, 'seconds', 'Длительность, сек (0 — мгновенно)', c.get('seconds', 1.0))
+            ttk.Label(body, text='Герой плавно исчезнет за указанное время и перестанет двигаться.' if t == 'hide_hero' else 'Герой плавно появится за указанное время.', wraplength=500).grid(row=1, column=0, columnspan=2, sticky='w', pady=8)
+        elif t == 'save_game':
+            field(0, 'mode', 'Как сохранять', 'Сразу в слот' if c.get('mode') == 'auto' else 'Окно выбора слота', ['Окно выбора слота', 'Сразу в слот'])
+            field(1, 'slot', 'Слот для «Сразу в слот» (1–30)', c.get('slot', 1))
+            ttk.Label(body, text='Игра ставится на паузу: откроется окно выбора слота или сохранение пройдёт тихо. После этого событие продолжится. После загрузки событие заново не запускается, поэтому ставьте сохранение в конце события. Для работы нужно включить меню игры.', wraplength=520, justify='left').grid(row=2, column=0, columnspan=3, sticky='w', pady=8)
+        elif t == 'wait':
+            field(0, 'seconds', 'Длительность, сек', c.get('seconds', 1.0))
+            ttk.Label(body, text='Пауза перед следующей командой. Например: «Скрыть героя» → «Ожидание 1 с» → «Показать героя».', wraplength=500).grid(row=1, column=0, columnspan=2, sticky='w', pady=8)
+        elif t in ('fade_out', 'fade_in'):
+            field(0, 'seconds', 'Длительность, сек (0 — мгновенно)', c.get('seconds', 0.5))
+            ttk.Label(body, text='Затемнение держится, пока вы не добавите «Осветлить экран / вспышка» или не закончится событие.' if t == 'fade_out' else 'Если экран уже затемнён — плавно возвращает картинку. Если нет — делает белую вспышку.', wraplength=500).grid(row=1, column=0, columnspan=2, sticky='w', pady=8)
+        elif t == 'parallel':
+            ttk.Label(body, text='Блок «Одновременно» запускает все команды внутри разом, не нужно ставить «И» между ними.\n\nПосле «ОК» выберите строку «ВНУТРИ БЛОКА…» в списке команд и добавляйте команды как обычно. Можно класть: текст или выбор (только один), звук, картинку, видео, скрыть/показать героя, затемнение, переключатели и переменные.\n\nПереключатели и переменные меняются сразу, остальное начинается одновременно.', wraplength=520, justify='left').pack(pady=12)
+        elif t == 'and':
+            ttk.Label(body, text='«Одновременно (И)» связывает команду НАД ней с командой ПОД ней: они выполняются в один момент.\n\nПримеры:\nПоказать текст → И → Показать картинку\nПоказать картинку → И → Показать текст\nПоказать текст → И → Проиграть звук\nЗатемнить экран → И → Скрыть героя\nОсветлить экран → И → Показать героя\n\nКартинка, показанная вместе с текстом, остаётся на следующих репликах до команды «Скрыть картинку» или до конца события.', wraplength=560, justify='left').pack(pady=12)
+        else:
+            cond = Condition(body, p, c.get('condition', {}))
+            cond.frame.pack(fill='x')
+            extra[0] = cond
+            ttk.Checkbutton(body, text='Добавить ветку «ИНАЧЕ» (если условие не выполнено)', variable=else_on, command=toggle_else).pack(anchor='w', pady=(10, 4))
+            ttk.Label(body, text='Без ветки «ИНАЧЕ» при невыполненном условии ничего не произойдёт.', wraplength=440, justify='left').pack(anchor='w')
+        if t in ('text', 'choice'):
+            preview_frame.pack(side='right', anchor='n')
+            for var in values.values():
+                var.trace_add('write', refresh_preview)
+            if extra[0] is not None:
+                extra[0].bind('<KeyRelease>', refresh_preview)
+            refresh_preview()
+        else:
+            preview_frame.pack_forget()
+        resize_for(t)
+    kind.trace_add('write', rebuild)
+    rebuild()
+
+    def save():
+        try:
+            t = TYPES[kind.get()]
+            n = dict(type=t)
+            if t in ('text', 'comment'):
+                n.update(text=extra[0].get('1.0', 'end-1c'))
+                if t == 'text':
+                    n['name'] = values['name'].get()
+                    face = read_face()
+                    if face:
+                        n['face'] = face
+                    style = read_style()
+                    if style:
+                        n['style'] = style
+            elif t == 'choice':
+                labels = [row['var'].get().strip() for row in rows]
+                if not 2 <= len(labels) <= MAX_CHOICES:
+                    raise ValueError('Нужно от 2 до ' + str(MAX_CHOICES) + ' вариантов')
+                if any((not text for text in labels)):
+                    raise ValueError('Заполните названия всех вариантов')
+                if any((len(text) > 60 for text in labels)):
+                    raise ValueError('Название варианта длиннее 60 символов')
+                n.update(name=values['name'].get(), text=extra[0].get('1.0', 'end-1c'), options=[dict(label=text, commands=row['commands']) for text, row in zip(labels, rows)])
+                if cancel['on'].get():
+                    n['cancel'] = cancel['commands']
+                face = read_face()
+                if face:
+                    n['face'] = face
+                style = read_style()
+                if style:
+                    n['style'] = style
+            elif t == 'separator':
+                pass
+            elif t in ('switch', 'self_switch'):
+                flag = get_key(values['flag'].get()) if t == 'switch' else values['flag'].get()
+                if not flag:
+                    raise ValueError('Сначала создайте переключатель кнопкой в редакторе события')
+                n.update(flag=flag, operation={'Включить': 'on', 'Выключить': 'off', 'Переключить': 'toggle'}[values['operation'].get()])
+            elif t == 'variable':
+                key = get_key(values['var'].get())
+                if not key:
+                    raise ValueError('Сначала создайте переменную: Сцена → Переменные…')
+                n.update(var=key, operation={'Установить': 'set', 'Прибавить': 'add', 'Вычесть': 'sub'}[values['operation'].get()], value=int(values['amount'].get().strip()))
+            elif t in ('give_item', 'take_item'):
+                key = get_key(values['item'].get())
+                if not key:
+                    raise ValueError('Сначала создайте предмет: Ресурсы → Предметы…')
+                count = int(values['count'].get().strip())
+                if not 1 <= count <= 999:
+                    raise ValueError('Количество должно быть от 1 до 999')
+                n.update(item=key, count=count)
+            elif t == 'transfer':
+                n.update(target=values['target'].get(), tx=int(values['tx'].get()), ty=int(values['ty'].get()), direction=int(values['direction'].get()))
+                n['fade'] = values['fade'].get() == 'Затемнение'
+                m = p['maps'][n['target']]
+                if not (0 <= n['tx'] < m['width'] and 0 <= n['ty'] < m['height']):
+                    raise ValueError('Точка вне карты')
+            elif t == 'sound':
+                file = values['file'].get().strip()
+                if not file:
+                    raise ValueError('Выберите WAV-файл')
+                volume = int(values['volume'].get())
+                if not 0 <= volume <= 100:
+                    raise ValueError('Громкость должна быть от 0 до 100')
+                n.update(file=file, volume=volume)
+            elif t in ('show_image', 'show_video'):
+                file = values['file'].get().strip()
+                if not file:
+                    raise ValueError('Выберите файл')
+                duration = float(values['duration'].get())
+                if not 0.05 <= duration <= 5:
+                    raise ValueError('Длительность перехода должна быть от 0,05 до 5 секунд')
+                n.update(file=file, transition='fade' if values['transition'].get() == 'Плавно' else 'none', duration=duration, fit=next((k for k, v in FIT_NAMES.items() if v == values['fit'].get()), 'auto'))
+            elif t == 'save_game':
+                slot = int(values['slot'].get())
+                if not 1 <= slot <= 30:
+                    raise ValueError('Слот должен быть от 1 до 30')
+                n.update(mode='auto' if values['mode'].get() == 'Сразу в слот' else 'window', slot=slot)
+            elif t in ('hide_hero', 'show_hero', 'wait', 'fade_out', 'fade_in'):
+                seconds = float(values['seconds'].get().replace(',', '.'))
+                if not 0 <= seconds <= 10:
+                    raise ValueError('Длительность должна быть от 0 до 10 секунд')
+                n['seconds'] = seconds
+            elif t == 'parallel':
+                n['commands'] = copy.deepcopy(c.get('commands', []))
+            elif t in ('hide_image', 'and'):
+                pass
+            else:
+                n.update(condition=extra[0].get(), then=copy.deepcopy(c.get('then', [])), has_else=bool(else_on.get()), **{'else': copy.deepcopy(c.get('else', [])) if else_on.get() else []})
+            result[0] = n
+            w.destroy()
+        except Exception as exc:
+            messagebox.showerror('Команда', str(exc), parent=w)
+    ttk.Button(footer, text='ОК', command=save).pack(side='left')
+    ttk.Button(footer, text='Отмена', command=w.destroy).pack(side='right')
+    wait(a, w)
+    return result[0]
+
+
+===== FILE: editor/command_tree.py (14180 байт) =====
+import copy
+import tkinter as tk
+from tkinter import ttk, font as tkfont, messagebox
+from editor.command_ui import edit, MAX_CHOICES
+from editor.command_view_model import build_rows, max_depth
+_KEEP = object()
+PARALLEL_OK = ('sound', 'show_image', 'show_video', 'hide_image', 'text', 'choice', 'hide_hero', 'show_hero', 'fade_out', 'fade_in', 'switch', 'self_switch', 'variable', 'comment', 'separator')
+BLANK_TEXT = '◆   (двойной щелчок — добавить команду)'
+
+class CommandTree:
+
+    def __init__(self, parent, a, p):
+        self.a = a
+        self.p = p
+        self.items = []
+        self.lookup = {}
+        self.records = {}
+        self.pending = None
+        self.last_width = 0
+        self.frame = ttk.Frame(parent)
+        bar = ttk.Frame(self.frame)
+        bar.pack(side='bottom', fill='x', pady=3)
+        buttons = [('Добавить', self.add), ('Изменить', self.change), ('Копировать', self.copy), ('Вырезать', self.cut), ('Вставить', self.paste), ('Удалить', self.delete), ('Выше', lambda: self.move(-1)), ('Ниже', lambda: self.move(1))]
+        for column in range(4):
+            bar.columnconfigure(column, weight=1, uniform='commands')
+        for number, (text, fn) in enumerate(buttons):
+            ttk.Button(bar, text=text, command=fn).grid(row=number // 4, column=number % 4, sticky='ew', padx=3, pady=2)
+        area = ttk.Frame(self.frame)
+        area.pack(fill='both', expand=True)
+        self.font = tkfont.Font(root=self.frame, font=('Segoe UI', 10))
+        self.bold = tkfont.Font(root=self.frame, font=('Segoe UI', 10, 'bold'))
+        ttk.Style(self.frame).configure('Commands.Treeview', rowheight=max(34, self.font.metrics('linespace') + 10), font=self.font)
+        self.tree = ttk.Treeview(area, show='tree', selectmode='browse', style='Commands.Treeview')
+        self.tree.column('#0', width=260, minwidth=120, stretch=False)
+        xbar = ttk.Scrollbar(area, orient='horizontal', command=self.tree.xview)
+        xbar.pack(side='bottom', fill='x')
+        ybar = ttk.Scrollbar(area, orient='vertical', command=self.tree.yview)
+        ybar.pack(side='right', fill='y')
+        self.tree.configure(xscrollcommand=xbar.set, yscrollcommand=ybar.set)
+        self.tree.pack(fill='both', expand=True)
+        for tag, opts in [('even', dict(background='#f1f4f8')), ('odd', dict(background='#ffffff')), ('branch', dict(background='#dce8f5', foreground='#193755')), ('note', dict(foreground='#657450')), ('and', dict(background='#ffcf8a', foreground='#5a2d00')), ('linked', dict(background='#fff0d2', foreground='#3a2a10')), ('blank', dict(foreground='#8a94a3')), ('comment', dict(background='#ffe14d', foreground='#3d2b00', font=self.bold))]:
+            self.tree.tag_configure(tag, **opts)
+        self.menu = tk.Menu(self.tree, tearoff=False)
+        for title, fn in [('Вставить команду…  (Enter)', self.add), ('Изменить', self.change), (None, None), ('Вырезать  (Ctrl+X)', self.cut), ('Копировать  (Ctrl+C)', self.copy), ('Вставить  (Ctrl+V)', self.paste), (None, None), ('Удалить  (Delete)', self.delete)]:
+            if title is None:
+                self.menu.add_separator()
+            else:
+                self.menu.add_command(label=title, command=fn)
+        self.tree.bind('<Button-1>', self.click, add='+')
+        self.tree.bind('<Double-1>', self.double_click)
+        self.tree.bind('<Button-3>', self.popup)
+        self.tree.bind('<Return>', lambda e: self.add())
+        self.tree.bind('<Delete>', lambda e: self.delete())
+        self.tree.bind('<Control-KeyPress>', self.control_key)
+        self.tree.bind('<Configure>', self.resize)
+        self.frame.bind('<Destroy>', self.destroy, add='+')
+
+    def destroy(self, event):
+        if event.widget is self.frame and self.pending is not None:
+            try:
+                self.frame.after_cancel(self.pending)
+            except Exception:
+                pass
+            self.pending = None
+
+    def resize(self, event):
+        if abs(event.width - self.last_width) < 2:
+            return
+        self.last_width = event.width
+        if self.pending is not None:
+            self.frame.after_cancel(self.pending)
+        self.pending = self.frame.after(80, self.reflow)
+
+    def reflow(self):
+        self.pending = None
+        if self.frame.winfo_exists():
+            self.refresh()
+
+    def set(self, items):
+        self.items = items
+        self.refresh(focus=None, keep_scroll=False)
+
+    def refresh(self, focus=_KEEP, keep_scroll=True, blank=None):
+        selected = self.tree.selection()
+        previous = self.records.get(selected[0]) if selected else None
+        if focus is _KEEP:
+            if previous and previous.get('blank'):
+                blank, focus = previous['items'], None
+            else:
+                focus = previous['items'] if previous and previous['branch'] else previous['command'] if previous else None
+        explicit = focus is not None or blank is not None
+        opened = {key: bool(self.tree.tk.getboolean(self.tree.item(key, 'open'))) for key in self.records if self.tree.exists(key)}
+        scroll = self.tree.yview()[0] if keep_scroll else 0
+        width = max(120 + 20 * max_depth(self.items), self.tree.winfo_width() - 4)
+        self.tree.column('#0', width=width, stretch=False)
+        rows = build_rows(self.items, self.p, width, self.font.measure)
+        self.tree.delete(*self.tree.get_children())
+        self.lookup = {}
+        self.records = {}
+        restore = None
+        top_blank = None
+        lists = [(self.items, '')]
+        for row in rows:
+            key = row['key']
+            self.tree.insert(row['parent'], 'end', iid=key, text=row['text'], open=opened.get(key, True), tags=('comment' if row['command'] is not None and row['command']['type'] == 'comment' else 'and' if row['command'] is not None and row['command']['type'] == 'parallel' else row['tag'],))
+            self.lookup[key] = (row['items'], row['index'], row['branch'])
+            self.records[key] = row
+            if row['branch']:
+                lists.append((row['items'], key))
+            if restore is None and focus is not None and (row['branch'] and row['items'] is focus or (not row['branch'] and row['command'] is focus)):
+                restore = key
+        for items, parent in lists:
+            key = 'b' + parent
+            self.tree.insert(parent, 'end', iid=key, text=BLANK_TEXT, open=False, tags=('blank',))
+            self.lookup[key] = (items, len(items), False)
+            self.records[key] = dict(key=key, parent=parent, items=items, index=len(items), branch=False, command=None, tag='blank', owner=key, blank=True)
+            if not parent:
+                top_blank = key
+            if restore is None and blank is not None and items is blank:
+                restore = key
+        found = restore is not None
+        if restore is None:
+            restore = top_blank
+        if restore:
+            self.tree.selection_set(restore)
+            self.tree.focus(restore)
+        self.tree.yview_moveto(scroll)
+        if restore and explicit and found:
+            self.tree.see(restore)
+        if hasattr(self.a, 'theme'):
+            self.a.theme.apply_window(self.frame)
+
+    def selected(self):
+        return self.lookup.get(self.tree.selection()[0]) if self.tree.selection() else None
+
+    def spot(self):
+        selection = self.selected()
+        if selection is None:
+            return self.items, len(self.items)
+        items, i, branch = selection
+        return items, (len(items) if branch else i)
+
+    def settle(self, items, index):
+        if index < len(items):
+            self.refresh(focus=items[index])
+        else:
+            self.refresh(focus=None, blank=items)
+
+    def all_commands(self):
+        stack = [self.items]
+        while stack:
+            listing = stack.pop()
+            for c in listing:
+                yield c
+                if c['type'] == 'choice':
+                    for option in c['options']:
+                        stack.append(option['commands'])
+                    if c.get('cancel') is not None:
+                        stack.append(c['cancel'])
+                elif c['type'] == 'if':
+                    stack.append(c['then'])
+                    stack.append(c['else'])
+                elif c['type'] == 'parallel':
+                    stack.append(c['commands'])
+
+    def find_option(self, branch_items):
+        for c in self.all_commands():
+            if c['type'] == 'choice':
+                for k, option in enumerate(c['options']):
+                    if option['commands'] is branch_items:
+                        return c, k
+        return None
+
+    def block_error(self, items, new, skip=None):
+        if not any((c['type'] == 'parallel' and c['commands'] is items for c in self.all_commands())):
+            return None
+        if any((c['type'] not in PARALLEL_OK for c in new)):
+            return 'В блок «Одновременно» нельзя класть «Если», «Ожидание», «Переход», другой блок и «И». Можно: текст или выбор, звук, картинку, видео, героя, затемнение, переключатели, переменные.'
+        kinds = [x['type'] for k, x in enumerate(items) if k != skip] + [c['type'] for c in new]
+        if sum((1 for k in kinds if k in ('text', 'choice'))) > 1:
+            return 'В блоке «Одновременно» может быть только один текст или выбор.'
+        return None
+
+    def refuse(self, message):
+        messagebox.showinfo('Блок «Одновременно»', message, parent=self.frame.winfo_toplevel())
+
+    def click(self, event):
+        row = self.tree.identify_row(event.y)
+        if not row:
+            self.refresh(focus=None)
+            self.tree.focus_set()
+            return 'break'
+        return None
+
+    def double_click(self, event):
+        if self.tree.identify_row(event.y):
+            self.change()
+        else:
+            self.add()
+        return 'break'
+
+    def popup(self, event):
+        row = self.tree.identify_row(event.y)
+        if row in self.records:
+            self.tree.selection_set(row)
+            self.tree.focus(row)
+        self.tree.focus_set()
+        try:
+            self.menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            self.menu.grab_release()
+        return 'break'
+
+    def control_key(self, e):
+        action = {67: self.copy, 86: self.paste, 88: self.cut}.get(e.keycode)
+        if action:
+            action()
+            return 'break'
+        return None
+
+    def add(self):
+        items, position = self.spot()
+        c = edit(self.a, self.p)
+        if c:
+            error = self.block_error(items, [c])
+            if error:
+                self.refuse(error)
+                return
+            items.insert(position, c)
+            self.settle(items, position + 1)
+
+    def change(self):
+        selected = self.selected()
+        if not selected or selected[2]:
+            return
+        items, i, _ = selected
+        if i >= len(items):
+            self.add()
+            return
+        c = edit(self.a, self.p, items[i])
+        if c:
+            error = self.block_error(items, [c], skip=i)
+            if error:
+                self.refuse(error)
+                return
+            items[i] = c
+            self.refresh(focus=c)
+
+    def copy(self):
+        selected = self.selected()
+        if not selected:
+            return
+        items, i, branch = selected
+        if branch:
+            found = self.find_option(items)
+            if found:
+                c, k = found
+                self.a.command_clip = dict(kind='variant', option=copy.deepcopy(c['options'][k]))
+            else:
+                self.a.command_clip = dict(kind='commands', items=copy.deepcopy(items))
+        elif i < len(items):
+            self.a.command_clip = dict(kind='commands', items=[copy.deepcopy(items[i])])
+
+    def cut(self):
+        selected = self.selected()
+        if selected and (not selected[2]) and selected[1] < len(selected[0]):
+            self.copy()
+            self.delete()
+
+    def paste(self):
+        clip = getattr(self.a, 'command_clip', None)
+        if not isinstance(clip, dict):
+            return
+        if clip.get('kind') == 'variant':
+            selected = self.selected()
+            found = self.find_option(selected[0]) if selected and selected[2] else None
+            if found is None:
+                messagebox.showinfo('Вставка', 'Вариант ответа вставляется после выбранной строки «ВАРИАНТ …».', parent=self.frame.winfo_toplevel())
+                return
+            c, k = found
+            if len(c['options']) >= MAX_CHOICES:
+                messagebox.showinfo('Вставка', 'В выборе может быть не больше ' + str(MAX_CHOICES) + ' вариантов.', parent=self.frame.winfo_toplevel())
+                return
+            c['options'].insert(k + 1, copy.deepcopy(clip['option']))
+            self.refresh(focus=c)
+            return
+        new = copy.deepcopy(clip.get('items') or [])
+        if not new:
+            return
+        items, position = self.spot()
+        error = self.block_error(items, new)
+        if error:
+            self.refuse(error)
+            return
+        items[position:position] = new
+        self.settle(items, position + len(new))
+
+    def delete(self):
+        selected = self.selected()
+        if selected and (not selected[2]) and selected[1] < len(selected[0]):
+            items, i, _ = selected
+            items.pop(i)
+            self.settle(items, i)
+
+    def move(self, delta):
+        selected = self.selected()
+        if selected and (not selected[2]):
+            items, i, _ = selected
+            if i < len(items) and 0 <= i + delta < len(items):
+                c = items[i]
+                items[i], items[i + delta] = (items[i + delta], items[i])
+                self.refresh(focus=c)
+
+
+===== FILE: editor/command_view_model.py (8334 байт) =====
+BRANCHING = ('if', 'choice', 'parallel')
+OPS = {'==': '=', '!=': '≠', '>': '>', '>=': '≥', '<': '<', '<=': '≤'}
+
+def wrap_text(text, width, measure):
+    width = max(1, width)
+    result = []
+    for paragraph in str(text).replace('\r\n', '\n').replace('\r', '\n').split('\n'):
+        line = ''
+        for word in paragraph.split():
+            joined = line + ' ' + word if line else word
+            if measure(joined) <= width:
+                line = joined
+                continue
+            if line:
+                result.append(line)
+                line = ''
+            for ch in word:
+                if line and measure(line + ch) > width:
+                    result.append(line)
+                    line = ''
+                line += ch
+        result.append(line)
+    return result or ['']
+
+def branches(c):
+    if c['type'] == 'parallel':
+        return [('inside', 'ВНУТРИ БЛОКА — всё запускается одновременно', c['commands'])]
+    if c['type'] == 'if':
+        result = [('then', 'ТО — условие выполнено', c['then'])]
+        if c.get('has_else', bool(c['else'])):
+            result.append(('else', 'ИНАЧЕ — условие не выполнено', c['else']))
+        return result
+    result = [('o' + str(i), 'ВАРИАНТ ' + str(i + 1) + ': ' + o['label'], o['commands']) for i, o in enumerate(c['options'])]
+    if c.get('cancel') is not None:
+        result.append(('cancel', 'ОТМЕНА (Escape)', c['cancel']))
+    return result
+
+def seconds_text(c):
+    value = c.get('seconds', 0.5)
+    return 'мгновенно' if value == 0 else str(value).replace('.', ',') + ' с'
+
+def describe(c, p):
+
+    def switch(key):
+        return key + ' — ' + p['switches'].get(key, key)
+
+    def variable(key):
+        return key + ' — ' + p.get('variables', {}).get(key, key)
+
+    def item(key):
+        return key + ' — ' + p.get('items', {}).get(key, {}).get('name', key)
+    kind = c['type']
+    if kind == 'text':
+        return 'Показать текст: ' + c.get('name', '') + ' — ' + c.get('text', '')
+    if kind == 'comment':
+        return 'Комментарий: ' + c.get('text', '')
+    if kind == 'separator':
+        return '────────────────────'
+    if kind == 'wait':
+        return 'Ожидание: ' + seconds_text(c)
+    if kind in ('switch', 'self_switch'):
+        return ('Общий: ' + switch(c['flag']) if kind == 'switch' else 'Локальный: ' + c['flag']) + ' → ' + {'on': 'ВКЛ', 'off': 'ВЫКЛ', 'toggle': 'переключить'}[c['operation']]
+    if kind == 'variable':
+        return 'Переменная: ' + variable(c['var']) + ' ' + {'set': '=', 'add': '+=', 'sub': '-='}[c['operation']] + ' ' + str(c.get('value', 0))
+    if kind == 'transfer':
+        return f'Переход: {c["target"]} ({c["tx"]}, {c["ty"]})'
+    if kind == 'sound':
+        return 'Проиграть звук: ' + c.get('file', '')
+    if kind == 'show_image':
+        return 'Показать картинку/GIF: ' + c.get('file', '')
+    if kind == 'show_video':
+        return 'Показать видео: ' + c.get('file', '')
+    if kind == 'hide_image':
+        return 'Скрыть картинку или видео'
+    if kind == 'hide_hero':
+        return 'Скрыть героя'
+    if kind == 'show_hero':
+        return 'Показать героя'
+    if kind == 'fade_out':
+        return 'Затемнить экран: ' + seconds_text(c)
+    if kind == 'fade_in':
+        return 'Осветлить экран / вспышка: ' + seconds_text(c)
+    if kind == 'save_game':
+        return 'Сохранить игру: ' + ('сразу в слот ' + str(c.get('slot', 1)) if c.get('mode') == 'auto' else 'окно выбора слота')
+    if kind in ('give_item', 'take_item'):
+        return ('Дать предмет: ' if kind == 'give_item' else 'Забрать предмет: ') + item(c['item']) + ' × ' + str(c.get('count', 1))
+    if kind == 'and':
+        return 'Одновременно (И)'
+    if kind == 'parallel':
+        return 'Блок «Одновременно»: ' + str(len(c['commands'])) + ' шт.'
+    if kind == 'choice':
+        labels = ' | '.join((o['label'] for o in c['options']))
+        head = c.get('name', '') + ' — ' if c.get('name') else ''
+        return 'Выбор: ' + head + c.get('text', '') + ' [' + labels + ']' + (' (Escape — отмена)' if c.get('cancel') is not None else '')
+    condition = c['condition']
+    parts = []
+    if condition.get('switch'):
+        parts.append(switch(condition['switch']) + (' = ВКЛ' if condition.get('value', True) else ' = ВЫКЛ'))
+    if condition.get('self'):
+        parts.append('Локальный ' + condition['self'] + (' = ВКЛ' if condition.get('self_value', True) else ' = ВЫКЛ'))
+    if condition.get('var'):
+        parts.append(variable(condition['var']) + ' ' + OPS.get(condition.get('op', '>='), '≥') + ' ' + str(condition.get('var_value', 0)))
+    if condition.get('item'):
+        parts.append('Предмет ' + item(condition['item']) + ' ' + OPS.get(condition.get('item_op', '>='), '≥') + ' ' + str(condition.get('item_value', 1)))
+    return 'Если ' + (' и '.join(parts) or 'всегда')
+
+def short(c, p):
+    return describe(c, p).split(':')[0]
+
+def and_label(commands, i, p):
+    before = short(commands[i - 1], p) if i > 0 else '— нет команды'
+    after = short(commands[i + 1], p) if i + 1 < len(commands) else '— НЕТ СЛЕДУЮЩЕЙ КОМАНДЫ'
+    return 'ОДНОВРЕМЕННО (И): [' + before + '] + [' + after + ']'
+
+def bracket_roles(commands):
+    roles = {}
+    count = len(commands)
+    groups = []
+    for j, c in enumerate(commands):
+        if c['type'] != 'and':
+            continue
+        if groups and groups[-1][-1] + 2 == j:
+            groups[-1].append(j)
+        else:
+            groups.append([j])
+    for group in groups:
+        start = max(0, group[0] - 1)
+        end = min(count - 1, group[-1] + 1)
+        for k in range(start, end + 1):
+            roles[k] = '┌─ ' if k == start else '└─ ' if k == end else '├─ '
+    return roles
+
+def build_rows(items, p, width, measure):
+    rows = []
+
+    def fill(parent, commands, path, depth):
+        roles = bracket_roles(commands)
+        number = 0
+        for i, c in enumerate(commands):
+            key = 'c' + path + str(i)
+            kind = c['type']
+            if kind in ('comment', 'separator'):
+                numbered = ''
+            else:
+                number += 1
+                numbered = str(number) + '. '
+            branching = kind in BRANCHING
+            if kind == 'and':
+                tag = 'and'
+            elif i in roles and (not branching):
+                tag = 'linked'
+            else:
+                tag = 'branch' if branching else 'note' if kind in ('comment', 'separator') else 'even' if i % 2 == 0 else 'odd'
+            prefix = roles.get(i, '') if not branching else ''
+            available = max(40, width - 44 - depth * 20 - (20 if branching else 0) - measure('    ') - measure('├─ '))
+            label = and_label(commands, i, p) if kind == 'and' else describe(c, p)
+            lines = wrap_text(numbered + label, available, measure)
+            for part, line in enumerate(lines):
+                text = prefix + line if part == 0 else '    ' + ('│  ' if prefix else '') + line
+                rows.append(dict(key=key if part == 0 else key + '_line' + str(part), parent=parent if part == 0 or not branching else key, text=text, items=commands, index=i, branch=False, command=c, tag=tag, owner=key))
+            if branching:
+                for branch, title, branch_items in branches(c):
+                    branch_key = key + '_' + branch
+                    rows.append(dict(key=branch_key, parent=key, text=title, items=branch_items, index=None, branch=True, command=None, tag='branch', owner=branch_key))
+                    fill(branch_key, branch_items, path + str(i) + '_' + branch + '_', depth + 2)
+    fill('', items, '', 0)
+    return rows
+
+def max_depth(items):
+    return max((2 + max((max_depth(b[2]) for b in branches(c)), default=0) for c in items if c['type'] in BRANCHING), default=0)
+
+
+===== FILE: editor/conditions.py (8843 байт) =====
+import tkinter as tk
+from tkinter import ttk, simpledialog, messagebox
+from editor.modal import wait
+
+OP_NAMES = {'=': '==', '≠': '!=', '>': '>', '≥': '>=', '<': '<', '≤': '<='}
+OP_SYMBOLS = {value: key for key, value in OP_NAMES.items()}
+
+def options(p):
+    return ['— нет —'] + [key + ' — ' + name for key, name in p['switches'].items()]
+
+def var_options(p):
+    return ['— нет —'] + [key + ' — ' + name for key, name in p.get('variables', {}).items()]
+
+def get_key(value):
+    return '' if value == '— нет —' else value.split(' — ', 1)[0]
+
+def label(p, key):
+    return key + ' — ' + p['switches'][key] if key in p['switches'] else '— нет —'
+
+def var_label(p, key):
+    variables = p.get('variables', {})
+    return key + ' — ' + variables[key] if key in variables else '— нет —'
+
+def item_options(p):
+    return ['— нет —'] + [key + ' — ' + item.get('name', key) for key, item in p.get('items', {}).items()]
+
+def item_label(p, key):
+    items = p.get('items', {})
+    return key + ' — ' + items[key].get('name', key) if key in items else '— нет —'
+
+class Condition:
+
+    def __init__(self, parent, p, value=None):
+        value = value or {}
+        self.p = p
+        self.frame = ttk.LabelFrame(parent, text='Условия страницы', padding=5)
+        self.frame.columnconfigure(0, weight=1)
+        self.frame.columnconfigure(1, weight=0)
+        self.switch = tk.StringVar(value=label(p, value.get('switch', '')))
+        self.value = tk.StringVar(value='ВКЛ' if value.get('value', True) else 'ВЫКЛ')
+        self.local = tk.StringVar(value=value.get('self', '') or '—')
+        self.local_value = tk.StringVar(value='ВКЛ' if value.get('self_value', True) else 'ВЫКЛ')
+        self.var = tk.StringVar(value=var_label(p, value.get('var', '')))
+        self.op = tk.StringVar(value=OP_SYMBOLS.get(value.get('op', '>='), '≥'))
+        self.var_value = tk.StringVar(value=str(value.get('var_value', 0)))
+        ttk.Label(self.frame, text='Общий переключатель').grid(row=0, column=0, columnspan=2, sticky='w', pady=(0, 2))
+        self.box = ttk.Combobox(self.frame, textvariable=self.switch, values=options(p), state='readonly', width=1)
+        self.box.grid(row=1, column=0, sticky='ew', padx=(0, 5))
+        self.value_box = ttk.Combobox(self.frame, textvariable=self.value, values=['ВКЛ', 'ВЫКЛ'], state='readonly', width=6)
+        self.value_box.grid(row=1, column=1, sticky='e')
+        ttk.Label(self.frame, text='Локальный переключатель').grid(row=2, column=0, columnspan=2, sticky='w', pady=(5, 2))
+        self.local_box = ttk.Combobox(self.frame, textvariable=self.local, values=['—', 'A', 'B', 'C', 'D'], state='readonly', width=1)
+        self.local_box.grid(row=3, column=0, sticky='ew', padx=(0, 5))
+        self.local_value_box = ttk.Combobox(self.frame, textvariable=self.local_value, values=['ВКЛ', 'ВЫКЛ'], state='readonly', width=6)
+        self.local_value_box.grid(row=3, column=1, sticky='e')
+        ttk.Label(self.frame, text='Переменная (число)').grid(row=4, column=0, columnspan=2, sticky='w', pady=(5, 2))
+        self.var_box = ttk.Combobox(self.frame, textvariable=self.var, values=var_options(p), state='readonly', width=1)
+        self.var_box.grid(row=5, column=0, sticky='ew', padx=(0, 5))
+        compare = ttk.Frame(self.frame)
+        compare.grid(row=5, column=1, sticky='e')
+        self.op_box = ttk.Combobox(compare, textvariable=self.op, values=list(OP_NAMES), state='readonly', width=3)
+        self.op_box.pack(side='left')
+        ttk.Entry(compare, textvariable=self.var_value, width=8).pack(side='left', padx=(3, 0))
+        self.item = tk.StringVar(value=item_label(p, value.get('item', '')))
+        self.item_op = tk.StringVar(value=OP_SYMBOLS.get(value.get('item_op', '>='), '≥'))
+        self.item_value = tk.StringVar(value=str(value.get('item_value', 1)))
+        ttk.Label(self.frame, text='Предмет (количество)').grid(row=6, column=0, columnspan=2, sticky='w', pady=(5, 2))
+        self.item_box = ttk.Combobox(self.frame, textvariable=self.item, values=item_options(p), state='readonly', width=1)
+        self.item_box.grid(row=7, column=0, sticky='ew', padx=(0, 5))
+        item_compare = ttk.Frame(self.frame)
+        item_compare.grid(row=7, column=1, sticky='e')
+        ttk.Combobox(item_compare, textvariable=self.item_op, values=list(OP_NAMES), state='readonly', width=3).pack(side='left')
+        ttk.Entry(item_compare, textvariable=self.item_value, width=8).pack(side='left', padx=(3, 0))
+
+    def get(self):
+        result = dict(switch=get_key(self.switch.get()), value=self.value.get() == 'ВКЛ', **{'self': '' if self.local.get() == '—' else self.local.get(), 'self_value': self.local_value.get() == 'ВКЛ'})
+        key = get_key(self.var.get())
+        if key:
+            result.update(var=key, op=OP_NAMES[self.op.get()], var_value=int(self.var_value.get().strip() or 0))
+        item_key = get_key(self.item.get())
+        if item_key:
+            result.update(item=item_key, item_op=OP_NAMES[self.item_op.get()], item_value=int(self.item_value.get().strip() or 0))
+        return result
+
+    def refresh(self):
+        self.box['values'] = options(self.p)
+        self.var_box['values'] = var_options(self.p)
+        self.item_box['values'] = item_options(self.p)
+
+def manage(a, p):
+    w = tk.Toplevel(a.window)
+    w.title('Общие переключатели')
+    box = tk.Listbox(w, width=60, height=12)
+    box.pack(padx=10, pady=10)
+
+    def refresh():
+        box.delete(0, 'end')
+        [box.insert('end', item) for item in options(p)[1:]]
+
+    def add():
+        name = simpledialog.askstring('Переключатель', 'Понятное название:', parent=w)
+        if name:
+            n = 1
+            while f'sw_{n:03}' in p['switches']:
+                n += 1
+            p['switches'][f'sw_{n:03}'] = name
+            refresh()
+        w.grab_set()
+
+    def rename():
+        if not box.curselection():
+            return
+        key = get_key(box.get(box.curselection()[0]))
+        name = simpledialog.askstring('Название', 'Новое название:', initialvalue=p['switches'][key], parent=w)
+        if name:
+            p['switches'][key] = name
+            refresh()
+        w.grab_set()
+    bar = ttk.Frame(w)
+    bar.pack(pady=8)
+    for text, fn in [('Добавить переключатель', add), ('Переименовать', rename), ('Закрыть', w.destroy)]:
+        ttk.Button(bar, text=text, command=fn).pack(side='left', padx=5)
+    refresh()
+    wait(a, w)
+
+def manage_variables(a, p):
+    variables = p.setdefault('variables', {})
+    w = tk.Toplevel(a.window)
+    w.title('Переменные')
+    box = tk.Listbox(w, width=60, height=12)
+    box.pack(padx=10, pady=10)
+    ttk.Label(w, text='Числовые переменные. В начале игры и после сброса исполнения все равны 0.').pack()
+
+    def refresh():
+        box.delete(0, 'end')
+        [box.insert('end', item) for item in var_options(p)[1:]]
+
+    def add():
+        name = simpledialog.askstring('Переменная', 'Понятное название:', parent=w)
+        if name and name.strip():
+            n = 1
+            while f'var_{n:03}' in variables:
+                n += 1
+            variables[f'var_{n:03}'] = name.strip()
+            a.dirty = True
+            refresh()
+        w.grab_set()
+
+    def rename():
+        if not box.curselection():
+            return
+        key = get_key(box.get(box.curselection()[0]))
+        name = simpledialog.askstring('Название', 'Новое название:', initialvalue=variables[key], parent=w)
+        if name and name.strip():
+            variables[key] = name.strip()
+            a.dirty = True
+            refresh()
+        w.grab_set()
+
+    def remove():
+        if not box.curselection():
+            return
+        key = get_key(box.get(box.curselection()[0]))
+        if any(("'" + key + "'") in str(m['events']) for m in p['maps'].values()):
+            messagebox.showinfo('Переменная', 'Переменная используется в событиях. Сначала уберите её из команд и условий.', parent=w)
+            w.grab_set()
+            return
+        del variables[key]
+        a.dirty = True
+        refresh()
+        w.grab_set()
+    bar = ttk.Frame(w)
+    bar.pack(pady=8)
+    for text, fn in [('Добавить переменную', add), ('Переименовать', rename), ('Удалить', remove), ('Закрыть', w.destroy)]:
+        ttk.Button(bar, text=text, command=fn).pack(side='left', padx=5)
+    refresh()
+    wait(a, w)
+
+
+===== FILE: engine/text.py (1355 байт) =====
+from PIL import ImageFont
+from engine.dialogue_style import resolve
+from engine.faces import resolve as resolve_face
+
+def path(root, p):
+    return p.get('font') or str(root / 'assets' / 'DejaVuSans.ttf')
+
+def pages(root, p, name, text, override=None, face=None):
+    style = resolve(p, override)
+    picture = resolve_face(p, face)
+    font = ImageFont.truetype(path(root, p), int(p['font_size']))
+    narrow = min(style['face_size'], style['height'] - 24) + 16 if picture else 0
+    limit = 960 - 4 * style['margin'] - 14 - narrow
+    lines = []
+    for paragraph in text.replace('\r', '').split('\n'):
+        line = ''
+        for word in paragraph.split(' '):
+            candidate = line + ' ' + word if line else word
+            if font.getlength(candidate) <= limit:
+                line = candidate
+                continue
+            if line:
+                lines.append(line)
+                line = ''
+            for ch in word:
+                if line and font.getlength(line + ch) > limit:
+                    lines.append(line)
+                    line = ''
+                line += ch
+        lines.append(line)
+    count = max(1, int((style['height'] - 56) / (p['font_size'] * 1.3)))
+    return [dict(name=name, lines=lines[i:i + count], style=dict(style), face=dict(picture) if picture else None) for i in range(0, len(lines), count)]
+
+
+===== FILE: engine/dialogue_style.py (1745 байт) =====
+import re
+
+DEFAULTS = dict(position='bottom', height=156, margin=24, text_color='#f0f3fa', name_color='#ebcc7d', box_color='#131927', border_color='#c1cfe6', border_width=2, radius=10, opacity=100, speed=0, face_size=120, face_side='left')
+POSITIONS = ('bottom', 'center', 'top')
+SIDES = ('left', 'right')
+LIMITS = dict(height=(60, 400), margin=(0, 120), border_width=(0, 12), radius=(0, 60), opacity=(0, 100), speed=(0, 200), face_size=(32, 400))
+OVERRIDES = ('position', 'text_color', 'name_color', 'speed', 'face_side')
+COLOR = re.compile('^#[0-9a-fA-F]{6}$')
+
+def resolve(project, override=None):
+    style = dict(DEFAULTS)
+    style.update(project.get('dialogue_style') or {})
+    style.update(override or {})
+    return style
+
+def rgb(value):
+    return tuple((int(value[i:i + 2], 16) for i in (1, 3, 5)))
+
+def check(style, override=False):
+    if type(style) is not dict:
+        raise ValueError('Invalid dialogue style')
+    allowed = OVERRIDES if override else tuple(DEFAULTS)
+    for key, value in style.items():
+        if key not in allowed:
+            raise ValueError('Unknown dialogue style key: ' + str(key))
+        if key == 'position':
+            if value not in POSITIONS:
+                raise ValueError('Invalid dialogue position')
+        elif key == 'face_side':
+            if value not in SIDES:
+                raise ValueError('Invalid avatar side')
+        elif key.endswith('_color'):
+            if type(value) is not str or not COLOR.match(value):
+                raise ValueError('Invalid dialogue color: ' + str(key))
+        else:
+            low, high = LIMITS[key]
+            if type(value) is not int or not low <= value <= high:
+                raise ValueError('Invalid dialogue value: ' + str(key))
+

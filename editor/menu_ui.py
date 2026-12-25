@@ -7,12 +7,17 @@ from engine.menu import play_file
 from engine.menu_view import MenuView, composite
 from project.menu_config import ensure, stack, BUTTONS
 
-SCREENS = {'title': 'Главное меню', 'pause': 'Пауза', 'slots': 'Окно слотов (сохранить / загрузить)', 'settings': 'Настройки: главная', 'audio': 'Настройки: звук', 'video': 'Настройки: экран', 'keys': 'Настройки: управление'}
+SCREENS = {'title': 'Главное меню', 'pause': 'Пауза', 'slots': 'Окно слотов (сохранить / загрузить)', 'items': 'Инвентарь (предметы)', 'settings': 'Настройки: главная', 'audio': 'Настройки: звук', 'video': 'Настройки: экран', 'keys': 'Настройки: управление'}
 FIT_NAMES = {'auto': 'Авто', 'fit': 'Вписать целиком', 'cover': 'Заполнить экран', 'stretch': 'Растянуть'}
 COLOR_NAMES = [('text', 'Текст'), ('text_hover', 'Текст выбранной кнопки'), ('button', 'Кнопка'), ('button_hover', 'Выбранная кнопка'), ('border', 'Рамка'), ('disabled', 'Недоступная кнопка')]
 IMAGES = [('Картинки', '*.png *.webp *.jpg *.jpeg *.bmp *.gif'), ('Все файлы', '*.*')]
 SOUNDS = [('Звуки', '*.wav *.ogg *.mp3'), ('Все файлы', '*.*')]
 SAMPLE_SLOTS = [dict(number=1, title='1. Комната', sub='19.12.2026 14:03', thumb=None, enabled=True, empty=False, chosen=True)] + [dict(number=n, title='%d. Пусто' % n, sub='', thumb=None, enabled=True, empty=True) for n in range(2, 7)]
+SAMPLE_INV = dict(rows=[dict(id='item_%03d' % n, name=name, count=count, icon='', kind=kind, chosen=n == 1) for n, (name, count, kind) in enumerate([('Ржавый ключ', 1, 'key'), ('Записка', 1, 'item'), ('Конфета', 3, 'item'), ('Значок', 2, 'item'), ('Зелье', 5, 'item'), ('Свиток', 1, 'item'), ('Монета', 9, 'item')], 1)], top=0, total=9, shown=7, desc=dict(name='Ржавый ключ', text='Открывает запертую дверь. Здесь показан пример описания предмета.', extra='В наличии: 1. Можно использовать.'))
+
+
+def sample(screen):
+    return SAMPLE_SLOTS if screen == 'slots' else SAMPLE_INV if screen == 'items' else None
 
 
 def ranged(lo, hi, integer=False):
@@ -39,7 +44,7 @@ def open_editor(a):
     out_w, out_h = a.project['output_size']
     pw = 680
     ph = round(pw * out_h / out_w)
-    state = dict(screen='title', sel=0, mode=None, photo=None, job=None, items=[])
+    state = dict(screen='title', sel=0, mode=None, photo=None, job=None, items=[], multi={0}, band=None)
     loading = [False]
 
     footer = ttk.Frame(win, padding=8)
@@ -63,7 +68,7 @@ def open_editor(a):
     canvas = tk.Canvas(left, width=pw, height=ph, bg='#161a22', highlightthickness=1)
     canvas.pack()
     shot = canvas.create_image(0, 0, anchor='nw')
-    hint = ttk.Label(left, text='Нажмите на элемент в превью, чтобы выбрать. Перетащите мышью, чтобы переместить; за угол кнопки — изменить размер; стрелки — подвинуть.', wraplength=pw, justify='left')
+    hint = ttk.Label(left, text='Нажмите на элемент, чтобы выбрать. Несколько элементов: Shift + клик, рамка выделения по пустому месту или Ctrl/Shift в списке «Элементы». Перетаскивание и стрелки двигают всю группу; за угол одной кнопки — размер.', wraplength=pw, justify='left')
     hint.pack(anchor='w', pady=6)
 
     def touch():
@@ -100,7 +105,7 @@ def open_editor(a):
         else:
             base = view.heading(screen, 'load', True)
             result = [dict(kind='heading', ref=OverrideRef(screen, 'heading', base), item=base, sub='heading')]
-            for item in view.items(screen, SAMPLE_SLOTS if screen == 'slots' else None, everything=True):
+            for item in view.items(screen, sample(screen), everything=True):
                 key = 'card%d' % ((item['number'] - 1) % 6 + 1) if item.get('kind') == 'card' else item['id']
                 result.append(dict(kind='button', ref=OverrideRef(screen, key, item), item=item, sub=item.get('kind', 'button')))
         for item in cfg['labels'].get(screen, []):
@@ -111,12 +116,21 @@ def open_editor(a):
         items = elements()
         return items[state['sel']] if 0 <= state['sel'] < len(items) else None
 
+    def group():
+        items = elements()
+        chosen = [items[i] for i in sorted(state['multi']) if 0 <= i < len(items)]
+        return chosen if len(chosen) > 1 and state['sel'] in state['multi'] else [current()]
+
     def element_name(el):
         if el['kind'] == 'heading':
             return 'Название: ' + el['ref']['text'].replace('\n', ' ')[:24]
         if el['kind'] == 'button':
             if el['sub'] == 'card':
                 return 'Карточка слота %d' % ((el['item']['number'] - 1) % 6 + 1)
+            if el['sub'] == 'stack':
+                return 'Строка предмета ' + el['item']['id'][3:]
+            if el['sub'] == 'note':
+                return {'desc': 'Панель описания', 'scrollbar': 'Полоса прокрутки'}.get(el['item']['id'], 'Панель')
             return 'Кнопка: ' + el['item']['text']
         return 'Текст: ' + el['ref']['text'].replace('\n', ' ')[:28]
 
@@ -131,7 +145,7 @@ def open_editor(a):
     def redraw():
         state['job'] = None
         screen = state['screen']
-        items = view.items(screen, SAMPLE_SLOTS if screen == 'slots' else None, everything=True)
+        items = view.items(screen, sample(screen), everything=True)
         state['items'] = items
         el = current()
         index = -1
@@ -141,8 +155,8 @@ def open_editor(a):
             else:
                 index = next((i for i, b in enumerate(items) if b['id'] == el['item']['id']), -1)
         labels = view.visible_labels(screen)
-        image = view.render(items, index, (pw, ph), screen != 'pause', view.heading(screen), '', True, labels)
-        if screen == 'pause':
+        image = view.render(items, index, (pw, ph), screen not in ('pause', 'items'), view.heading(screen), '', True, labels)
+        if screen in ('pause', 'items'):
             base = Image.new('RGBA', (pw, ph), (74, 88, 112, 255))
             base.alpha_composite(image)
             image = base
@@ -164,6 +178,14 @@ def open_editor(a):
             if el['kind'] == 'button':
                 for hx, hy in ((l, t), (r, t), (l, b), (r, b)):
                     canvas.create_rectangle(hx - 5, hy - 5, hx + 5, hy + 5, fill='#ffd35e', outline='#202020', tags='sel')
+        if len(state['multi']) > 1:
+            every = elements()
+            for i in state['multi']:
+                if i != state['sel'] and 0 <= i < len(every):
+                    l, t, r, b = element_rect(every[i])
+                    canvas.create_rectangle(l - 2, t - 2, r + 2, b + 2, outline='#5ec8ff', width=2, tags='sel')
+        if state.get('band'):
+            canvas.create_rectangle(*state['band'], outline='#ffffff', dash=(2, 2), tags='sel')
 
     def entry(parent, label, get, set_, cast=str, width=24):
         row = ttk.Frame(parent)
@@ -329,7 +351,7 @@ def open_editor(a):
     note.pack(anchor='w')
     list_frame = ttk.Frame(box)
     list_frame.pack(fill='x')
-    lb = tk.Listbox(list_frame, height=9, exportselection=False, activestyle='none')
+    lb = tk.Listbox(list_frame, height=9, exportselection=False, activestyle='none', selectmode='extended')
     lb.pack(fill='x', pady=4)
     actions = ttk.Frame(box)
     actions.pack(fill='x', pady=2)
@@ -436,7 +458,7 @@ def open_editor(a):
         if el['kind'] in ('heading', 'label'):
             return ('text', 'x', 'y', 'size', 'color', 'visible')
         sub = el['sub']
-        if sub == 'card' or (sub == 'button' and el['item'].get('id') == 'slot_action'):
+        if sub in ('card', 'stack', 'note') or (sub == 'button' and el['item'].get('id') == 'slot_action'):
             return ('x', 'y', 'w', 'h', 'visible')
         if sub in ('slider', 'choice', 'keys'):
             return ('text', 'x', 'y', 'w', 'h', 'visible')
@@ -483,12 +505,16 @@ def open_editor(a):
                 lb.insert('end', ('[x] ' if el['ref'].get('visible', True) else '[  ] ') + element_name(el))
             if lb.size() and 0 <= state['sel'] < lb.size():
                 lb.selection_clear(0, 'end')
-                lb.selection_set(state['sel'])
+                for i in state['multi'] | {state['sel']}:
+                    if 0 <= i < lb.size():
+                        lb.selection_set(i)
         finally:
             guard[0] = False
 
-    def select(index):
+    def select(index, keep=False):
         state['sel'] = index
+        if not keep:
+            state['multi'] = {index}
         refresh_list()
         load_fields()
         redraw()
@@ -497,15 +523,23 @@ def open_editor(a):
         if guard[0]:
             return
         picked = lb.curselection()
-        if picked:
-            select(picked[0])
+        if not picked:
+            return
+        state['multi'] = set(picked)
+        if state['sel'] not in picked:
+            state['sel'] = picked[0]
+        load_fields()
+        redraw()
     lb.bind('<<ListboxSelect>>', on_list)
 
     def toggle_visible():
         el = current()
         if el is None:
             return
-        el['ref']['visible'] = not el['ref'].get('visible', True)
+        value = not el['ref'].get('visible', True)
+        for member in group():
+            if member is not None:
+                member['ref']['visible'] = value
         refresh_list()
         load_fields()
         touch()
@@ -523,6 +557,7 @@ def open_editor(a):
             return
         cfg['labels'][state['screen']].remove(el['ref'])
         state['sel'] = max(0, state['sel'] - 1)
+        state['multi'] = {state['sel']}
         a.dirty = True
         refresh_list()
         load_fields()
@@ -536,6 +571,7 @@ def open_editor(a):
             else:
                 cfg.setdefault('overrides', {})[screen] = {}
             state['sel'] = 0
+            state['multi'] = {0}
             a.dirty = True
             refresh_list()
             load_fields()
@@ -548,6 +584,7 @@ def open_editor(a):
     def change_screen(*_):
         state['screen'] = next((k for k, v in SCREENS.items() if v == screen_var.get()), 'title')
         state['sel'] = 0
+        state['multi'] = {0}
         refresh_list()
         load_fields()
         redraw()
@@ -563,32 +600,62 @@ def open_editor(a):
     def press(event):
         canvas.focus_set()
         state['mode'] = None
-        if handle_hit(event.x, event.y):
+        state['band'] = None
+        if len(state['multi']) <= 1 and handle_hit(event.x, event.y):
             state['mode'] = ('resize',)
             return
         items = elements()
+        shift = bool(event.state & 0x1)
+        state['mode'] = ('band', event.x, event.y)
         for i in range(len(items) - 1, -1, -1):
-            l, t, r, b = items[i]['rect'] if 'rect' in items[i] else element_rect(items[i])
+            l, t, r, b = element_rect(items[i])
             if l - 3 <= event.x <= r + 3 and t - 3 <= event.y <= b + 3:
                 book.select(tabs['button'])
-                select(i)
-                state['mode'] = ('move', event.x - (l + r) / 2, event.y - (t + b) / 2)
+                if shift:
+                    now = set(state['multi']) | {state['sel']}
+                    if i in now and len(now) > 1:
+                        now.discard(i)
+                    else:
+                        now.add(i)
+                    state['multi'] = now
+                    select(i if i in now else min(now), keep=True)
+                elif i in state['multi'] and len(state['multi']) > 1:
+                    select(i, keep=True)
+                else:
+                    select(i)
+                state['mode'] = ('move', event.x - (l + r) / 2, event.y - (t + b) / 2, event.x, event.y)
                 return
 
     def drag(event):
         mode = state['mode']
         el = current()
-        if not mode or el is None:
+        if not mode:
+            return
+        if mode[0] == 'band':
+            state['band'] = (mode[1], mode[2], event.x, event.y)
+            redraw()
+            return
+        if el is None:
             return
         ref = el['ref']
         if mode[0] == 'move':
-            x = (event.x - mode[1]) / pw
-            y = (event.y - mode[2]) / ph
-            if event.state & 0x4:
-                x = round(x * 20) / 20
-                y = round(y * 20) / 20
-            ref['x'] = round(min(1.0, max(0.0, x)), 4)
-            ref['y'] = round(min(1.0, max(0.0, y)), 4)
+            members = group()
+            if len(members) > 1:
+                dx = (event.x - mode[3]) / pw
+                dy = (event.y - mode[4]) / ph
+                state['mode'] = ('move', mode[1], mode[2], event.x, event.y)
+                for member in members:
+                    target = member['ref']
+                    target['x'] = round(min(1.0, max(0.0, target['x'] + dx)), 4)
+                    target['y'] = round(min(1.0, max(0.0, target['y'] + dy)), 4)
+            else:
+                x = (event.x - mode[1]) / pw
+                y = (event.y - mode[2]) / ph
+                if event.state & 0x4:
+                    x = round(x * 20) / 20
+                    y = round(y * 20) / 20
+                ref['x'] = round(min(1.0, max(0.0, x)), 4)
+                ref['y'] = round(min(1.0, max(0.0, y)), 4)
         elif mode[0] == 'resize' and el['kind'] == 'button':
             ref['w'] = round(min(2.0, max(0.03, 2 * abs(event.x - ref['x'] * pw) / pw)), 4)
             ref['h'] = round(min(2.0, max(0.03, 2 * abs(event.y - ref['y'] * ph) / ph)), 4)
@@ -596,16 +663,35 @@ def open_editor(a):
         touch()
 
     def release(event):
+        mode = state['mode']
         state['mode'] = None
+        if mode and mode[0] == 'band':
+            band = state.get('band')
+            state['band'] = None
+            if band:
+                l0, r0 = sorted((band[0], band[2]))
+                t0, b0 = sorted((band[1], band[3]))
+                found = set()
+                for i, member in enumerate(elements()):
+                    l, t, r, b = element_rect(member)
+                    if l <= r0 and r >= l0 and t <= b0 and b >= t0:
+                        found.add(i)
+                if found:
+                    state['multi'] = found
+                    state['sel'] = min(found)
+                    refresh_list()
+                    load_fields()
+            redraw()
 
     def nudge(dx, dy, event):
         el = current()
         if el is None:
             return 'break'
         step = 0.01 if event.state & 1 else 0.002
-        ref = el['ref']
-        ref['x'] = round(min(1.0, max(0.0, ref['x'] + dx * step)), 4)
-        ref['y'] = round(min(1.0, max(0.0, ref['y'] + dy * step)), 4)
+        for member in group():
+            ref = member['ref']
+            ref['x'] = round(min(1.0, max(0.0, ref['x'] + dx * step)), 4)
+            ref['y'] = round(min(1.0, max(0.0, ref['y'] + dy * step)), 4)
         sync_fields()
         touch()
         return 'break'

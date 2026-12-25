@@ -166,7 +166,7 @@ class MenuView:
             key = 'card%d' % ((item['number'] - 1) % PER_PAGE + 1) if item.get('kind') == 'card' else item['id']
             ov = table.get(key, {})
             for name in ('text', 'x', 'y', 'w', 'h', 'image', 'image_hover'):
-                if name in ov and not (name == 'text' and (item.get('kind') == 'card' or item['id'] == 'slot_action')):
+                if name in ov and not (name == 'text' and (item.get('kind') in ('card', 'stack', 'note') or item['id'] == 'slot_action')):
                     item[name] = ov[name]
             item['visible'] = ov.get('visible', True)
             if not item['visible']:
@@ -185,6 +185,8 @@ class MenuView:
                 if visible or everything:
                     result.append(dict(button, enabled=visible))
             return result
+        if screen == 'items':
+            return self.inventory_items(labels)
         if screen in SETTINGS_SCREENS:
             return self.settings_items(screen, labels or sample_context())
         labels = labels or [dict(number=i + 1, title='%d. Пусто' % (i + 1), sub='', thumb=None, enabled=True, empty=True) for i in range(PER_PAGE)]
@@ -217,9 +219,9 @@ class MenuView:
             return items + [back(0.30 + 0.11 * len(items) + 0.04)]
         items = []
         for i, (action, name) in enumerate(ACTIONS):
-            items.append(self.row('keys', 'key:' + action, name, 0.2 + 0.083 * i, 0.8, 0.07, keys=ctx['keys'][action], slot=ctx.get('slot', 0), capture=(ctx['capture'][1] if ctx.get('capture') and ctx['capture'][0] == action else None)))
-        items.append(self.row('button', 'keys_reset', 'Сбросить по умолчанию', 0.2 + 0.083 * 6 + 0.01, 0.4, 0.07))
-        items.append(self.row('button', 'back', 'Назад', 0.2 + 0.083 * 7 + 0.02, 0.3, 0.07))
+            items.append(self.row('keys', 'key:' + action, name, 0.2 + 0.073 * i, 0.8, 0.07, keys=ctx['keys'][action], slot=ctx.get('slot', 0), capture=(ctx['capture'][1] if ctx.get('capture') and ctx['capture'][0] == action else None)))
+        items.append(self.row('button', 'keys_reset', 'Сбросить по умолчанию', 0.2 + 0.1 + 0.073 * len(ACTIONS) + 0.01, 0.4, 0.07))
+        items.append(self.row('button', 'back', 'Назад', 0.2 + 0.1 + 0.073 * (len(ACTIONS) + 1) + 0.02, 0.3, 0.07))
         return items
 
     def parts(self, item, rect):
@@ -250,7 +252,7 @@ class MenuView:
         elif screen == 'pause':
             source = cfg['pause_head']
         else:
-            source = dict(text=SETTINGS_TITLES[screen] if screen in SETTINGS_SCREENS else ('Загрузка' if slot_mode == 'load' else 'Сохранение'), x=0.5, y=0.1 if screen in SETTINGS_SCREENS else 0.07, size=max(16, round(title['size'] * 0.6)), color=title['color'], visible=True)
+            source = dict(text='Предметы' if screen == 'items' else SETTINGS_TITLES[screen] if screen in SETTINGS_SCREENS else ('Загрузка' if slot_mode == 'load' else 'Сохранение'), x=0.5, y=0.1 if screen in SETTINGS_SCREENS else 0.07, size=max(16, round(title['size'] * 0.6)), color=title['color'], visible=True)
             source.update({k: v for k, v in cfg.get('overrides', {}).get(screen, {}).get('heading', {}).items() if k in ('text', 'x', 'y', 'size', 'color', 'visible')})
         if not source.get('visible', True) and not force:
             return None
@@ -417,6 +419,129 @@ class MenuView:
         else:
             self.left_text(draw, str(item['value']), parts['track'], size, text_color, 'center')
 
+    def inventory_items(self, data):
+        result = []
+        for i, row in enumerate(data['rows']):
+            result.append(dict(id='row%d' % (i + 1), key_id=row['id'], kind='stack', text=row['name'], count=row['count'], icon=row['icon'], key=row['kind'] == 'key', chosen=row['chosen'], x=0.30, y=0.19 + 0.1 * i, w=0.48, h=0.088, image='', image_hover='', enabled=True))
+        if data['total'] > data['shown']:
+            result.append(dict(id='scrollbar', kind='note', bar=(data['top'], data['total'], data['shown']), text='', body='', x=0.565, y=0.49, w=0.014, h=0.688, image='', image_hover='', enabled=False))
+        desc = data.get('desc')
+        result.append(dict(id='desc', kind='note', text=desc['name'] if desc else 'Пусто', body=desc['text'] if desc else 'В инвентаре пока ничего нет.', extra=desc.get('extra', '') if desc else '', icon=desc.get('icon', '') if desc else '', scroll=desc.get('scroll', 0) if desc else 0, x=0.78, y=0.49, w=0.38, h=0.688, image='', image_hover='', enabled=False))
+        for key, text, x, w, enabled in (('use', 'Использовать', 0.22, 0.28, bool(data['rows'])), ('back', 'Назад', 0.52, 0.22, True)):
+            result.append(dict(id=key, kind='button', text=text, x=x, y=0.94, w=w, h=0.06, image='', image_hover='', enabled=enabled))
+        return result
+
+    def wrap(self, draw, text, font, width):
+        lines = []
+        for paragraph in str(text).replace('\r\n', '\n').split('\n'):
+            line = ''
+            for word in paragraph.split():
+                test = line + ' ' + word if line else word
+                if draw.textlength(test, font=font) <= width:
+                    line = test
+                else:
+                    if line:
+                        lines.append(line)
+                    line = word
+            lines.append(line)
+        return lines
+
+    def draw_stack(self, layer, draw, item, rect, selected, scale):
+        cfg = self.cfg
+        colors = cfg['colors']
+        style = cfg['button_style']
+        l, t, r, b = rect
+        radius = round(style['radius'] * scale)
+        border = max(1, round(style['border'] * scale)) if style['border'] > 0 else 0
+        chosen = bool(item.get('chosen'))
+        hot = selected or chosen
+        fill = colors['button_hover'] if chosen else colors['button']
+        draw.rounded_rectangle((l, t, r - 1, b - 1), radius=radius, fill=rgb(fill) + (round(255 * style['opacity']),), outline=rgb(colors['text_hover'] if chosen else colors['button_hover'] if selected else colors['border']) + (255,), width=max(3, border + 1) if hot else max(1, border))
+        pad = max(3, round(6 * scale))
+        side = max(8, (b - t) - 2 * pad)
+        box = (l + pad, t + pad, l + pad + side, t + pad + side)
+        picture = self.image(item['icon']) if item.get('icon') else None
+        if picture is not None:
+            composite(layer, ImageOps.fit(picture, (side, side), Image.Resampling.LANCZOS), box[0], box[1])
+        else:
+            draw.rounded_rectangle((box[0], box[1], box[2] - 1, box[3] - 1), radius=max(2, radius // 2), fill=(22, 26, 34, 255), outline=rgb(colors['border']) + (255,))
+        size = max(8, min(round(cfg['font_size'] * scale), round((b - t) * 0.5)))
+        color = rgb(colors['text_hover'] if chosen else colors['text']) + (255,)
+        count_w = round((r - l) * 0.16)
+        name = item['text'] + (' ★' if item.get('key') else '')
+        self.left_text(draw, name, (box[2] + pad, t, r - count_w - pad, b), size, color, 'left')
+        self.left_text(draw, '\u00d7%d' % item['count'], (r - count_w - pad, t, r - pad, b), size, color, 'right')
+
+    def draw_note(self, layer, draw, item, rect, selected, scale):
+        cfg = self.cfg
+        colors = cfg['colors']
+        style = cfg['button_style']
+        l, t, r, b = rect
+        radius = round(style['radius'] * scale)
+        border = max(1, round(style['border'] * scale)) if style['border'] > 0 else 0
+        text_color = rgb(colors['text']) + (255,)
+        if item.get('bar'):
+            top, total, shown = item['bar']
+            round_r = max(2, (r - l) // 2)
+            draw.rounded_rectangle((l, t, r - 1, b - 1), radius=round_r, fill=rgb(colors['border']) + (120,))
+            span = b - t
+            thumb = max(12, round(span * shown / total))
+            thumb_top = t + round((span - thumb) * (top / max(1, total - shown)))
+            draw.rounded_rectangle((l, thumb_top, r - 1, thumb_top + thumb - 1), radius=round_r, fill=rgb(colors['text']) + (255,))
+            return
+        if item.get('compact'):
+            size = max(8, round(cfg['font_size'] * scale * 0.62))
+            self.left_text(draw, item['text'], rect, size, rgb(colors['disabled']) + (255,), 'center')
+            return
+        draw.rounded_rectangle((l, t, r - 1, b - 1), radius=radius, fill=rgb(colors['button']) + (round(255 * style['opacity']),), outline=rgb(colors['border']) + (255,) if border else None, width=max(1, border))
+        pad = max(4, round(10 * scale))
+        title_size = max(8, round(cfg['font_size'] * scale * 1.05))
+        title_h = round(title_size * 1.5)
+        side = round(min((r - l) * 0.5, (b - t) * 0.38))
+        bx = (l + r - side) // 2
+        draw.rounded_rectangle((bx - pad // 2, t + pad // 2, bx + side + pad // 2, t + pad + side + pad // 2), radius=max(2, radius // 2), fill=(22, 26, 34, 255), outline=rgb(colors['border']) + (255,))
+        picture = self.image(item.get('icon')) if item.get('icon') else None
+        if picture is not None:
+            composite(layer, ImageOps.fit(picture, (side, side), Image.Resampling.LANCZOS), bx, t + pad)
+        off = side + pad
+        self.left_text(draw, item['text'], (l + pad, t + pad + off, r - pad, t + pad + off + title_h), title_size, text_color, 'left')
+        y = t + pad * 2 + title_h + off
+        room = b - pad - y
+        width = r - l - 2 * pad
+        body_size = max(8, round(cfg['font_size'] * scale * 0.75))
+        floor_size = max(8, round(body_size * 0.8))
+        while True:
+            font = self.font(body_size)
+            line_h = round(body_size * 1.3)
+            body_lines = self.wrap(draw, item.get('body', ''), font, width)
+            extra_lines = self.wrap(draw, item['extra'], font, width) if item.get('extra') else []
+            total = len(body_lines) + (len(extra_lines) + 1 if extra_lines else 0)
+            if total * line_h <= room or body_size <= floor_size:
+                break
+            body_size -= 1
+        fit = max(1, room // line_h)
+        tail = len(extra_lines) + 1 if extra_lines else 0
+        allowed = max(1, fit - tail)
+        longest = max(0, len(body_lines) - allowed)
+        self.desc_max = longest
+        start = max(0, min(int(item.get('scroll', 0)), longest))
+        lines = body_lines[start:start + allowed]
+        lines += [''] * (allowed - len(lines))
+        lines += [''] + extra_lines if extra_lines else []
+        for line in lines[:fit]:
+            if line:
+                self.put(draw, (l + pad, y), line, font, text_color, 'text')
+            y += line_h
+        if longest:
+            mark = max(4, round(5 * scale))
+            cx = r - pad - mark
+            if start > 0:
+                top_y = t + pad * 2 + title_h + off + mark
+                draw.polygon([(cx, top_y - mark), (cx - mark, top_y + mark), (cx + mark, top_y + mark)], fill=rgb(colors['text']) + (255,))
+            if start < longest:
+                bottom_y = t + pad * 2 + title_h + off + allowed * line_h - mark
+                draw.polygon([(cx, bottom_y + mark), (cx - mark, bottom_y - mark), (cx + mark, bottom_y - mark)], fill=rgb(colors['text']) + (255,))
+
     def draw_card(self, layer, draw, item, rect, selected, scale):
         cfg = self.cfg
         colors = cfg['colors']
@@ -484,6 +609,12 @@ class MenuView:
                 continue
             if item.get('kind') in ('slider', 'choice', 'keys'):
                 self.draw_row(layer, draw, item, rect, selected, scale)
+                continue
+            if item.get('kind') == 'stack':
+                self.draw_stack(layer, draw, item, rect, selected, scale)
+                continue
+            if item.get('kind') == 'note':
+                self.draw_note(layer, draw, item, rect, selected, scale)
                 continue
             if item.get('kind') == 'card':
                 self.draw_card(layer, draw, item, rect, selected, scale)

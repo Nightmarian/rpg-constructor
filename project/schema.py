@@ -3,7 +3,7 @@ import operator
 
 COMPARE = {'==': operator.eq, '!=': operator.ne, '>': operator.gt, '>=': operator.ge, '<': operator.lt, '<=': operator.le}
 VAR_LIMIT = 999999
-PARALLEL_OK = ('sound', 'show_image', 'show_video', 'hide_image', 'text', 'choice', 'hide_hero', 'show_hero', 'fade_out', 'fade_in', 'switch', 'self_switch', 'variable', 'comment', 'separator')
+PARALLEL_OK = ('sound', 'show_image', 'show_video', 'hide_image', 'text', 'choice', 'hide_hero', 'show_hero', 'fade_out', 'fade_in', 'switch', 'self_switch', 'variable', 'give_item', 'take_item', 'comment', 'separator')
 
 def page(name='Состояние', profile='none', frame=0, commands=None, condition=None):
     return dict(name=name, profile=profile, frame=frame, direction=0, trigger='action', condition=condition or {}, commands=commands or [])
@@ -18,6 +18,9 @@ def condition_ok(condition, flags, self_flags, event_key=''):
     if condition.get('var'):
         current = flags.get('var:' + condition['var'], 0)
         if not COMPARE[condition.get('op', '>=')](current, condition.get('var_value', 0)):
+            return False
+    if condition.get('item'):
+        if not COMPARE[condition.get('item_op', '>=')](flags.get('item:' + condition['item'], 0), condition.get('item_value', 1)):
             return False
     return True
 
@@ -65,6 +68,13 @@ def validate(p):
                 raise ValueError('Invalid variable comparison')
             if type(c.get('var_value', 0)) is not int or abs(c.get('var_value', 0)) > VAR_LIMIT:
                 raise ValueError('Invalid variable value')
+        if c.get('item'):
+            if c['item'] not in p.get('items', {}):
+                raise ValueError('Missing item')
+            if c.get('item_op', '>=') not in COMPARE:
+                raise ValueError('Invalid item comparison')
+            if type(c.get('item_value', 1)) is not int or not 0 <= c.get('item_value', 1) <= 999:
+                raise ValueError('Invalid item count')
 
     def seconds_ok(value):
         return type(value) in (int, float) and math.isfinite(value) and 0 <= value <= 10
@@ -142,6 +152,11 @@ def validate(p):
                 duration = c.get('duration', 0.5)
                 if type(duration) not in (int, float) or not math.isfinite(duration) or not 0.05 <= duration <= 5:
                     raise ValueError('Invalid media duration')
+            elif kind in ('give_item', 'take_item'):
+                if c.get('item') not in p.get('items', {}):
+                    raise ValueError('Missing item')
+                if type(c.get('count', 1)) is not int or not 1 <= c.get('count', 1) <= 999:
+                    raise ValueError('Invalid item count')
             elif kind in ('hide_image', 'and', 'hide_hero', 'show_hero'):
                 pass
             elif kind == 'save_game':
@@ -155,6 +170,10 @@ def validate(p):
                     raise ValueError('Invalid fade duration')
             elif kind not in ('comment', 'separator'):
                 raise ValueError('Unknown command')
+    from project.items_validation import check as check_items
+    check_items(p)
+    for item in p.get('items', {}).values():
+        commands(item.get('on_use', []))
     from project.extra_validation import check
     check(p)
     from project.objects_validation import check as check_objects

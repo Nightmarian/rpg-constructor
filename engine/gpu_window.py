@@ -621,6 +621,11 @@ class GpuGame:
         key = menu.translate(raw) if menu is not None else raw
         if key is None:
             return
+        if menu is not None and menu.bindings.inverse.get(raw) == 'inventory':
+            if key not in self.keys and self.video is None:
+                menu.inventory_shortcut()
+                self.keys.add(key)
+            return
         if raw == 'Return' and event.mod & pygame.KMOD_ALT:
             self.toggle_fullscreen()
             return
@@ -641,7 +646,7 @@ class GpuGame:
         elif event.key in (pygame.K_0, pygame.K_KP_0):
             self.zoom = 1.0
         if not first:
-            if menu_open and menu.capturing is None and key in ('Left', 'Right', 'a', 'd'):
+            if menu_open and menu.capturing is None and (key in ('Left', 'Right', 'a', 'd') or (menu.screen == 'items' and key in ('Up', 'Down', 'w', 's'))):
                 menu.key(key)
             return
         if key == 'f11' or (key == 'Return' and event.mod & pygame.KMOD_ALT):
@@ -694,6 +699,9 @@ class GpuGame:
                     self.menu.release()
             elif event.type == pygame.MOUSEWHEEL and self.video is None and not (self.menu is not None and self.menu.active):
                 self.zoom_by(1.1 ** event.y)
+            elif event.type == pygame.MOUSEWHEEL and self.video is None and self.menu is not None and self.menu.active:
+                self.menu.wheel(event.y, self.mouse_pos, self.size)
+                self.menu.hover(self.mouse_pos, self.size)
             elif event.type == pygame.KEYDOWN:
                 self.key_down(event)
             elif event.type == pygame.KEYUP:

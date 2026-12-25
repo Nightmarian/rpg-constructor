@@ -110,7 +110,9 @@ def make_thumb(image_path, title):
 
 def choose_project(root, parent):
     recent = load_recent(root)
-    demo = root / 'assets' / 'demo_project.json'
+    demo = root / 'assets' / 'guide_project.json'
+    if not demo.exists():
+        demo = root / 'assets' / 'demo_project.json'
     result = [None]
     window = tk.Toplevel(parent)
     window.title('Выбор проекта')
@@ -130,9 +132,9 @@ def choose_project(root, parent):
     ttk.Label(outer, textvariable=status, wraplength=880, justify='left').grid(row=3, column=0, sticky='w', pady=(10, 0))
     items = []
     if demo.exists():
-        items.append(('Демо-проект (пример)', demo))
+        items.append(('Мини-гайд по движку', demo))
     for path in recent:
-        if path != demo:
+        if path != demo and Path(path).name != 'demo_project.json':
             items.append((None, path))
     cards = []
     photos = []
@@ -240,7 +242,7 @@ def choose_project(root, parent):
             result[0] = demo
             window.destroy()
         else:
-            messagebox.showinfo('Демо-проект', 'Файл demo_project.json не найден.', parent=window)
+            messagebox.showinfo('Демо-проект', 'Мини-гайд не найден: запустите tools/make_guide.py.', parent=window)
     ttk.Button(left, text='Открыть', width=14, command=use_selected).pack(side='left')
     ttk.Button(left, text='Обзор…', width=14, command=browse).pack(side='left', padx=(10, 0))
     ttk.Button(left, text='Демо-проект', width=16, command=demo_project).pack(side='left', padx=(10, 0))

@@ -1,0 +1,3495 @@
+
+===== FILE: editor/menu_ui.py (34569 байт) =====
+import tkinter as tk
+from tkinter import ttk, filedialog, colorchooser, messagebox
+from PIL import Image, ImageTk
+from editor.modal import wait
+from editor.scroll_panel import ScrollPanel, fit_dialog
+from engine.menu import play_file
+from engine.menu_view import MenuView, composite
+from project.menu_config import ensure, stack, BUTTONS
+
+SCREENS = {'title': 'Главное меню', 'pause': 'Пауза', 'slots': 'Окно слотов (сохранить / загрузить)', 'items': 'Инвентарь (предметы)', 'settings': 'Настройки: главная', 'audio': 'Настройки: звук', 'video': 'Настройки: экран', 'keys': 'Настройки: управление'}
+FIT_NAMES = {'auto': 'Авто', 'fit': 'Вписать целиком', 'cover': 'Заполнить экран', 'stretch': 'Растянуть'}
+COLOR_NAMES = [('text', 'Текст'), ('text_hover', 'Текст выбранной кнопки'), ('button', 'Кнопка'), ('button_hover', 'Выбранная кнопка'), ('border', 'Рамка'), ('disabled', 'Недоступная кнопка')]
+IMAGES = [('Картинки', '*.png *.webp *.jpg *.jpeg *.bmp *.gif'), ('Все файлы', '*.*')]
+SOUNDS = [('Звуки', '*.wav *.ogg *.mp3'), ('Все файлы', '*.*')]
+SAMPLE_SLOTS = [dict(number=1, title='1. Комната', sub='19.12.2026 14:03', thumb=None, enabled=True, empty=False, chosen=True)] + [dict(number=n, title='%d. Пусто' % n, sub='', thumb=None, enabled=True, empty=True) for n in range(2, 7)]
+SAMPLE_INV = dict(rows=[dict(id='item_%03d' % n, name=name, count=count, icon='', kind=kind, chosen=n == 1) for n, (name, count, kind) in enumerate([('Ржавый ключ', 1, 'key'), ('Записка', 1, 'item'), ('Конфета', 3, 'item'), ('Значок', 2, 'item'), ('Зелье', 5, 'item'), ('Свиток', 1, 'item'), ('Монета', 9, 'item')], 1)], top=0, total=9, shown=7, desc=dict(name='Ржавый ключ', text='Открывает запертую дверь. Здесь показан пример описания предмета.', extra='В наличии: 1. Можно использовать.'))
+
+
+def sample(screen):
+    return SAMPLE_SLOTS if screen == 'slots' else SAMPLE_INV if screen == 'items' else None
+
+
+def ranged(lo, hi, integer=False):
+    def cast(text):
+        value = float(str(text).replace(',', '.'))
+        if not lo <= value <= hi:
+            raise ValueError('range')
+        return int(round(value)) if integer else value
+    return cast
+
+
+def put(target, key):
+    return lambda value: target.__setitem__(key, value)
+
+
+def open_editor(a):
+    if a.playing or a.job:
+        return
+    cfg = ensure(a.project)
+    view = MenuView(a.root, a.project)
+    win = tk.Toplevel(a.window)
+    win.title('Меню игры — редактор, версия 3')
+    fit_dialog(win, 1280, 800)
+    out_w, out_h = a.project['output_size']
+    pw = 680
+    ph = round(pw * out_h / out_w)
+    state = dict(screen='title', sel=0, mode=None, photo=None, job=None, items=[], multi={0}, band=None)
+    loading = [False]
+
+    footer = ttk.Frame(win, padding=8)
+    footer.pack(side='bottom', fill='x')
+    left = ttk.Frame(win, padding=8)
+    left.pack(side='left', fill='y')
+    book = ttk.Notebook(win)
+    book.pack(side='left', fill='both', expand=True, padx=8, pady=8)
+    tabs = {}
+    for tab_key, tab_name in (('main', 'Общее'), ('style', 'Фон и кнопки'), ('text', 'Текст'), ('sound', 'Звук и музыка'), ('cursor', 'Курсор'), ('button', 'Элементы')):
+        frame = ttk.Frame(book, padding=6)
+        book.add(frame, text=tab_name)
+        tabs[tab_key] = frame
+
+    top = ttk.Frame(left)
+    top.pack(fill='x', pady=(0, 6))
+    ttk.Label(top, text='Экран:').pack(side='left')
+    screen_var = tk.StringVar(value=SCREENS['title'])
+    combo = ttk.Combobox(top, textvariable=screen_var, values=list(SCREENS.values()), state='readonly', width=38)
+    combo.pack(side='left', padx=6)
+    canvas = tk.Canvas(left, width=pw, height=ph, bg='#161a22', highlightthickness=1)
+    canvas.pack()
+    shot = canvas.create_image(0, 0, anchor='nw')
+    hint = ttk.Label(left, text='Нажмите на элемент, чтобы выбрать. Несколько элементов: Shift + клик, рамка выделения по пустому месту или Ctrl/Shift в списке «Элементы». Перетаскивание и стрелки двигают всю группу; за угол одной кнопки — размер.', wraplength=pw, justify='left')
+    hint.pack(anchor='w', pady=6)
+
+    def touch():
+        a.dirty = True
+        if state['job'] is None:
+            state['job'] = win.after_idle(redraw)
+
+    class OverrideRef:
+        def __init__(self, screen, key, base):
+            self.store = cfg.setdefault('overrides', {}).setdefault(screen, {})
+            self.key = key
+            self.base = base
+
+        def __getitem__(self, name):
+            return self.base[name]
+
+        def get(self, name, default=None):
+            return self.base.get(name, default)
+
+        def __setitem__(self, name, value):
+            self.store.setdefault(self.key, {})[name] = value
+            self.base[name] = value
+
+        def __contains__(self, name):
+            return name in self.base
+
+    def elements():
+        screen = state['screen']
+        if screen in ('title', 'pause'):
+            head = cfg['title'] if screen == 'title' else cfg['pause_head']
+            result = [dict(kind='heading', ref=head, item=head, sub='heading')]
+            for b in cfg['screens'][screen]:
+                result.append(dict(kind='button', ref=b, item=b, sub='main'))
+        else:
+            base = view.heading(screen, 'load', True)
+            result = [dict(kind='heading', ref=OverrideRef(screen, 'heading', base), item=base, sub='heading')]
+            for item in view.items(screen, sample(screen), everything=True):
+                key = 'card%d' % ((item['number'] - 1) % 6 + 1) if item.get('kind') == 'card' else item['id']
+                result.append(dict(kind='button', ref=OverrideRef(screen, key, item), item=item, sub=item.get('kind', 'button')))
+        for item in cfg['labels'].get(screen, []):
+            result.append(dict(kind='label', ref=item, item=item, sub='label'))
+        return result
+
+    def current():
+        items = elements()
+        return items[state['sel']] if 0 <= state['sel'] < len(items) else None
+
+    def group():
+        items = elements()
+        chosen = [items[i] for i in sorted(state['multi']) if 0 <= i < len(items)]
+        return chosen if len(chosen) > 1 and state['sel'] in state['multi'] else [current()]
+
+    def element_name(el):
+        if el['kind'] == 'heading':
+            return 'Название: ' + el['ref']['text'].replace('\n', ' ')[:24]
+        if el['kind'] == 'button':
+            if el['sub'] == 'card':
+                return 'Карточка слота %d' % ((el['item']['number'] - 1) % 6 + 1)
+            if el['sub'] == 'stack':
+                return 'Строка предмета ' + el['item']['id'][3:]
+            if el['sub'] == 'note':
+                return {'desc': 'Панель описания', 'scrollbar': 'Полоса прокрутки'}.get(el['item']['id'], 'Панель')
+            return 'Кнопка: ' + el['item']['text']
+        return 'Текст: ' + el['ref']['text'].replace('\n', ' ')[:28]
+
+    def element_rect(el):
+        size = (pw, ph)
+        if el['kind'] == 'heading':
+            return view.heading_rect(dict(text=el['ref']['text'], x=el['ref']['x'], y=el['ref']['y'], size=el['ref']['size']), size)
+        if el['kind'] == 'button':
+            return view.rects([el['item']], size)[0]
+        return view.label_rect(el['ref'], size)
+
+    def redraw():
+        state['job'] = None
+        screen = state['screen']
+        items = view.items(screen, sample(screen), everything=True)
+        state['items'] = items
+        el = current()
+        index = -1
+        if el is not None and el['kind'] == 'button':
+            if screen in ('title', 'pause'):
+                index = next((i for i, b in enumerate(cfg['screens'][screen]) if b is el['ref']), -1)
+            else:
+                index = next((i for i, b in enumerate(items) if b['id'] == el['item']['id']), -1)
+        labels = view.visible_labels(screen)
+        image = view.render(items, index, (pw, ph), screen not in ('pause', 'items'), view.heading(screen), '', True, labels)
+        if screen in ('pause', 'items'):
+            base = Image.new('RGBA', (pw, ph), (74, 88, 112, 255))
+            base.alpha_composite(image)
+            image = base
+        sprite = view.cursor((pw, ph))
+        if sprite is not None:
+            cursor_image, hot = sprite
+            image = image.copy()
+            composite(image, cursor_image, round(pw * 0.62) - hot[0], round(ph * 0.5) - hot[1])
+        rgb_image = image.convert('RGB')
+        if state['photo'] is None:
+            state['photo'] = ImageTk.PhotoImage(rgb_image)
+            canvas.itemconfig(shot, image=state['photo'])
+        else:
+            state['photo'].paste(rgb_image)
+        canvas.delete('sel')
+        if el is not None:
+            l, t, r, b = element_rect(el)
+            canvas.create_rectangle(l - 2, t - 2, r + 2, b + 2, outline='#ffd35e', width=2, dash=(4, 3), tags='sel')
+            if el['kind'] == 'button':
+                for hx, hy in ((l, t), (r, t), (l, b), (r, b)):
+                    canvas.create_rectangle(hx - 5, hy - 5, hx + 5, hy + 5, fill='#ffd35e', outline='#202020', tags='sel')
+        if len(state['multi']) > 1:
+            every = elements()
+            for i in state['multi']:
+                if i != state['sel'] and 0 <= i < len(every):
+                    l, t, r, b = element_rect(every[i])
+                    canvas.create_rectangle(l - 2, t - 2, r + 2, b + 2, outline='#5ec8ff', width=2, tags='sel')
+        if state.get('band'):
+            canvas.create_rectangle(*state['band'], outline='#ffffff', dash=(2, 2), tags='sel')
+
+    def entry(parent, label, get, set_, cast=str, width=24):
+        row = ttk.Frame(parent)
+        row.pack(fill='x', pady=2)
+        ttk.Label(row, text=label, width=28).pack(side='left')
+        var = tk.StringVar(value=str(get()))
+
+        def write(*_):
+            if loading[0]:
+                return
+            try:
+                set_(cast(var.get()))
+            except (ValueError, TypeError):
+                return
+            touch()
+        var.trace_add('write', write)
+        ttk.Entry(row, textvariable=var, width=width).pack(side='left')
+        return var
+
+    def check(parent, label, get, set_):
+        var = tk.BooleanVar(value=bool(get()))
+
+        def write(*_):
+            if loading[0]:
+                return
+            set_(bool(var.get()))
+            touch()
+        var.trace_add('write', write)
+        ttk.Checkbutton(parent, text=label, variable=var).pack(anchor='w', pady=2)
+        return var
+
+    def pick(parent, label, get, set_, types, sound=False):
+        row = ttk.Frame(parent)
+        row.pack(fill='x', pady=2)
+        ttk.Label(row, text=label, width=28).pack(side='left')
+        var = tk.StringVar(value=get())
+
+        def choose():
+            path = filedialog.askopenfilename(parent=win, filetypes=types)
+            if path:
+                var.set(path)
+
+        def write(*_):
+            if loading[0]:
+                return
+            set_(var.get())
+            view.clear()
+            touch()
+        var.trace_add('write', write)
+        ttk.Entry(row, textvariable=var, width=18, state='readonly').pack(side='left')
+        ttk.Button(row, text='…', width=3, command=choose).pack(side='left', padx=2)
+        ttk.Button(row, text='✕', width=3, command=lambda: var.set('')).pack(side='left')
+        if sound:
+            ttk.Button(row, text='▶', width=3, command=lambda: play_file(var.get())).pack(side='left', padx=2)
+        return var
+
+    keep = []
+
+    def color(parent, label, get, set_):
+        row = ttk.Frame(parent)
+        row.pack(fill='x', pady=2)
+        ttk.Label(row, text=label, width=28).pack(side='left')
+        image = tk.PhotoImage(width=60, height=16)
+        keep.append(image)
+
+        def paint(value):
+            try:
+                image.put(value, to=(0, 0, 60, 16))
+            except tk.TclError:
+                pass
+        paint(get())
+
+        def choose():
+            picked = colorchooser.askcolor(color=get(), parent=win)
+            if picked and picked[1]:
+                set_(picked[1])
+                paint(picked[1])
+                button.config(text=picked[1])
+                touch()
+        button = ttk.Button(row, image=image, text=get(), compound='left', width=14, command=choose)
+        button.pack(side='left')
+        return button
+
+    def section(title, tab):
+        box = ttk.LabelFrame(tabs[tab], text=title, padding=8)
+        box.pack(fill='x', padx=8, pady=6)
+        return box
+
+    box = section('Общее', 'main')
+    check(box, 'Показывать меню в игре (главное при запуске, пауза по Esc)', lambda: cfg['enabled'], put(cfg, 'enabled'))
+    check(box, 'Разрешить сохранение из меню паузы (иначе — только командой в событии)', lambda: cfg['allow_save'], put(cfg, 'allow_save'))
+    entry(box, 'Название игры', lambda: cfg['title']['text'], put(cfg['title'], 'text'))
+    entry(box, 'Размер названия', lambda: cfg['title']['size'], put(cfg['title'], 'size'), ranged(8, 400, True))
+    entry(box, 'Название: X, %', lambda: round(cfg['title']['x'] * 100, 1), lambda v: cfg['title'].__setitem__('x', v / 100), ranged(-100, 200))
+    entry(box, 'Название: Y, %', lambda: round(cfg['title']['y'] * 100, 1), lambda v: cfg['title'].__setitem__('y', v / 100), ranged(-100, 200))
+    color(box, 'Цвет названия', lambda: cfg['title']['color'], put(cfg['title'], 'color'))
+    pick(box, 'Шрифт меню (ttf / otf)', lambda: cfg['font'], put(cfg, 'font'), [('Шрифты', '*.ttf *.otf'), ('Все файлы', '*.*')])
+    entry(box, 'Размер текста кнопок', lambda: cfg['font_size'], put(cfg, 'font_size'), ranged(6, 200, True))
+    entry(box, 'Затемнение при паузе, %', lambda: round(cfg['pause_dim'] * 100), lambda v: cfg.__setitem__('pause_dim', v / 100), ranged(0, 100))
+
+    box = section('Переход при запуске игры', 'main')
+    effect_names = {'none': 'Нет', 'fade': 'Затемнение', 'flash': 'Белая вспышка', 'noise': 'Помехи (телевизор)'}
+    row = ttk.Frame(box)
+    row.pack(fill='x', pady=2)
+    ttk.Label(row, text='Эффект', width=28).pack(side='left')
+    effect_var = tk.StringVar(value=effect_names.get(cfg['transition']['effect'], 'Затемнение'))
+    ttk.Combobox(row, textvariable=effect_var, values=list(effect_names.values()), state='readonly', width=22).pack(side='left')
+    effect_var.trace_add('write', lambda *_: (cfg['transition'].__setitem__('effect', next((k for k, v in effect_names.items() if v == effect_var.get()), 'fade')), touch()))
+    entry(box, 'Длительность, сек', lambda: cfg['transition']['duration'], put(cfg['transition'], 'duration'), ranged(0, 10))
+    color(box, 'Цвет затемнения', lambda: cfg['transition']['color'], put(cfg['transition'], 'color'))
+    ttk.Label(box, text='Эффект играет при новой игре и при загрузке сохранения: экран гаснет, игра подменяется, затем проявляется.', wraplength=430, justify='left').pack(anchor='w', pady=4)
+
+    box = section('Фон главного меню', 'style')
+    pick(box, 'Картинка', lambda: cfg['background']['file'], put(cfg['background'], 'file'), IMAGES)
+    color(box, 'Цвет фона', lambda: cfg['background']['color'], put(cfg['background'], 'color'))
+    row = ttk.Frame(box)
+    row.pack(fill='x', pady=2)
+    ttk.Label(row, text='Размещение', width=28).pack(side='left')
+    fit_var = tk.StringVar(value=FIT_NAMES.get(cfg['background']['fit'], FIT_NAMES['auto']))
+    ttk.Combobox(row, textvariable=fit_var, values=list(FIT_NAMES.values()), state='readonly', width=22).pack(side='left')
+    fit_var.trace_add('write', lambda *_: (cfg['background'].__setitem__('fit', next((k for k, v in FIT_NAMES.items() if v == fit_var.get()), 'auto')), touch()))
+
+    box = section('Стиль кнопок', 'style')
+    for key, label in COLOR_NAMES:
+        color(box, label, lambda key=key: cfg['colors'][key], put(cfg['colors'], key))
+    entry(box, 'Скругление', lambda: cfg['button_style']['radius'], put(cfg['button_style'], 'radius'), ranged(0, 200, True))
+    entry(box, 'Толщина рамки', lambda: cfg['button_style']['border'], put(cfg['button_style'], 'border'), ranged(0, 40, True))
+    entry(box, 'Непрозрачность, %', lambda: round(cfg['button_style']['opacity'] * 100), lambda v: cfg['button_style'].__setitem__('opacity', v / 100), ranged(0, 100))
+
+    def text_style(title, key):
+        st = cfg[key]
+        box = section(title, 'text')
+        entry(box, 'Окантовка, px', lambda: st['outline'], put(st, 'outline'), ranged(0, 30))
+        color(box, 'Цвет окантовки', lambda: st['outline_color'], put(st, 'outline_color'))
+        entry(box, 'Тень: смещение, px', lambda: st['shadow'], put(st, 'shadow'), ranged(0, 60))
+        entry(box, 'Тень: размытие, px', lambda: st['shadow_blur'], put(st, 'shadow_blur'), ranged(0, 40))
+        color(box, 'Цвет тени', lambda: st['shadow_color'], put(st, 'shadow_color'))
+        entry(box, 'Тень: непрозрачность, %', lambda: round(st['shadow_opacity'] * 100), lambda v: st.__setitem__('shadow_opacity', v / 100), ranged(0, 100))
+    text_style('Текст кнопок и надписей', 'text_style')
+    text_style('Название игры и заголовки', 'title_style')
+    ttk.Label(tabs['text'], text='Размер и цвета текста кнопок — на вкладках «Общее» и «Фон и кнопки». Смещение 0 выключает тень, окантовка 0 выключает обводку.', wraplength=430, justify='left').pack(anchor='w', padx=8, pady=4)
+
+    box = section('Звуки интерфейса', 'sound')
+    pick(box, 'Наведение на кнопку', lambda: cfg['sounds']['hover'], put(cfg['sounds'], 'hover'), SOUNDS, True)
+    pick(box, 'Нажатие', lambda: cfg['sounds']['click'], put(cfg['sounds'], 'click'), SOUNDS, True)
+    pick(box, 'Назад', lambda: cfg['sounds']['back'], put(cfg['sounds'], 'back'), SOUNDS, True)
+    pick(box, 'Загрузка сохранения', lambda: cfg['sounds']['load'], put(cfg['sounds'], 'load'), SOUNDS, True)
+    pick(box, 'Сохранение', lambda: cfg['sounds']['save'], put(cfg['sounds'], 'save'), SOUNDS, True)
+
+    box = section('Музыка меню', 'sound')
+    pick(box, 'Главное меню (повтор)', lambda: cfg['music'], put(cfg, 'music'), SOUNDS)
+    pick(box, 'Пауза (повтор)', lambda: cfg['music_pause'], put(cfg, 'music_pause'), SOUNDS)
+    ttk.Label(box, text='Музыка играет, пока открыто меню, и затихает при начале игры. Громкость — в настройках игры (Звук → Музыка меню).', wraplength=420, justify='left').pack(anchor='w', pady=4)
+
+    box = section('Курсор мыши', 'cursor')
+    pick(box, 'Картинка курсора', lambda: cfg['cursor']['file'], put(cfg['cursor'], 'file'), IMAGES)
+    entry(box, 'Точка клика X', lambda: cfg['cursor']['hotspot'][0], lambda v: cfg['cursor']['hotspot'].__setitem__(0, v), ranged(-2000, 2000, True))
+    entry(box, 'Точка клика Y', lambda: cfg['cursor']['hotspot'][1], lambda v: cfg['cursor']['hotspot'].__setitem__(1, v), ranged(-2000, 2000, True))
+    entry(box, 'Масштаб', lambda: cfg['cursor']['scale'], put(cfg['cursor'], 'scale'), ranged(0.1, 8))
+
+    box = section('Элементы экрана', 'button')
+    note = ttk.Label(box, text='', wraplength=430, justify='left')
+    note.pack(anchor='w')
+    list_frame = ttk.Frame(box)
+    list_frame.pack(fill='x')
+    lb = tk.Listbox(list_frame, height=9, exportselection=False, activestyle='none', selectmode='extended')
+    lb.pack(fill='x', pady=4)
+    actions = ttk.Frame(box)
+    actions.pack(fill='x', pady=2)
+    form = ttk.LabelFrame(box, text='Свойства', padding=6)
+    form.pack(fill='x', pady=6)
+    rows = {}
+    vars_ = {key: tk.StringVar() for key in ('text', 'x', 'y', 'w', 'h', 'size', 'image', 'image_hover')}
+    visible_var = tk.BooleanVar(value=True)
+    color_image = tk.PhotoImage(width=60, height=16)
+    keep.append(color_image)
+    guard = [False]
+
+    def get_field(key):
+        el = current()
+        ref = el['ref']
+        if key == 'text':
+            return ref['text'].replace('\n', '\\n')
+        if key in ('x', 'y', 'w', 'h'):
+            return str(round(ref[key] * 100, 1))
+        return str(ref.get(key, ''))
+
+    def set_field(key, value):
+        el = current()
+        if el is None or loading[0]:
+            return
+        ref = el['ref']
+        if key == 'text':
+            ref['text'] = value.replace('\\n', '\n')
+            refresh_list(False)
+        else:
+            ref[key] = value
+        touch()
+
+    def form_row(key, label, cast=None, scale=None, browse=False):
+        row = ttk.Frame(form)
+        ttk.Label(row, text=label, width=26).pack(side='left')
+        var = vars_[key]
+        ttk.Entry(row, textvariable=var, width=22, state='readonly' if browse else 'normal').pack(side='left')
+        if browse:
+            def choose():
+                path = filedialog.askopenfilename(parent=win, filetypes=IMAGES)
+                if path:
+                    var.set(path)
+            ttk.Button(row, text='…', width=3, command=choose).pack(side='left', padx=2)
+            ttk.Button(row, text='✕', width=3, command=lambda: var.set('')).pack(side='left')
+
+        def write(*_):
+            if loading[0]:
+                return
+            try:
+                value = cast(var.get()) if cast else var.get()
+            except (ValueError, TypeError):
+                return
+            if browse:
+                view.clear()
+            set_field(key, value / scale if scale else value)
+        var.trace_add('write', write)
+        rows[key] = row
+
+    form_row('text', 'Текст (\\n — новая строка)')
+    form_row('x', 'Центр X, %', ranged(-50, 150), 100)
+    form_row('y', 'Центр Y, %', ranged(-50, 150), 100)
+    form_row('w', 'Ширина, % экрана', ranged(2, 200), 100)
+    form_row('h', 'Высота, % экрана', ranged(2, 200), 100)
+    form_row('size', 'Размер текста', ranged(6, 400, True))
+    form_row('image', 'Картинка кнопки', browse=True)
+    form_row('image_hover', 'Картинка при наведении', browse=True)
+    color_row = ttk.Frame(form)
+    ttk.Label(color_row, text='Цвет текста', width=26).pack(side='left')
+
+    def choose_text_color():
+        el = current()
+        if el is None:
+            return
+        picked = colorchooser.askcolor(color=el['ref']['color'], parent=win)
+        if picked and picked[1]:
+            el['ref']['color'] = picked[1]
+            paint_color()
+            touch()
+    color_button = ttk.Button(color_row, image=color_image, text='', compound='left', width=14, command=choose_text_color)
+    color_button.pack(side='left')
+    rows['color'] = color_row
+    visible_row = ttk.Checkbutton(form, text='Показывать в игре', variable=visible_var)
+    rows['visible'] = visible_row
+
+    def paint_color():
+        el = current()
+        if el is not None and 'color' in el['ref']:
+            try:
+                color_image.put(el['ref']['color'], to=(0, 0, 60, 16))
+            except tk.TclError:
+                pass
+            color_button.config(text=el['ref']['color'])
+
+    def on_visible(*_):
+        el = current()
+        if el is not None and not loading[0]:
+            el['ref']['visible'] = bool(visible_var.get())
+            refresh_list(False)
+            touch()
+    visible_var.trace_add('write', on_visible)
+
+    def fields_for(el):
+        if el['kind'] in ('heading', 'label'):
+            return ('text', 'x', 'y', 'size', 'color', 'visible')
+        sub = el['sub']
+        if sub in ('card', 'stack', 'note') or (sub == 'button' and el['item'].get('id') == 'slot_action'):
+            return ('x', 'y', 'w', 'h', 'visible')
+        if sub in ('slider', 'choice', 'keys'):
+            return ('text', 'x', 'y', 'w', 'h', 'visible')
+        return ('text', 'x', 'y', 'w', 'h', 'image', 'image_hover', 'visible')
+
+    def load_fields():
+        el = current()
+        for row in rows.values():
+            row.pack_forget()
+        if el is None:
+            note.config(text='')
+            return
+        note.config(text='')
+        loading[0] = True
+        try:
+            for key in fields_for(el):
+                if key == 'visible':
+                    visible_var.set(bool(el['ref'].get('visible', True)))
+                elif key == 'color':
+                    paint_color()
+                else:
+                    vars_[key].set(get_field(key))
+                rows[key].pack(fill='x', pady=2, anchor='w')
+        finally:
+            loading[0] = False
+
+    def sync_fields():
+        el = current()
+        if el is None:
+            return
+        loading[0] = True
+        try:
+            for key in ('x', 'y', 'w', 'h'):
+                if key in fields_for(el) and vars_[key].get() != get_field(key):
+                    vars_[key].set(get_field(key))
+        finally:
+            loading[0] = False
+
+    def refresh_list(select=True):
+        guard[0] = True
+        try:
+            lb.delete(0, 'end')
+            for el in elements():
+                lb.insert('end', ('[x] ' if el['ref'].get('visible', True) else '[  ] ') + element_name(el))
+            if lb.size() and 0 <= state['sel'] < lb.size():
+                lb.selection_clear(0, 'end')
+                for i in state['multi'] | {state['sel']}:
+                    if 0 <= i < lb.size():
+                        lb.selection_set(i)
+        finally:
+            guard[0] = False
+
+    def select(index, keep=False):
+        state['sel'] = index
+        if not keep:
+            state['multi'] = {index}
+        refresh_list()
+        load_fields()
+        redraw()
+
+    def on_list(event):
+        if guard[0]:
+            return
+        picked = lb.curselection()
+        if not picked:
+            return
+        state['multi'] = set(picked)
+        if state['sel'] not in picked:
+            state['sel'] = picked[0]
+        load_fields()
+        redraw()
+    lb.bind('<<ListboxSelect>>', on_list)
+
+    def toggle_visible():
+        el = current()
+        if el is None:
+            return
+        value = not el['ref'].get('visible', True)
+        for member in group():
+            if member is not None:
+                member['ref']['visible'] = value
+        refresh_list()
+        load_fields()
+        touch()
+
+    def add_label():
+        screen = state['screen']
+        cfg['labels'].setdefault(screen, []).append(dict(text='Новый текст', x=0.5, y=0.9, size=24, color='#ffffff', visible=True))
+        select(len(elements()) - 1)
+        a.dirty = True
+
+    def delete_label():
+        el = current()
+        if el is None or el['kind'] != 'label':
+            messagebox.showinfo('Удаление', 'Удалять можно только добавленные тексты. Кнопки и название можно скрыть.', parent=win)
+            return
+        cfg['labels'][state['screen']].remove(el['ref'])
+        state['sel'] = max(0, state['sel'] - 1)
+        state['multi'] = {state['sel']}
+        a.dirty = True
+        refresh_list()
+        load_fields()
+        redraw()
+
+    def reset_screen():
+        screen = state['screen']
+        if messagebox.askyesno('Сброс', 'Вернуть все элементы этого экрана к начальным (текст, положение, размер, видимость)?', parent=win):
+            if screen in ('title', 'pause'):
+                cfg['screens'][screen] = stack(screen)
+            else:
+                cfg.setdefault('overrides', {})[screen] = {}
+            state['sel'] = 0
+            state['multi'] = {0}
+            a.dirty = True
+            refresh_list()
+            load_fields()
+            redraw()
+    ttk.Button(actions, text='Показать / скрыть', command=toggle_visible).pack(side='left', padx=2)
+    ttk.Button(actions, text='Добавить текст', command=add_label).pack(side='left', padx=2)
+    ttk.Button(actions, text='Удалить текст', command=delete_label).pack(side='left', padx=2)
+    ttk.Button(actions, text='Сбросить экран', command=reset_screen).pack(side='left', padx=2)
+
+    def change_screen(*_):
+        state['screen'] = next((k for k, v in SCREENS.items() if v == screen_var.get()), 'title')
+        state['sel'] = 0
+        state['multi'] = {0}
+        refresh_list()
+        load_fields()
+        redraw()
+    combo.bind('<<ComboboxSelected>>', change_screen)
+
+    def handle_hit(x, y):
+        el = current()
+        if el is None or el['kind'] != 'button':
+            return False
+        l, t, r, b = element_rect(el)
+        return any(abs(x - hx) <= 8 and abs(y - hy) <= 8 for hx, hy in ((l, t), (r, t), (l, b), (r, b)))
+
+    def press(event):
+        canvas.focus_set()
+        state['mode'] = None
+        state['band'] = None
+        if len(state['multi']) <= 1 and handle_hit(event.x, event.y):
+            state['mode'] = ('resize',)
+            return
+        items = elements()
+        shift = bool(event.state & 0x1)
+        state['mode'] = ('band', event.x, event.y)
+        for i in range(len(items) - 1, -1, -1):
+            l, t, r, b = element_rect(items[i])
+            if l - 3 <= event.x <= r + 3 and t - 3 <= event.y <= b + 3:
+                book.select(tabs['button'])
+                if shift:
+                    now = set(state['multi']) | {state['sel']}
+                    if i in now and len(now) > 1:
+                        now.discard(i)
+                    else:
+                        now.add(i)
+                    state['multi'] = now
+                    select(i if i in now else min(now), keep=True)
+                elif i in state['multi'] and len(state['multi']) > 1:
+                    select(i, keep=True)
+                else:
+                    select(i)
+                state['mode'] = ('move', event.x - (l + r) / 2, event.y - (t + b) / 2, event.x, event.y)
+                return
+
+    def drag(event):
+        mode = state['mode']
+        el = current()
+        if not mode:
+            return
+        if mode[0] == 'band':
+            state['band'] = (mode[1], mode[2], event.x, event.y)
+            redraw()
+            return
+        if el is None:
+            return
+        ref = el['ref']
+        if mode[0] == 'move':
+            members = group()
+            if len(members) > 1:
+                dx = (event.x - mode[3]) / pw
+                dy = (event.y - mode[4]) / ph
+                state['mode'] = ('move', mode[1], mode[2], event.x, event.y)
+                for member in members:
+                    target = member['ref']
+                    target['x'] = round(min(1.0, max(0.0, target['x'] + dx)), 4)
+                    target['y'] = round(min(1.0, max(0.0, target['y'] + dy)), 4)
+            else:
+                x = (event.x - mode[1]) / pw
+                y = (event.y - mode[2]) / ph
+                if event.state & 0x4:
+                    x = round(x * 20) / 20
+                    y = round(y * 20) / 20
+                ref['x'] = round(min(1.0, max(0.0, x)), 4)
+                ref['y'] = round(min(1.0, max(0.0, y)), 4)
+        elif mode[0] == 'resize' and el['kind'] == 'button':
+            ref['w'] = round(min(2.0, max(0.03, 2 * abs(event.x - ref['x'] * pw) / pw)), 4)
+            ref['h'] = round(min(2.0, max(0.03, 2 * abs(event.y - ref['y'] * ph) / ph)), 4)
+        sync_fields()
+        touch()
+
+    def release(event):
+        mode = state['mode']
+        state['mode'] = None
+        if mode and mode[0] == 'band':
+            band = state.get('band')
+            state['band'] = None
+            if band:
+                l0, r0 = sorted((band[0], band[2]))
+                t0, b0 = sorted((band[1], band[3]))
+                found = set()
+                for i, member in enumerate(elements()):
+                    l, t, r, b = element_rect(member)
+                    if l <= r0 and r >= l0 and t <= b0 and b >= t0:
+                        found.add(i)
+                if found:
+                    state['multi'] = found
+                    state['sel'] = min(found)
+                    refresh_list()
+                    load_fields()
+            redraw()
+
+    def nudge(dx, dy, event):
+        el = current()
+        if el is None:
+            return 'break'
+        step = 0.01 if event.state & 1 else 0.002
+        for member in group():
+            ref = member['ref']
+            ref['x'] = round(min(1.0, max(0.0, ref['x'] + dx * step)), 4)
+            ref['y'] = round(min(1.0, max(0.0, ref['y'] + dy * step)), 4)
+        sync_fields()
+        touch()
+        return 'break'
+    canvas.bind('<Button-1>', press)
+    canvas.bind('<B1-Motion>', drag)
+    canvas.bind('<ButtonRelease-1>', release)
+    for name_, dx_, dy_ in (('Left', -1, 0), ('Right', 1, 0), ('Up', 0, -1), ('Down', 0, 1)):
+        canvas.bind('<' + name_ + '>', lambda e, dx_=dx_, dy_=dy_: nudge(dx_, dy_, e))
+
+    ttk.Button(footer, text='Закрыть', command=win.destroy).pack(side='right', padx=6)
+    ttk.Label(footer, text='Перетаскивайте элементы мышью (Ctrl — по сетке 5%), углы кнопки меняют размер, стрелки двигают. Изменения применяются сразу. Не забудьте сохранить проект.').pack(side='left')
+    refresh_list()
+    load_fields()
+    redraw()
+    wait(a, win)
+
+
+===== FILE: editor/menus.py (5622 байт) =====
+import tkinter as tk
+from tkinter import ttk
+
+def open_profiles(a):
+    from editor.profiles_ui import manage
+    manage(a)
+
+def open_faces(a):
+    from editor.faces_ui import show
+    show(a)
+
+def open_items(a):
+    from editor.items_ui import show
+    show(a)
+
+def open_variables(a):
+    from editor.conditions import manage_variables
+    manage_variables(a, a.project)
+
+def open_menu_editor(a):
+    from editor.menu_ui import open_editor
+    open_editor(a)
+
+def open_play_settings(a):
+    from editor.play_settings import show
+    show(a, False)
+
+def open_game_export(a):
+    from editor.game_export_ui import show
+    show(a)
+
+
+def build(a):
+    from editor.play_settings import install
+    install(a)
+    menu = tk.Menu(a.window)
+    a.window.config(menu=menu)
+    groups = [('Файл', [('Новый пустой проект…', 'new_project'), ('Новый тестовый проект', 'demo'), ('Открыть…', 'open'), ('Сохранить', 'save'), ('Сохранить как…', 'save_as'), ('Добавить локацию…', 'add_map'), ('Переименовать локацию…', 'rename_map'), ('Удалить локацию…', 'delete_map'), ('Заменить фон…', 'background'), ('Выход', 'quit')]), ('Вид', [('Вписать карту', 'fit'), ('Настройки…', 'settings'), ('Окно диалога…', 'dialogue_style'), ('Журнал', 'log')]), ('Сцена', [('Просмотр / редактор', 'play'), ('Выбрать героя…', 'hero'), ('Общие переключатели…', 'switches'), ('Удалить выбранное событие', 'delete_event'), ('Сбросить исполнение', 'reset')]), ('Ресурсы', [('Добавить графику…', 'import')]), ('Запись', [('Начать исполнение', 'record'), ('Стоп', 'stop'), ('Экспорт MP4…', 'export'), ('Папка записей', 'videos')]), ('Справка', [('Инструкция', 'help'), ('Журналы', 'logs'), ('Тест ошибки', 'test')])]
+    for text, items in groups:
+        sub = tk.Menu(menu, tearoff=False)
+        menu.add_cascade(label=text, menu=sub)
+        for label, action in items:
+            sub.add_command(label=label, command=lambda name=action: a.action(name))
+        if text == 'Файл':
+            sub.add_separator()
+            sub.add_command(label='Экспортировать игру…', command=lambda: open_game_export(a))
+        if text == 'Вид':
+            sub.add_checkbutton(label='Сетка', variable=a.grid)
+            sub.add_checkbutton(label='Разметка (рамки событий)', variable=a.marks)
+            sub.add_checkbutton(label='Препятствия', variable=a.obstacles)
+        if text == 'Сцена':
+            sub.add_command(label='Переменные (числа)…', command=lambda: open_variables(a))
+            sub.add_command(label='Настройки игры (кадры, видеокарта)…', command=lambda: open_play_settings(a))
+            sub.add_command(label='Меню игры (главное, пауза)…', command=lambda: open_menu_editor(a))
+            sub.add_command(label='Музыка локации…', command=lambda: a.action('map_music'))
+            sub.add_checkbutton(label='Проверять препятствия', variable=a.collisions)
+            sub.add_separator()
+            sub.add_command(label='Размер события… (или тянуть за угол)', command=lambda: a.event_command('size'))
+            sub.add_command(label='Копировать событие (Ctrl+C)', command=lambda: a.event_command('copy'))
+            sub.add_command(label='Вставить событие (Ctrl+V)', command=lambda: a.event_command('paste'))
+            sub.add_command(label='Дублировать событие (Ctrl+D)', command=lambda: a.event_command('duplicate'))
+        if text == 'Ресурсы':
+            sub.add_command(label='Управление графикой и героем…', command=lambda: open_profiles(a))
+            sub.add_command(label='Аватарки и эмоции…', command=lambda: open_faces(a))
+            sub.add_command(label='Предметы…', command=lambda: open_items(a))
+    bar = ttk.Frame(a.window, padding=5)
+    bar.pack(fill='x')
+    for label, action in [('Открыть', 'open'), ('Сохранить', 'save'), ('Вписать', 'fit'), ('Настройки', 'settings'), ('Герой…', 'hero'), ('Просмотр', 'play'), ('Записать', 'record'), ('Стоп', 'stop'), ('MP4…', 'export')]:
+        ttk.Button(bar, text=label, command=lambda name=action: a.action(name)).pack(side='left', padx=3)
+    from editor.ambient import install as install_ambient
+    install_ambient(a, bar)
+    tools = ttk.Frame(a.window, padding=5)
+    tools.pack(fill='x')
+    a.map_var = tk.StringVar()
+    a.map_box = ttk.Combobox(tools, textvariable=a.map_var, state='readonly', width=14)
+    a.map_box.pack(side='left', padx=4)
+    a.map_box.bind('<<ComboboxSelected>>', lambda e: a.choose_map())
+    for text, value in [('Событие / выбор', 'event'), ('Преграда', 'block'), ('Стереть', 'erase'), ('Старт героя', 'spawn'), ('Простой рычаг', 'lever'), ('Диалог с вариантами', 'choice')]:
+        ttk.Radiobutton(tools, text=text, variable=a.tool, value=value).pack(side='left', padx=4)
+    ttk.Button(tools, text='Удалить событие', command=lambda: a.action('delete_event')).pack(side='left', padx=6)
+
+
+===== FILE: editor/modal.py (578 байт) =====
+def wait(a, w):
+    if hasattr(a, 'theme'):
+        a.theme.apply_window(w)
+    previous = a.window.grab_current()
+    a.modal += 1
+    a.keys.clear()
+    w.transient(previous or a.window)
+    w.grab_set()
+    try:
+        a.window.wait_window(w)
+    finally:
+        a.modal -= 1
+        a.keys.clear()
+        a.last = __import__('time').perf_counter()
+        a.invalidate()
+        if previous is not None and previous.winfo_exists():
+            previous.grab_set()
+            previous.focus_set()
+        elif a.running and a.modal == 0:
+            a.canvas.focus_set()
+
+
+===== FILE: editor/movement_ui.py (6688 байт) =====
+import copy
+import math
+import tkinter as tk
+from tkinter import ttk, simpledialog, messagebox
+from editor.modal import wait
+MODES = {'Стоять': 'fixed', 'Случайное блуждание': 'random', 'Подходить к герою': 'approach', 'По маршруту': 'route'}
+OPS = {'Шаг вверх': 'up', 'Шаг вниз': 'down', 'Шаг влево': 'left', 'Шаг вправо': 'right', 'Случайный шаг': 'random_step', 'Подождать': 'wait', 'Случайная пауза': 'random_wait', 'Повернуться': 'turn'}
+
+def edit(a, page):
+    cfg = copy.deepcopy(page.get('movement', {}))
+    route = cfg.get('route', [])
+    w = tk.Toplevel(a.window)
+    w.title('Движение NPC')
+    width = min(640, max(520, w.winfo_screenwidth() - 100))
+    height = min(600, max(420, w.winfo_screenheight() - 160))
+    w.geometry(f'{width}x{height}')
+    w.minsize(520, 420)
+    w.columnconfigure(0, weight=1)
+    w.rowconfigure(1, weight=1)
+    form = ttk.Frame(w, padding=8)
+    form.grid(row=0, column=0, sticky='ew')
+    form.columnconfigure(1, weight=1)
+    values = {}
+    fields = [('mode', 'Движение', next((k for k, v in MODES.items() if v == cfg.get('mode', 'fixed'))), list(MODES)), ('speed', 'Скорость, px/с', cfg.get('speed', 100), None), ('delay', 'Пауза между шагами, с', cfg.get('delay', 0.3), None), ('radius', 'Радиус блуждания, клеток', cfg.get('radius', 3), None)]
+    for row, (key, title, value, choices) in enumerate(fields):
+        ttk.Label(form, text=title).grid(row=row, column=0, sticky='w', padx=(0, 10), pady=2)
+        var = tk.StringVar(value=str(value))
+        values[key] = var
+        widget = ttk.Combobox(form, textvariable=var, values=choices, state='readonly') if choices else ttk.Entry(form, textvariable=var)
+        widget.grid(row=row, column=1, sticky='ew', pady=2)
+    repeat = tk.BooleanVar(value=cfg.get('repeat', True))
+    ttk.Checkbutton(form, text='Повторять маршрут', variable=repeat).grid(row=4, column=0, columnspan=2, sticky='w', pady=3)
+    area = ttk.Frame(w, padding=(8, 0))
+    area.grid(row=1, column=0, sticky='nsew')
+    area.columnconfigure(0, weight=1)
+    area.rowconfigure(0, weight=1)
+    box = tk.Listbox(area, height=6, exportselection=False)
+    box.grid(row=0, column=0, sticky='nsew')
+    scroll = ttk.Scrollbar(area, orient='vertical', command=box.yview)
+    scroll.grid(row=0, column=1, sticky='ns')
+    box.configure(yscrollcommand=scroll.set)
+
+    def refresh():
+        box.delete(0, 'end')
+        for i, c in enumerate(route):
+            title = next((k for k, v in OPS.items() if v == c['op']))
+            if c['op'] == 'wait':
+                title += ': ' + str(c.get('seconds', 1)) + ' с'
+            elif c['op'] == 'random_wait':
+                title += ': ' + str(c.get('min_seconds', 1)) + '–' + str(c.get('max_seconds', 3)) + ' с'
+            elif c['op'] == 'turn':
+                title += ' ' + ['↓', '←', '→', '↑'][c.get('direction', 0)]
+            box.insert('end', str(i + 1) + '. ' + title)
+    controls = ttk.Frame(w, padding=8)
+    controls.grid(row=2, column=0, sticky='ew')
+    controls.columnconfigure(0, weight=1)
+    op = tk.StringVar(value='Шаг вверх')
+    ttk.Combobox(controls, textvariable=op, values=list(OPS), state='readonly').grid(row=0, column=0, sticky='ew', padx=(0, 6))
+
+    def add():
+        c = {'op': OPS[op.get()]}
+        try:
+            if c['op'] == 'wait':
+                value = simpledialog.askfloat('Ожидание', 'Секунд (0–60):', minvalue=0, maxvalue=60, parent=w)
+                if value is None:
+                    return
+                c['seconds'] = value
+            elif c['op'] == 'random_wait':
+                lo = simpledialog.askfloat('Случайная пауза', 'Минимум секунд (0–60):', initialvalue=1, minvalue=0, maxvalue=60, parent=w)
+                if lo is None:
+                    return
+                hi = simpledialog.askfloat('Случайная пауза', 'Максимум секунд:', initialvalue=max(lo, 3), minvalue=lo, maxvalue=60, parent=w)
+                if hi is None:
+                    return
+                c.update(min_seconds=lo, max_seconds=hi)
+            elif c['op'] == 'turn':
+                direction = simpledialog.askinteger('Поворот', '0 вниз / 1 влево / 2 вправо / 3 вверх', minvalue=0, maxvalue=3, parent=w)
+                if direction is None:
+                    return
+                c['direction'] = direction
+            route.append(c)
+            refresh()
+        finally:
+            if w.winfo_exists():
+                w.grab_set()
+
+    def remove():
+        if box.curselection():
+            route.pop(box.curselection()[0])
+            refresh()
+
+    def move(delta):
+        if box.curselection():
+            i = box.curselection()[0]
+            j = i + delta
+            if 0 <= j < len(route):
+                route[i], route[j] = (route[j], route[i])
+                refresh()
+                box.selection_set(j)
+    ttk.Button(controls, text='Добавить', command=add).grid(row=0, column=1, sticky='ew')
+    buttons = ttk.Frame(controls)
+    buttons.grid(row=1, column=0, columnspan=2, sticky='ew', pady=(4, 0))
+    for col, (title, fn) in enumerate([('Удалить', remove), ('Выше', lambda: move(-1)), ('Ниже', lambda: move(1))]):
+        buttons.columnconfigure(col, weight=1)
+        ttk.Button(buttons, text=title, command=fn).grid(row=0, column=col, sticky='ew', padx=2)
+    footer = ttk.Frame(w, padding=(8, 0, 8, 8))
+    footer.grid(row=3, column=0, sticky='ew')
+
+    def save():
+        try:
+            speed = float(values['speed'].get().replace(',', '.'))
+            delay = float(values['delay'].get().replace(',', '.'))
+            radius = int(values['radius'].get())
+            if not math.isfinite(speed + delay) or not (1 <= speed <= 2000 and 0 <= delay <= 60 and (1 <= radius <= 100)):
+                raise ValueError('Проверьте скорость, паузу и радиус')
+            updated = dict(cfg)
+            updated.update(mode=MODES[values['mode'].get()], speed=speed, delay=delay, radius=radius, repeat=repeat.get(), route=route)
+            page['movement'] = updated
+            w.destroy()
+        except ValueError as exc:
+            messagebox.showerror('Движение', str(exc), parent=w)
+    ttk.Button(footer, text='Применить', command=save).pack(side='left', padx=(0, 6))
+    ttk.Button(footer, text='Отмена', command=w.destroy).pack(side='left')
+    refresh()
+    wait(a, w)
+
+
+===== FILE: editor/navigation.py (464 байт) =====
+def fit(a):
+    w, h = a.scene.size(a.project, a.world.map_id)
+    a.zoom = max(0.05, min(4.0, min(max(1, a.canvas.winfo_width()) / w, max(1, a.canvas.winfo_height()) / h) * 0.94))
+    a.cx = 0.0
+    a.cy = 0.0
+    a.invalidate()
+
+def wheel(a, e):
+    if a.playing or a.job:
+        return
+    old = a.zoom
+    a.zoom = max(0.05, min(4.0, old * 1.15 ** (e.delta / 120)))
+    a.cx += e.x / old - e.x / a.zoom
+    a.cy += e.y / old - e.y / a.zoom
+    a.invalidate()
+
+
+===== FILE: editor/object_overlay.py (1714 байт) =====
+from PIL import Image, ImageDraw
+from engine.zones import object_zones
+from editor.object_tools import definitions, draw_order, bounds
+
+def draw(a, image):
+    tool = a.tool.get() == 'object'
+    if not (tool or a.obstacles.get()):
+        return image
+    z = a.zoom
+    zones = object_zones(a.project, a.world.map)
+    if zones:
+        overlay = Image.new('RGBA', image.size)
+        o = ImageDraw.Draw(overlay)
+        for left, top, right, bottom in zones:
+            rect = (round((left - a.cx) * z), round((top - a.cy) * z), round((right - a.cx) * z), round((bottom - a.cy) * z))
+            o.rectangle(rect, fill=(255, 40, 80, 100), outline=(20, 8, 12, 255), width=7)
+            o.rectangle(rect, outline=(255, 60, 110, 255), width=4)
+        image = Image.alpha_composite(image.convert('RGBA'), overlay).convert('RGB')
+    if not tool:
+        return image
+    d = ImageDraw.Draw(image)
+    for _, _, o, od in draw_order(a.world.map, definitions(a.project)):
+        box = bounds(a, o, od)
+        if box is None:
+            continue
+        _, left, top, right, bottom = box
+        chosen = o['id'] == a.selected_object
+        rect = (round((left - a.cx) * z), round((top - a.cy) * z), round((right - a.cx) * z), round((bottom - a.cy) * z))
+        d.rectangle(rect, outline='#55e5ff' if chosen else '#8aa0b8', width=3 if chosen else 1)
+        ax = round((o['x'] - a.cx) * z)
+        ay = round((o['y'] - a.cy) * z)
+        d.line((ax - 8, ay, ax + 8, ay), fill='#ffffff', width=4)
+        d.line((ax, ay - 8, ax, ay + 8), fill='#ffffff', width=4)
+        d.line((ax - 7, ay, ax + 7, ay), fill='#ff2f6a', width=2)
+        d.line((ax, ay - 7, ax, ay + 7), fill='#ff2f6a', width=2)
+    return image
+
+
+===== FILE: editor/object_tools.py (5003 байт) =====
+import math
+import uuid
+
+RANK = {'below': 0, 'normal': 1, 'above': 2}
+
+def definitions(p):
+    return p.setdefault('object_defs', {})
+
+ZDEFAULT = {'below': -100, 'normal': 0, 'above': 100}
+
+def z_of(od):
+    z = od.get('z')
+    return z if z is not None else ZDEFAULT.get(od.get('layer', 'normal'), 0)
+
+def order_key(o, od):
+    return o['y'] + od.get('sort_offset', 0) + o.get('sort_offset', 0)
+
+def draw_order(m, defs):
+    items = []
+    for o in m.get('objects', []):
+        od = defs.get(o['def'])
+        if od is not None:
+            items.append((RANK.get(od.get('layer', 'normal'), 1), (z_of(od), order_key(o, od)), o, od))
+    items.sort(key=lambda item: item[1])
+    return items
+
+def reorder(a, o, mode):
+    items = draw_order(a.world.map, definitions(a.project))
+    index = next((i for i, item in enumerate(items) if item[2] is o), None)
+    if index is None:
+        return False
+    rank = items[index][0]
+    group = [(item[0], item[1][1], item[2], item[3]) for item in items if item[0] == rank]
+    pos = next(i for i, item in enumerate(group) if item[2] is o)
+    od = group[pos][3]
+    if mode == 'up':
+        if pos == len(group) - 1:
+            return False
+        wanted = group[pos + 1][1] + 0.001
+    elif mode == 'down':
+        if pos == 0:
+            return False
+        wanted = group[pos - 1][1] - 0.001
+    elif mode == 'top':
+        if pos == len(group) - 1:
+            return False
+        wanted = group[-1][1] + 1
+    elif mode == 'bottom':
+        if pos == 0:
+            return False
+        wanted = group[0][1] - 1
+    else:
+        return False
+    base = o['y'] + od.get('sort_offset', 0)
+    o['sort_offset'] = round(max(-1000000, min(1000000, wanted - base)), 3)
+    return True
+
+def bounds(a, o, od):
+    sprite, anchor = a.scene.resources.sprite(od['profile'], 0, od.get('frame', 0))
+    if sprite is None:
+        return None
+    left = o['x'] - anchor[0]
+    top = o['y'] - anchor[1]
+    return (sprite, left, top, left + sprite.width, top + sprite.height)
+
+def find(a, x, y):
+    for _, _, o, od in reversed(draw_order(a.world.map, definitions(a.project))):
+        box = bounds(a, o, od)
+        if box is None:
+            continue
+        sprite, left, top, right, bottom = box
+        if not (left <= x < right and top <= y < bottom):
+            continue
+        px = min(sprite.width - 1, max(0, int(x - left)))
+        py = min(sprite.height - 1, max(0, int(y - top)))
+        if sprite.getpixel((px, py))[3] > 16:
+            return o
+    return None
+
+def current(a):
+    return next((o for o in a.world.map.get('objects', []) if o['id'] == a.selected_object), None)
+
+def title(a, o):
+    od = definitions(a.project).get(o['def'], {})
+    return od.get('name') or o['def']
+
+def snapped(m, x, y):
+    t = m['tile_size']
+    return ((math.floor(x / t) + 0.5) * t, (math.floor(y / t) + 1) * t)
+
+def place(a, x, y):
+    key = a.object_def
+    if key not in definitions(a.project):
+        return None
+    m = a.world.map
+    if a.object_snap.get():
+        x, y = snapped(m, x, y)
+    objects = m.setdefault('objects', [])
+    used = {o['id'] for o in objects}
+    while True:
+        oid = key + '_' + uuid.uuid4().hex[:6]
+        if oid not in used:
+            break
+    o = {'id': oid, 'def': key, 'x': round(x, 2), 'y': round(y, 2)}
+    objects.append(o)
+    return o
+
+def move(a, o, x, y, offset=(0, 0)):
+    if a.object_snap.get():
+        x, y = snapped(a.world.map, x, y)
+    else:
+        x += offset[0]
+        y += offset[1]
+    o['x'] = round(x, 2)
+    o['y'] = round(y, 2)
+
+def remove(a, o):
+    a.world.map['objects'].remove(o)
+    if a.selected_object == o['id']:
+        a.selected_object = None
+    if a.drag_object == o['id']:
+        a.drag_object = None
+
+def mark(a):
+    a.dirty = True
+    a.invalidate()
+
+def select(a, o, x, y):
+    a.selected_object = o['id']
+    a.drag_object = o['id']
+    a.drag_offset = (o['x'] - x, o['y'] - y)
+
+def paint(a, x, y, erase, drag):
+    if erase:
+        if not drag:
+            o = find(a, x, y)
+            if o is not None:
+                remove(a, o)
+                mark(a)
+        return
+    if drag:
+        o = current(a)
+        if o is not None and a.drag_object == o['id']:
+            move(a, o, x, y, a.drag_offset)
+            mark(a)
+        return
+    a.drag_object = None
+    o = find(a, x, y)
+    if o is not None:
+        select(a, o, x, y)
+        a.status.set('Выбран объект: ' + title(a, o) + '. Тяните мышью, Delete или правая кнопка — удалить, двойной щелчок — свойства.')
+        a.invalidate()
+        return
+    o = place(a, x, y)
+    if o is None:
+        a.status.set('Сначала выберите объект в списке или создайте его: «Библиотека объектов…».')
+        return
+    select(a, o, x, y)
+    a.status.set('Поставлен объект: ' + title(a, o) + '. Можно сразу тащить мышью.')
+    mark(a)
+
+
+===== FILE: editor/objects_ui.py (23679 байт) =====
+import copy
+import math
+import uuid
+import tkinter as tk
+from pathlib import Path
+from tkinter import ttk, filedialog, messagebox, simpledialog
+from PIL import Image, ImageTk
+from editor.modal import wait
+from editor.object_tools import definitions, current, remove, title, reorder, mark, z_of
+from editor.scroll_panel import ScrollPanel, fit_dialog
+
+LAYERS = [('below', 'Под героем'), ('normal', 'Как герой (по высоте Y)'), ('above', 'Над героем')]
+SHORT = {'below': 'под героем', 'normal': 'как герой', 'above': 'над героем'}
+RANK = {'below': 0, 'normal': 1, 'above': 2}
+BLENDS = [('normal', 'Обычное'), ('multiply', 'Умножение (тени, затемнение)'), ('screen', 'Экран (свет, осветление)'), ('add', 'Сложение (яркое свечение)')]
+MAX_PIXELS = 36000000
+MAX_ZONES = 32
+CW = 620
+CH = 620
+
+def object_profiles(p):
+    return [(k, s) for k, s in p['profiles'].items() if s['kind'] == 'object']
+
+def add_toolbar(a):
+    a.object_def = None
+    a.selected_object = None
+    a.drag_object = None
+    a.drag_offset = (0, 0)
+    a.object_keys = []
+    a.object_snap = tk.BooleanVar(value=False)
+    a.object_var = tk.StringVar()
+    bar = ttk.Frame(a.window, padding=4)
+    bar.pack(fill='x')
+    ttk.Radiobutton(bar, text='Объект', variable=a.tool, value='object').pack(side='left', padx=5)
+    a.object_box = ttk.Combobox(bar, textvariable=a.object_var, state='readonly', width=28)
+    a.object_box.pack(side='left', padx=5)
+    a.object_box.bind('<<ComboboxSelected>>', lambda e: choose_def(a))
+    ttk.Button(bar, text='Библиотека объектов…', command=lambda: manage(a)).pack(side='left', padx=5)
+    ttk.Checkbutton(bar, text='Привязка к клеткам', variable=a.object_snap).pack(side='left', padx=8)
+    ttk.Button(bar, text='Свойства…', command=lambda: properties(a)).pack(side='left', padx=5)
+    ttk.Label(bar, text='Щелчок — поставить или выбрать, тянуть — переместить, правая кнопка — удалить').pack(side='left', padx=8)
+
+def refresh_toolbar(a):
+    defs = definitions(a.project)
+    if a.object_def not in defs:
+        a.object_def = next(iter(defs), None)
+    a.object_keys = list(defs)
+    a.object_box['values'] = [defs[k].get('name') or k for k in a.object_keys]
+    if a.object_def is None:
+        a.object_var.set('')
+    else:
+        a.object_var.set(defs[a.object_def].get('name') or a.object_def)
+
+def choose_def(a):
+    index = a.object_box.current()
+    if 0 <= index < len(a.object_keys):
+        a.object_def = a.object_keys[index]
+        a.tool.set('object')
+
+def add_picture(a, parent):
+    source = filedialog.askopenfilename(parent=parent, title='Картинка объекта', filetypes=[('Изображения', '*.png *.webp *.jpg *.jpeg *.bmp')])
+    if not source:
+        return None
+    image = Image.open(source).convert('RGBA')
+    w, h = image.size
+    if w * h > MAX_PIXELS:
+        messagebox.showerror('Картинка', 'Слишком большая картинка (больше 36 мегапикселей). Уменьшите её.', parent=parent)
+        return None
+    name = simpledialog.askstring('Название', 'Название объекта:', initialvalue=Path(source).stem, parent=parent)
+    if not name or not name.strip():
+        return None
+    key = 'custom_' + uuid.uuid4().hex[:12]
+    folder = a.root / 'assets' / 'imported'
+    folder.mkdir(parents=True, exist_ok=True)
+    dest = folder / (key + '.png')
+    image.save(dest)
+    a.project['profiles'][key] = dict(name=name.strip(), kind='object', file=str(dest.resolve()), frame_size=[w, h], counts=[1], anchor=[w // 2, h])
+    a.dirty = True
+    return key
+
+def manage(a):
+    if a.playing or a.job:
+        return
+    p = a.project
+    defs = definitions(p)
+    w = tk.Toplevel(a.window)
+    w.title('Библиотека объектов')
+    fit_dialog(w, 1500, 900)
+    keys = []
+    gfx_keys = []
+    state = {'loading': False}
+    photos = []
+    geo = {}
+    drag = {}
+    footer = ttk.Frame(w, padding=8)
+    footer.pack(side='bottom', fill='x')
+    left = ttk.Frame(w, padding=8)
+    left.pack(side='left', fill='y')
+    buttons = ttk.Frame(left)
+    buttons.pack(side='bottom', fill='x', pady=6)
+    box = tk.Listbox(left, width=32, height=12, exportselection=False)
+    box.pack(fill='both', expand=True)
+    scroll = ScrollPanel(w)
+    scroll.pack(side='left', fill='both', expand=True)
+    form = scroll.content
+    v_name = tk.StringVar()
+    v_gfx = tk.StringVar()
+    v_frame = tk.StringVar(value='0')
+    v_layer = tk.StringVar()
+    v_blend = tk.StringVar()
+    v_sort = tk.StringVar(value='0')
+    v_opacity = tk.DoubleVar(value=100.0)
+    percent = tk.StringVar(value='100 %')
+    ttk.Label(form, text='Название').grid(row=0, column=0, sticky='w', pady=4)
+    ttk.Entry(form, textvariable=v_name, width=36).grid(row=0, column=1, sticky='w', pady=4)
+    ttk.Label(form, text='Графика').grid(row=1, column=0, sticky='w', pady=4)
+    gfx_box = ttk.Combobox(form, textvariable=v_gfx, state='readonly', width=34)
+    gfx_box.grid(row=1, column=1, sticky='w', pady=4)
+    ttk.Label(form, text='Кадр (с нуля)').grid(row=2, column=0, sticky='w', pady=4)
+    ttk.Spinbox(form, from_=0, to=99, textvariable=v_frame, width=6).grid(row=2, column=1, sticky='w', pady=4)
+    ttk.Label(form, text='Слой').grid(row=3, column=0, sticky='w', pady=4)
+    layer_box = ttk.Combobox(form, textvariable=v_layer, values=[t for _, t in LAYERS], state='readonly', width=34)
+    layer_box.grid(row=3, column=1, sticky='w', pady=4)
+    ttk.Label(form, text='Наложение').grid(row=4, column=0, sticky='w', pady=4)
+    blend_box = ttk.Combobox(form, textvariable=v_blend, values=[t for _, t in BLENDS], state='readonly', width=34)
+    blend_box.grid(row=4, column=1, sticky='w', pady=4)
+    ttk.Label(form, text='Прозрачность').grid(row=5, column=0, sticky='w', pady=4)
+    opacity_row = ttk.Frame(form)
+    opacity_row.grid(row=5, column=1, sticky='w', pady=4)
+    ttk.Scale(opacity_row, from_=0, to=100, variable=v_opacity, length=240, command=lambda value: apply()).pack(side='left')
+    ttk.Label(opacity_row, textvariable=percent, width=7).pack(side='left', padx=6)
+    ttk.Label(form, text='Смещение порядка (px)').grid(row=6, column=0, sticky='w', pady=4)
+    ttk.Spinbox(form, from_=-5000, to=5000, increment=8, textvariable=v_sort, width=8).grid(row=6, column=1, sticky='w', pady=4)
+    ttk.Label(form, wraplength=520, justify='left', text='«Как герой»: герой проходит перед объектом, когда стоит ниже его основания, и за ним, когда выше. Смещение сдвигает эту границу: больше — объект чаще закрывает героя. Порядок объектов друг над другом задают кнопки «Выше» и «Ниже» под списком: верхний в списке рисуется поверх нижних, независимо от слоя. Слой («Под героем» / «Как герой» / «Над героем») определяет только положение относительно героя и NPC.').grid(row=7, column=0, columnspan=3, sticky='w', pady=4)
+    ttk.Label(form, wraplength=520, justify='left', text='Столкновение: тяните мышью по картинке, чтобы нарисовать красный прямоугольник — сюда герой и NPC не зайдут. Правая кнопка — удалить прямоугольник. Жёлтый крест — точка опоры (ноги). Без прямоугольников объект проходимый. В редакторе включите «Проверять препятствия», чтобы проверить.').grid(row=8, column=0, columnspan=3, sticky='w', pady=4)
+    canvas = tk.Canvas(form, width=CW, height=CH, bg='#303643', highlightthickness=0)
+    canvas.grid(row=0, column=3, rowspan=11, padx=14, pady=4, sticky='n')
+
+    def selected():
+        picked = box.curselection()
+        return keys[picked[0]] if picked else None
+
+    def caption(key):
+        od = defs[key]
+        return (od.get('name') or key) + '  [' + SHORT.get(od.get('layer', 'normal'), '') + ', слой ' + str(z_of(od)) + ']'
+
+    def preview():
+        canvas.delete('all')
+        geo.clear()
+        key = selected()
+        if key is None:
+            return
+        od = defs[key]
+        spec = p['profiles'].get(od.get('profile'))
+        if spec is None:
+            return
+        fw, fh = spec['frame_size']
+        scale = spec.get('scale', 1.0)
+        frame = max(0, min(spec['counts'][0] - 1, od.get('frame', 0)))
+        with Image.open(spec['file']) as sheet:
+            image = sheet.crop((frame * fw, 0, (frame + 1) * fw, fh)).convert('RGBA')
+        zoom = min(8, CW * 0.6 / (fw * scale), CH * 0.6 / (fh * scale))
+        image = image.resize((max(1, round(fw * scale * zoom)), max(1, round(fh * scale * zoom))), Image.Resampling.NEAREST)
+        photos[:] = [ImageTk.PhotoImage(image)]
+        ox = (CW - image.width) // 2
+        oy = (CH - image.height) // 2
+        canvas.create_image(ox, oy, anchor='nw', image=photos[0])
+        canvas.create_rectangle(ox, oy, ox + image.width, oy + image.height, outline='#6b7a90', dash=(4, 4))
+        ax = spec['anchor'][0] * scale
+        ay = spec['anchor'][1] * scale
+        geo.update(ox=ox, oy=oy, z=zoom, ax=ax, ay=ay, scale=scale, fw=fw, fh=fh)
+        for zx, zy, zw, zh in od.get('zones', []):
+            canvas.create_rectangle(ox + (ax + zx) * zoom, oy + (ay + zy) * zoom, ox + (ax + zx + zw) * zoom, oy + (ay + zy + zh) * zoom, outline='#ff3070', fill='#ff3070', stipple='gray50', width=3)
+        px = ox + ax * zoom
+        py = oy + ay * zoom
+        canvas.create_line(px - 9, py, px + 9, py, fill='#ffffff', width=4)
+        canvas.create_line(px, py - 9, px, py + 9, fill='#ffffff', width=4)
+        canvas.create_line(px - 8, py, px + 8, py, fill='#ff2f6a', width=2)
+        canvas.create_line(px, py - 8, px, py + 8, fill='#ff2f6a', width=2)
+
+    def zone_press(e):
+        if selected() is None or not geo:
+            return
+        drag['start'] = (e.x, e.y)
+        drag['item'] = canvas.create_rectangle(e.x, e.y, e.x, e.y, outline='#39ff14', width=4)
+
+    def zone_move(e):
+        if 'item' in drag:
+            canvas.coords(drag['item'], drag['start'][0], drag['start'][1], e.x, e.y)
+
+    def zone_release(e):
+        start = drag.pop('start', None)
+        drag.pop('item', None)
+        key = selected()
+        if start is None or key is None or not geo:
+            return
+        x0, x1 = sorted((start[0], e.x))
+        y0, y1 = sorted((start[1], e.y))
+        if x1 - x0 >= 4 and y1 - y0 >= 4:
+            z = geo['z']
+            zones = defs[key].setdefault('zones', [])
+            if len(zones) < MAX_ZONES:
+                zones.append([round((x0 - geo['ox']) / z - geo['ax'], 1), round((y0 - geo['oy']) / z - geo['ay'], 1), round((x1 - x0) / z, 1), round((y1 - y0) / z, 1)])
+                a.dirty = True
+        preview()
+
+    def zone_delete(e):
+        key = selected()
+        if key is None or not geo:
+            return
+        z = geo['z']
+        zones = defs[key].get('zones', [])
+        for zone in reversed(zones):
+            x0 = geo['ox'] + (geo['ax'] + zone[0]) * z
+            y0 = geo['oy'] + (geo['ay'] + zone[1]) * z
+            if x0 <= e.x <= x0 + zone[2] * z and y0 <= e.y <= y0 + zone[3] * z:
+                zones.remove(zone)
+                a.dirty = True
+                break
+        preview()
+
+    def zone_auto():
+        key = selected()
+        if key is None or not geo:
+            return
+        width = geo['fw'] * geo['scale']
+        height = geo['fh'] * geo['scale']
+        defs[key]['zones'] = [[round(width * 0.2 - geo['ax'], 1), round(height * 0.8 - geo['ay'], 1), round(width * 0.6, 1), round(height * 0.2, 1)]]
+        a.dirty = True
+        preview()
+
+    def zone_clear():
+        key = selected()
+        if key is None:
+            return
+        defs[key]['zones'] = []
+        a.dirty = True
+        preview()
+
+    def load(*_):
+        key = selected()
+        state['loading'] = True
+        try:
+            gfx_keys[:] = [k for k, s in object_profiles(p)]
+            gfx_box['values'] = [s['name'] for k, s in object_profiles(p)]
+            if key is None:
+                for var in (v_name, v_gfx, v_layer, v_blend):
+                    var.set('')
+                v_frame.set('0')
+                v_sort.set('0')
+                v_opacity.set(100.0)
+            else:
+                od = defs[key]
+                v_name.set(od.get('name', ''))
+                if od.get('profile') in gfx_keys:
+                    gfx_box.current(gfx_keys.index(od['profile']))
+                else:
+                    v_gfx.set('')
+                v_frame.set(str(od.get('frame', 0)))
+                v_layer.set(dict(LAYERS).get(od.get('layer', 'normal'), ''))
+                v_blend.set(dict(BLENDS).get(od.get('blend', 'normal'), ''))
+                v_opacity.set(round(od.get('opacity', 1.0) * 100))
+                v_sort.set(str(od.get('sort_offset', 0)))
+            percent.set(str(round(v_opacity.get())) + ' %')
+        finally:
+            state['loading'] = False
+        preview()
+
+    def apply(*_):
+        key = selected()
+        if state['loading'] or key is None:
+            return
+        od = defs[key]
+        od['name'] = v_name.get().strip()
+        index = gfx_box.current()
+        if 0 <= index < len(gfx_keys):
+            od['profile'] = gfx_keys[index]
+        spec = p['profiles'][od['profile']]
+        try:
+            frame = int(v_frame.get())
+        except ValueError:
+            frame = od.get('frame', 0)
+        od['frame'] = max(0, min(spec['counts'][0] - 1, frame))
+        index = layer_box.current()
+        if index >= 0:
+            od['layer'] = LAYERS[index][0]
+        index = blend_box.current()
+        if index >= 0:
+            od['blend'] = BLENDS[index][0]
+        od['opacity'] = round(max(0.0, min(100.0, v_opacity.get())) / 100, 2)
+        try:
+            od['sort_offset'] = max(-5000, min(5000, int(v_sort.get())))
+        except ValueError:
+            pass
+        percent.set(str(round(od['opacity'] * 100)) + ' %')
+        a.dirty = True
+        position = keys.index(key)
+        box.delete(position)
+        box.insert(position, caption(key))
+        box.selection_set(position)
+        preview()
+
+    def fill_list(choose=None):
+        keys[:] = sorted(defs, key=lambda k: -z_of(defs[k]))
+        box.delete(0, 'end')
+        for key in keys:
+            box.insert('end', caption(key))
+        if choose in keys:
+            box.selection_set(keys.index(choose))
+        elif keys:
+            box.selection_set(0)
+        load()
+
+    def shift(direction):
+        key = selected()
+        if key is None:
+            return
+        pos = keys.index(key)
+        other = pos - direction
+        if not 0 <= other < len(keys):
+            messagebox.showinfo('Порядок', 'Этот объект уже ' + ('самый верхний' if direction > 0 else 'самый нижний') + ' в списке.', parent=w)
+            return
+        order = list(keys)
+        order[pos], order[other] = order[other], order[pos]
+        for index, k in enumerate(order):
+            defs[k]['z'] = len(order) - 1 - index
+        a.dirty = True
+        fill_list(key)
+        a.invalidate()
+
+    def reset_order():
+        if not messagebox.askyesno('Порядок', 'Сбросить порядок? Объекты снова будут упорядочены по слою («Под героем» / «Как герой» / «Над героем») и по высоте Y.', parent=w):
+            return
+        for od in defs.values():
+            od.pop('z', None)
+        a.dirty = True
+        fill_list(selected())
+        a.invalidate()
+
+    def new_from_picture():
+        graphic = add_picture(a, w)
+        if graphic is None:
+            return
+        key = 'obj_' + uuid.uuid4().hex[:8]
+        top = max((z_of(d) for d in defs.values()), default=-1) + 1
+        defs[key] = dict(name=p['profiles'][graphic]['name'], profile=graphic, layer='normal', blend='normal', opacity=1.0, sort_offset=0, frame=0, zones=[], z=min(1000, top))
+        a.dirty = True
+        fill_list(key)
+
+    def duplicate():
+        key = selected()
+        if key is None:
+            return
+        new = 'obj_' + uuid.uuid4().hex[:8]
+        defs[new] = copy.deepcopy(defs[key])
+        defs[new]['name'] = (defs[key].get('name') or key) + ' (копия)'
+        a.dirty = True
+        fill_list(new)
+
+    def delete():
+        key = selected()
+        if key is None:
+            return
+        used = sum((1 for m in p['maps'].values() for o in m.get('objects', []) if o['def'] == key))
+        text = 'Удалить «' + (defs[key].get('name') or key) + '»?'
+        if used:
+            text += '\nЕго экземпляры на картах (' + str(used) + ') тоже будут удалены.'
+        if not messagebox.askyesno('Удаление', text, parent=w):
+            return
+        for m in p['maps'].values():
+            m['objects'] = [o for o in m.get('objects', []) if o['def'] != key]
+        del defs[key]
+        if a.object_def == key:
+            a.object_def = None
+        a.selected_object = None
+        a.dirty = True
+        fill_list()
+
+    def resize():
+        key = selected()
+        if key is None:
+            return
+        from editor.graphics_ui import edit
+        edit(a, p, defs[key]['profile'])
+        a.dirty = True
+        preview()
+
+    def place():
+        key = selected()
+        if key is None:
+            return
+        apply()
+        a.object_def = key
+        a.tool.set('object')
+        w.destroy()
+
+    ttk.Button(buttons, text='▲ Выше (поверх остальных)', command=lambda: shift(1)).pack(fill='x', pady=2)
+    ttk.Button(buttons, text='▼ Ниже (под остальными)', command=lambda: shift(-1)).pack(fill='x', pady=2)
+    ttk.Button(buttons, text='Сбросить порядок (по Y)', command=reset_order).pack(fill='x', pady=2)
+    ttk.Button(buttons, text='Новый из картинки…', command=new_from_picture).pack(fill='x', pady=2)
+    ttk.Button(buttons, text='Копия', command=duplicate).pack(fill='x', pady=2)
+    ttk.Button(buttons, text='Удалить', command=delete).pack(fill='x', pady=2)
+    ttk.Button(form, text='Размер и опора…', command=resize).grid(row=1, column=2, padx=6)
+    zone_bar = ttk.Frame(form)
+    zone_bar.grid(row=10, column=0, columnspan=3, pady=2)
+    ttk.Button(zone_bar, text='Основание автоматически', command=zone_auto).pack(side='left', padx=6)
+    ttk.Button(zone_bar, text='Очистить столкновения', command=zone_clear).pack(side='left', padx=6)
+    ttk.Button(footer, text='Закрыть', command=w.destroy).pack(side='right', padx=6)
+    ttk.Button(footer, text='Поставить на карту', command=place).pack(side='right', padx=6)
+    box.bind('<<ListboxSelect>>', load)
+    canvas.bind('<Button-1>', zone_press)
+    canvas.bind('<B1-Motion>', zone_move)
+    canvas.bind('<ButtonRelease-1>', zone_release)
+    canvas.bind('<Button-3>', zone_delete)
+    v_name.trace_add('write', apply)
+    v_frame.trace_add('write', apply)
+    v_sort.trace_add('write', apply)
+    for combo in (gfx_box, layer_box, blend_box):
+        combo.bind('<<ComboboxSelected>>', apply)
+    fill_list(a.object_def if a.object_def in defs else None)
+    wait(a, w)
+    a.reload_scene()
+    refresh_toolbar(a)
+
+def properties(a, o=None):
+    o = o or current(a)
+    if o is None:
+        messagebox.showinfo('Объект', 'Сначала выберите объект щелчком инструментом «Объект».', parent=a.window)
+        return
+    defs = definitions(a.project)
+    keys = list(defs)
+    w = tk.Toplevel(a.window)
+    w.title('Свойства объекта')
+    v_x = tk.StringVar(value=str(o['x']))
+    v_y = tk.StringVar(value=str(o['y']))
+    ttk.Label(w, text='Объект').grid(row=0, column=0, sticky='w', padx=10, pady=6)
+    kind = ttk.Combobox(w, values=[defs[k].get('name') or k for k in keys], state='readonly', width=32)
+    kind.grid(row=0, column=1, padx=10, pady=6)
+    kind.current(keys.index(o['def']))
+    ttk.Label(w, text='X (пиксели карты)').grid(row=1, column=0, sticky='w', padx=10, pady=6)
+    ttk.Entry(w, textvariable=v_x, width=16).grid(row=1, column=1, sticky='w', padx=10, pady=6)
+    ttk.Label(w, text='Y (опора объекта, ноги)').grid(row=2, column=0, sticky='w', padx=10, pady=6)
+    ttk.Entry(w, textvariable=v_y, width=16).grid(row=2, column=1, sticky='w', padx=10, pady=6)
+
+    def save():
+        try:
+            x = float(v_x.get().replace(',', '.'))
+            y = float(v_y.get().replace(',', '.'))
+            if not (math.isfinite(x) and math.isfinite(y) and abs(x) <= 10000000 and abs(y) <= 10000000):
+                raise ValueError('range')
+        except ValueError:
+            messagebox.showerror('Объект', 'Координаты должны быть числами.', parent=w)
+            return
+        o['def'] = keys[kind.current()]
+        o['x'] = x
+        o['y'] = y
+        a.dirty = True
+        w.destroy()
+
+    def delete():
+        remove(a, o)
+        a.dirty = True
+        w.destroy()
+    footer = ttk.Frame(w)
+    footer.grid(row=3, column=0, columnspan=2, pady=10)
+    ttk.Button(footer, text='Применить', command=save).pack(side='left', padx=6)
+    ttk.Button(footer, text='Удалить объект', command=delete).pack(side='left', padx=6)
+    ttk.Button(footer, text='Закрыть', command=w.destroy).pack(side='left', padx=6)
+    wait(a, w)
+
+def delete_selected(a):
+    o = current(a)
+    if o is None:
+        messagebox.showinfo('Удаление', 'Выберите объект щелчком инструментом «Объект».', parent=a.window)
+        return
+    if messagebox.askyesno('Удалить', 'Удалить объект «' + title(a, o) + '»?', parent=a.window):
+        remove(a, o)
+        a.dirty = True
+        a.invalidate()
+
+def reorder_selected(a, mode):
+    o = current(a)
+    if o is None:
+        messagebox.showinfo('Порядок', 'Сначала выберите объект щелчком инструментом «Объект».', parent=a.window)
+        return
+    defs = definitions(a.project)
+    order = sorted(defs, key=lambda k: -z_of(defs[k]))
+    key = o['def']
+    pos = order.index(key)
+    target = {'up': pos - 1, 'down': pos + 1, 'top': 0, 'bottom': len(order) - 1}.get(mode)
+    if target is None or target == pos or not 0 <= target < len(order):
+        a.status.set('«' + title(a, o) + '» уже ' + ('самый верхний' if mode in ('up', 'top') else 'самый нижний') + ' в списке библиотеки.')
+        return
+    order.insert(target, order.pop(pos))
+    for index, k in enumerate(order):
+        defs[k]['z'] = len(order) - 1 - index
+    mark(a)
+    a.status.set('Порядок изменён: «' + title(a, o) + '» теперь ' + str(target + 1) + '-й сверху из ' + str(len(order)) + ' (так же в библиотеке объектов).')
+
+
+===== FILE: editor/obstacle_overlay.py (3637 байт) =====
+import math
+from PIL import Image, ImageDraw
+from engine.passage import VECTORS, OPPOSITE
+from engine.areas import size
+from project.schema import active_page
+
+def arrow(draw, start, end, color, width=4):
+    x, y = start
+    ex, ey = end
+    dx = ex - x
+    dy = ey - y
+    length = math.hypot(dx, dy)
+    if length < 1:
+        return
+    ux = dx / length
+    uy = dy / length
+    head = min(12, length * 0.45)
+    draw.line((x, y, ex, ey), fill=color, width=width)
+    draw.polygon([(ex, ey), (ex - ux * head - uy * head * 0.65, ey - uy * head + ux * head * 0.65), (ex - ux * head + uy * head * 0.65, ey - uy * head - ux * head * 0.65)], fill=color)
+
+def draw_obstacles(a, image):
+    if not a.marks.get():
+        return image
+    m = a.world.map
+    t = m['tile_size']
+    z = a.zoom
+    overlay = Image.new('RGBA', image.size)
+    d = ImageDraw.Draw(overlay)
+
+    def point(x, y):
+        return ((x - a.cx) * z, (y - a.cy) * z)
+
+    def cell(cx, cy, solid=False):
+        x, y = point(cx * t, cy * t)
+        side = t * z
+        if x > image.width or y > image.height or x + side < 0 or (y + side < 0):
+            return
+        color = (235, 65, 67, 120) if not solid else (255, 90, 0, 150)
+        d.rectangle((x, y, x + side, y + side), fill=color, outline=(20, 8, 12, 255), width=8)
+        d.rectangle((x, y, x + side, y + side), fill=None, outline=(255, 70, 80, 255) if not solid else (255, 120, 0, 255), width=5)
+        if not solid:
+            pad = max(3, min(12, side * 0.18))
+            d.line((x + pad, y + pad, x + side - pad, y + side - pad), fill=(255, 225, 215, 240), width=4)
+            d.line((x + side - pad, y + pad, x + pad, y + side - pad), fill=(255, 225, 215, 240), width=4)
+        else:
+            marker = min(22, max(9, side * 0.28))
+            d.rectangle((x + 6, y + 6, x + 6 + marker, y + 6 + marker), fill=(255, 120, 0, 255), outline=(20, 8, 12, 255), width=3)
+    for x, y in m['blocked']:
+        cell(x, y)
+    for event in m['events']:
+        pg = active_page(event, a.world.flags, a.world.self_flags, a.world.map_id + ':' + event['id'])
+        if pg and pg.get('solid', False):
+            ew, eh = size(event)
+            for ix in range(ew):
+                for iy in range(eh):
+                    cell(event['x'] + ix, event['y'] + iy, True)
+    edges = {tuple(edge) for edge in m.get('edges', [])}
+    visited = set()
+    for x, y, direction in edges:
+        vx, vy = VECTORS[direction]
+        opposite = (x + vx, y + vy, OPPOSITE[direction])
+        boundary = frozenset(((x, y, direction), opposite))
+        cx = (x + 0.5) * t
+        cy = (y + 0.5) * t
+        ex = cx + vx * t * 0.5
+        ey = cy + vy * t * 0.5
+        ends = [point(ex - vy * t * 0.5, ey + vx * t * 0.5), point(ex + vy * t * 0.5, ey - vx * t * 0.5)]
+        if opposite in edges:
+            if boundary in visited:
+                continue
+            visited.add(boundary)
+            d.line((*ends[0], *ends[1]), fill=(35, 20, 25, 255), width=12)
+            d.line((*ends[0], *ends[1]), fill=(255, 64, 91, 255), width=7)
+        else:
+            d.line((*ends[0], *ends[1]), fill=(35, 20, 25, 255), width=9)
+            d.line((*ends[0], *ends[1]), fill=(255, 150, 20, 255), width=6)
+            arrow(d, point(ex + vx * t * 0.28, ey + vy * t * 0.28), point(ex - vx * t * 0.28, ey - vy * t * 0.28), (90, 255, 149, 255), max(3, min(6, round(z * 5))))
+            bx, by = point(ex + vx * t * 0.36, ey + vy * t * 0.36)
+            d.ellipse((bx - 5, by - 5, bx + 5, by + 5), fill=(255, 64, 91, 255))
+    image = Image.alpha_composite(image.convert('RGBA'), overlay).convert('RGB')
+    return image
+
+
+===== FILE: editor/overlay.py (1470 байт) =====
+from PIL import ImageDraw, ImageFont
+from engine.passage import VECTORS
+from editor.event_area import screen_box
+
+def draw(a, image):
+    from editor.obstacle_overlay import draw_obstacles
+    from editor.object_overlay import draw as draw_objects
+    from editor.wall_tools import draw_walls
+    if a.obstacles.get():
+        image = draw_obstacles(a, image)
+        image = draw_walls(a, image)
+    image = draw_objects(a, image)
+    d = ImageDraw.Draw(image)
+    font = ImageFont.truetype(str(a.root / 'assets' / 'DejaVuSans.ttf'), 13)
+    for i, e in enumerate(a.world.map['events'], 1):
+        chosen = a.selected == e['id']
+        if not chosen and (not a.marks.get()):
+            continue
+        x, y, x2, y2 = screen_box(a, e)
+        color = '#55e5ff' if chosen else '#ffce50'
+        width = 5 if chosen else 3
+        d.rectangle((x - 2, y - 2, x2 + 2, y2 + 2), outline='#18202b', width=width + 2)
+        d.rectangle((x, y, x2, y2), outline=color, width=width)
+        name = e.get('name', e['id'])
+        text = f'{i}: {name}'
+        bounds = d.textbbox((x + 4, y + 3), text, font=font)
+        d.rectangle((bounds[0] - 2, bounds[1] - 2, bounds[2] + 3, bounds[3] + 2), fill='#18202b')
+        d.text((x + 4, y + 3), text, font=font, fill=color)
+        if chosen:
+            for hx, hy in ((x, y), (x2, y), (x, y2), (x2, y2)):
+                d.rectangle((hx - 9, hy - 9, hx + 9, hy + 9), fill='#55e5ff', outline='#18202b', width=3)
+    return image
+
+
+===== FILE: editor/passage_ui.py (2072 байт) =====
+import tkinter as tk
+from tkinter import ttk
+from engine.passage import VECTORS, OPPOSITE
+
+def toolbar(a):
+    from editor.toolbar_tabs import page, install_object_toolbar
+    bar = page(a, 'Проходимость')
+    ttk.Radiobutton(bar, text='Проходимость', variable=a.tool, value='edge').pack(side='left', padx=5)
+    a.edge_direction = tk.StringVar(value='Вправо →')
+    ttk.Combobox(bar, textvariable=a.edge_direction, values=['Вниз ↓', 'Влево ←', 'Вправо →', 'Вверх ↑'], state='readonly', width=12).pack(side='left', padx=5)
+    a.edge_mode = tk.StringVar(value='Стена в обе стороны')
+    ttk.Combobox(bar, textvariable=a.edge_mode, values=['Стена в обе стороны', 'Запрет выхода в одну сторону'], state='readonly', width=29).pack(side='left', padx=5)
+    ttk.Radiobutton(bar, text='Дверь…', variable=a.tool, value='door').pack(side='left', padx=8)
+    from editor.free_edges import add_toolbar
+    add_toolbar(a, bar)
+    ttk.Button(bar, text='Размер героя…', command=lambda: a.action('hero_size')).pack(side='right')
+    from editor.wall_tools import add_toolbar as add_wall_toolbar
+    add_wall_toolbar(a)
+    from editor.layers_ui import add_toolbar as add_layers_toolbar
+    add_layers_toolbar(a)
+    install_object_toolbar()
+
+def paint(a, x, y, erase):
+    direction = ['Вниз ↓', 'Влево ←', 'Вправо →', 'Вверх ↑'].index(a.edge_direction.get())
+    m = a.world.map
+    edges = m.setdefault('edges', [])
+    targets = [[x, y, direction]]
+    if a.edge_mode.get() == 'Стена в обе стороны':
+        dx, dy = VECTORS[direction]
+        nx = x + dx
+        ny = y + dy
+        if 0 <= nx < m['width'] and 0 <= ny < m['height']:
+            targets.append([nx, ny, OPPOSITE[direction]])
+    for edge in targets:
+        if erase:
+            if edge in edges:
+                edges.remove(edge)
+        elif edge not in edges:
+            edges.append(edge)
+    a.dirty = True
+    a.invalidate()
+
+
+===== FILE: editor/play_settings.py (6350 байт) =====
+import importlib.util
+import json
+import tkinter as tk
+from tkinter import ttk, messagebox
+
+FILE = 'render_settings.json'
+FPS_VALUES = ['30', '45', '60', '90', '120', '144', '165', '240']
+DEFAULTS = dict(backend='gpu', fps_mode='auto', fps_value=60, vsync=True, stats=False, ask=True, fullscreen=False)
+
+
+def load(root):
+    data = dict(DEFAULTS)
+    try:
+        data.update(json.loads((root / FILE).read_text(encoding='utf-8')))
+    except Exception:
+        pass
+    if data['backend'] not in ('cpu', 'gpu'):
+        data['backend'] = 'cpu'
+    if data['fps_mode'] not in ('auto', 'fixed', 'unlimited'):
+        data['fps_mode'] = 'auto'
+    try:
+        data['fps_value'] = max(10, min(1000, int(data['fps_value'])))
+    except Exception:
+        data['fps_value'] = 60
+    return data
+
+
+def save(root, data):
+    (root / FILE).write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
+
+
+def pygame_installed():
+    try:
+        return importlib.util.find_spec('pygame') is not None
+    except Exception:
+        return False
+
+
+def cpu_fps(settings):
+    if settings['fps_mode'] == 'fixed':
+        return settings['fps_value']
+    if settings['fps_mode'] == 'unlimited':
+        return 0
+    return 30
+
+
+def show(a, start=True):
+    settings = load(a.root)
+    result = {'go': False}
+    win = tk.Toplevel(a.window)
+    win.title('Запуск игры' if start else 'Настройки игры')
+    win.resizable(False, False)
+    win.transient(a.window)
+    backend = tk.StringVar(value=settings['backend'])
+    mode = tk.StringVar(value=settings['fps_mode'])
+    value = tk.StringVar(value=str(settings['fps_value']))
+    vsync = tk.BooleanVar(value=settings['vsync'])
+    stats = tk.BooleanVar(value=settings['stats'])
+    ask = tk.BooleanVar(value=settings['ask'])
+    full = tk.BooleanVar(value=settings['fullscreen'])
+    body = ttk.Frame(win, padding=12)
+    body.pack(fill='both', expand=True)
+    box = ttk.LabelFrame(body, text='Чем рисовать', padding=8)
+    box.pack(fill='x')
+    ttk.Radiobutton(box, text='Процессор (Pillow) — обычный режим, совместимость', variable=backend, value='cpu').pack(anchor='w')
+    ttk.Radiobutton(box, text='Видеокарта (pygame-ce) — плавнее, опытный режим', variable=backend, value='gpu').pack(anchor='w')
+    ready = pygame_installed()
+    ttk.Label(box, text='pygame-ce: ' + ('установлен' if ready else 'не установлен (pip install pygame-ce)'), foreground='#2a7a2a' if ready else '#b03030').pack(anchor='w', padx=22)
+    fps = ttk.LabelFrame(body, text='Кадров в секунду', padding=8)
+    fps.pack(fill='x', pady=8)
+    ttk.Radiobutton(fps, text='По частоте экрана (видеокарта), 30 (процессор)', variable=mode, value='auto').pack(anchor='w')
+    row = ttk.Frame(fps)
+    row.pack(anchor='w')
+    ttk.Radiobutton(row, text='Фиксированно:', variable=mode, value='fixed').pack(side='left')
+    ttk.Combobox(row, textvariable=value, values=FPS_VALUES, width=6).pack(side='left', padx=6)
+    ttk.Radiobutton(fps, text='Без ограничения', variable=mode, value='unlimited').pack(anchor='w')
+    ttk.Checkbutton(body, text='Вертикальная синхронизация (видеокарта)', variable=vsync).pack(anchor='w')
+    ttk.Checkbutton(body, text='Показывать счётчик кадров в углу окна (видеокарта, F3)', variable=stats).pack(anchor='w')
+    ttk.Checkbutton(body, text='Запускать в полном экране (F11 — переключить)', variable=full).pack(anchor='w')
+    ttk.Checkbutton(body, text='Спрашивать при каждом нажатии «Играть»', variable=ask).pack(anchor='w', pady=(0, 8))
+
+    def collect():
+        try:
+            number = max(10, min(1000, int(float(value.get().replace(',', '.')))))
+        except ValueError:
+            messagebox.showerror('Кадры', 'Введите число кадров в секунду, например 60.', parent=win)
+            return None
+        data = dict(backend=backend.get(), fps_mode=mode.get(), fps_value=number, vsync=bool(vsync.get()), stats=bool(stats.get()), ask=bool(ask.get()), fullscreen=bool(full.get()))
+        return data
+
+    def go():
+        data = collect()
+        if data is None:
+            return
+        save(a.root, data)
+        result['go'] = start
+        win.destroy()
+
+    buttons = ttk.Frame(body)
+    buttons.pack(fill='x')
+    ttk.Button(buttons, text='Играть' if start else 'Сохранить', command=go).pack(side='right', padx=4)
+    ttk.Button(buttons, text='Отмена', command=win.destroy).pack(side='right', padx=4)
+    win.update_idletasks()
+    win.geometry('+%d+%d' % (a.window.winfo_rootx() + 80, a.window.winfo_rooty() + 80))
+    win.grab_set()
+    win.focus_set()
+    a.window.wait_window(win)
+    return result['go']
+
+
+def launch(a, settings):
+    if settings['backend'] == 'gpu':
+        old = getattr(a, 'gpu', None)
+        if old is not None and old.running:
+            return
+        try:
+            from engine.gpu_window import GpuGame
+            a.gpu = GpuGame(a, settings)
+            return
+        except ImportError:
+            a.log.exception('GPU window import')
+            if not messagebox.askyesno('Видеокарта', 'Не установлен pygame-ce (pip install pygame-ce в .venv).\n\nЗапустить игру на процессоре?', parent=a.window):
+                return
+        except Exception:
+            a.log.exception('GPU window')
+            messagebox.showerror('Видеокарта', 'Не удалось открыть окно. Смотри журнал.', parent=a.window)
+            return
+    from editor.game_window import GameWindow
+    GameWindow(a, fps=cpu_fps(settings), fullscreen=settings['fullscreen'])
+
+
+def open_game(a):
+    old = getattr(a, 'gpu', None)
+    if old is not None and old.running:
+        try:
+            old.window.focus()
+        except Exception:
+            pass
+        return
+    settings = load(a.root)
+    if settings['ask']:
+        if not show(a, True):
+            return
+        settings = load(a.root)
+    launch(a, settings)
+
+
+def install(a):
+    a.open_game = lambda: open_game(a)
+
+
+===== FILE: editor/point_picker.py (8016 байт) =====
+import tkinter as tk
+from tkinter import ttk
+from PIL import ImageDraw, ImageTk
+from editor.modal import wait
+
+MIN_CELL = 24
+MAX_ZOOM = 8.0
+
+
+def pick(a, p, map_id, current=None):
+    if map_id not in p['maps']:
+        return None
+    m = p['maps'][map_id]
+    t = m['tile_size']
+    cols = m['width']
+    rows = m['height']
+    bw, bh = a.scene.size(p, map_id)
+    screen_w = a.window.winfo_screenwidth()
+    screen_h = a.window.winfo_screenheight()
+    box_w = min(1400, max(640, screen_w - 160))
+    box_h = min(860, max(420, screen_h - 220))
+    state = dict(a.world.view_state())
+    state['map_id'] = map_id
+    chosen = [None]
+    if current is not None and 0 <= current[0] < cols and 0 <= current[1] < rows:
+        chosen[0] = (current[0], current[1])
+    result = [None]
+    photo = [None]
+    v = dict(zoom=None, x=0.0, y=0.0, base=None, ox=0, oy=0, ix=0, iy=0, vw=bw, vh=bh, size=(0, 0))
+    pending = [None]
+    drag = [None]
+    w = tk.Toplevel(a.window)
+    w.title('Выберите точку: ' + map_id)
+    w.geometry(str(box_w + 36) + 'x' + str(box_h + 120))
+    w.minsize(480, 360)
+    hint = 'Клик — выбрать клетку. Колесо — прокрутка, Shift+колесо — вбок, Ctrl+колесо — масштаб, правая кнопка — перетаскивать карту.'
+    info = tk.StringVar(value=hint)
+    ttk.Label(w, textvariable=info, padding=6).pack(side='top', anchor='w')
+    bar = ttk.Frame(w, padding=8)
+    bar.pack(side='bottom', fill='x')
+    area = ttk.Frame(w)
+    area.pack(fill='both', expand=True, padx=8, pady=4)
+    area.rowconfigure(0, weight=1)
+    area.columnconfigure(0, weight=1)
+    canvas = tk.Canvas(area, highlightthickness=0, cursor='crosshair')
+    canvas.grid(row=0, column=0, sticky='nsew')
+    vbar = ttk.Scrollbar(area, orient='vertical')
+    vbar.grid(row=0, column=1, sticky='ns')
+    hbar = ttk.Scrollbar(area, orient='horizontal')
+    hbar.grid(row=1, column=0, sticky='ew')
+    item = canvas.create_image(0, 0, anchor='nw')
+
+    def canvas_size():
+        return (max(1, canvas.winfo_width()), max(1, canvas.winfo_height()))
+
+    def fit_zoom():
+        cw, ch = canvas_size()
+        return min(cw / bw, ch / bh)
+
+    def render():
+        if v['base'] is None:
+            return
+        image = v['base'].copy()
+        zoom = v['zoom']
+        if chosen[0] is not None:
+            d = ImageDraw.Draw(image)
+            x0 = (chosen[0][0] * t - v['ix']) * zoom
+            y0 = (chosen[0][1] * t - v['iy']) * zoom
+            x1 = x0 + t * zoom
+            y1 = y0 + t * zoom
+            d.rectangle((x0, y0, x1, y1), outline=(255, 220, 60), width=3)
+            d.line((x0, y0, x1, y1), fill=(255, 220, 60), width=2)
+            d.line((x0, y1, x1, y0), fill=(255, 220, 60), width=2)
+        photo[0] = ImageTk.PhotoImage(image)
+        canvas.itemconfig(item, image=photo[0])
+        canvas.coords(item, v['ox'], v['oy'])
+
+    def redraw():
+        pending[0] = None
+        if not w.winfo_exists() or v['zoom'] is None:
+            return
+        cw, ch = canvas_size()
+        zoom = v['zoom']
+        vw = min(bw, max(1, int(cw / zoom)))
+        vh = min(bh, max(1, int(ch / zoom)))
+        v['x'] = min(max(0.0, v['x']), float(bw - vw))
+        v['y'] = min(max(0.0, v['y']), float(bh - vh))
+        ix = int(round(v['x']))
+        iy = int(round(v['y']))
+        pw = max(1, round(vw * zoom))
+        ph = max(1, round(vh * zoom))
+        v['base'] = a.scene.draw(p, state, (pw, ph), (ix, iy), (vw, vh), True, False, True)
+        v['ix'] = ix
+        v['iy'] = iy
+        v['vw'] = vw
+        v['vh'] = vh
+        v['ox'] = (cw - pw) // 2 if vw >= bw else 0
+        v['oy'] = (ch - ph) // 2 if vh >= bh else 0
+        hbar.set(ix / bw, (ix + vw) / bw)
+        vbar.set(iy / bh, (iy + vh) / bh)
+        render()
+
+    def later(*_):
+        if pending[0] is not None:
+            w.after_cancel(pending[0])
+        pending[0] = w.after(30, redraw)
+
+    def on_resize(event):
+        cw, ch = canvas_size()
+        if cw < 20 or ch < 20 or (cw, ch) == v['size']:
+            return
+        first = v['zoom'] is None
+        v['size'] = (cw, ch)
+        fit = fit_zoom()
+        if first:
+            v['zoom'] = max(fit, MIN_CELL / t) if fit * t < MIN_CELL else fit
+            focus = chosen[0] if chosen[0] is not None else (0, 0)
+            v['x'] = focus[0] * t + t / 2 - cw / v['zoom'] / 2
+            v['y'] = focus[1] * t + t / 2 - ch / v['zoom'] / 2
+        elif v['zoom'] < fit:
+            v['zoom'] = fit
+        later()
+
+    def show_all():
+        v['zoom'] = fit_zoom()
+        v['x'] = 0.0
+        v['y'] = 0.0
+        later()
+
+    def zoom_at(factor, ex, ey):
+        old = v['zoom']
+        new = min(MAX_ZOOM, max(fit_zoom(), old * factor))
+        if new == old:
+            return
+        mx = v['ix'] + (ex - v['ox']) / old
+        my = v['iy'] + (ey - v['oy']) / old
+        v['zoom'] = new
+        v['x'] = mx - (ex - v['ox']) / new
+        v['y'] = my - (ey - v['oy']) / new
+        later()
+
+    def wheel(event):
+        step = 1 if event.delta > 0 else -1
+        if event.state & 4:
+            zoom_at(1.25 if step > 0 else 0.8, event.x, event.y)
+        elif event.state & 1:
+            v['x'] -= step * t * 3
+            later()
+        else:
+            v['y'] -= step * t * 3
+            later()
+        return 'break'
+
+    def scroll_x(*args):
+        if args[0] == 'moveto':
+            v['x'] = float(args[1]) * bw
+        else:
+            n = int(args[1])
+            v['x'] += n * (t * 3 if args[2] == 'units' else v['vw'] * 0.9)
+        later()
+
+    def scroll_y(*args):
+        if args[0] == 'moveto':
+            v['y'] = float(args[1]) * bh
+        else:
+            n = int(args[1])
+            v['y'] += n * (t * 3 if args[2] == 'units' else v['vh'] * 0.9)
+        later()
+
+    def press_drag(event):
+        drag[0] = (event.x, event.y, v['x'], v['y'])
+        canvas.configure(cursor='fleur')
+
+    def move_drag(event):
+        if drag[0] is not None:
+            v['x'] = drag[0][2] - (event.x - drag[0][0]) / v['zoom']
+            v['y'] = drag[0][3] - (event.y - drag[0][1]) / v['zoom']
+            later()
+
+    def release_drag(event):
+        drag[0] = None
+        canvas.configure(cursor='crosshair')
+
+    def cell_at(event):
+        if v['zoom'] is None or v['base'] is None:
+            return None
+        if event.x < v['ox'] or event.y < v['oy']:
+            return None
+        mx = v['ix'] + (event.x - v['ox']) / v['zoom']
+        my = v['iy'] + (event.y - v['oy']) / v['zoom']
+        cx = int(mx // t)
+        cy = int(my // t)
+        if 0 <= cx < cols and 0 <= cy < rows:
+            return (cx, cy)
+        return None
+
+    def move(event):
+        c = cell_at(event)
+        if c is not None:
+            info.set('Клетка X=' + str(c[0]) + ', Y=' + str(c[1]) + (' | выбрано: ' + str(chosen[0][0]) + ', ' + str(chosen[0][1]) if chosen[0] else ''))
+
+    def click(event):
+        c = cell_at(event)
+        if c is not None:
+            chosen[0] = c
+            render()
+            move(event)
+
+    def ok(*_):
+        if chosen[0] is None:
+            info.set('Сначала нажмите на клетку на карте')
+            return
+        result[0] = chosen[0]
+        w.destroy()
+
+    hbar.configure(command=scroll_x)
+    vbar.configure(command=scroll_y)
+    canvas.bind('<Configure>', on_resize)
+    canvas.bind('<Motion>', move)
+    canvas.bind('<Button-1>', click)
+    canvas.bind('<Double-Button-1>', lambda e: (click(e), ok()))
+    canvas.bind('<MouseWheel>', wheel)
+    canvas.bind('<ButtonPress-3>', press_drag)
+    canvas.bind('<B3-Motion>', move_drag)
+    canvas.bind('<ButtonRelease-3>', release_drag)
+    ttk.Button(bar, text='ОК', command=ok).pack(side='left')
+    ttk.Button(bar, text='Показать всю карту', command=show_all).pack(side='left', padx=12)
+    ttk.Button(bar, text='Отмена', command=w.destroy).pack(side='right')
+    wait(a, w)
+    return result[0]
+
+
+===== FILE: editor/profile_tools.py (1441 байт) =====
+def usage(p, key):
+    pages = sum((1 for m in p['maps'].values() for e in m['events'] for pg in e['pages'] if pg['profile'] == key))
+    objects = sum((1 for d in p.get('object_defs', {}).values() if d.get('profile') == key))
+    return dict(hero=p['hero'] == key, pages=pages, objects=objects)
+
+def description(u):
+    parts = []
+    if u['hero']:
+        parts.append('текущий герой')
+    if u['pages']:
+        parts.append('страниц событий: ' + str(u['pages']))
+    if u['objects']:
+        parts.append('объектов в библиотеке: ' + str(u['objects']))
+    return ', '.join(parts)
+
+def rename(p, key, name):
+    name = name.strip()
+    if not name:
+        raise ValueError('Введите название')
+    if key not in p['profiles']:
+        raise ValueError('Графика не найдена')
+    p['profiles'][key]['name'] = name
+
+def remove(p, key):
+    if key not in p['profiles']:
+        raise ValueError('Графика не найдена')
+    u = usage(p, key)
+    if u['hero'] or u['pages'] or u['objects']:
+        raise ValueError('Нельзя удалить, графика используется: ' + description(u))
+    del p['profiles'][key]
+
+def set_hero(p, key):
+    spec = p['profiles'].get(key)
+    if spec is None or spec['kind'] != 'character':
+        raise ValueError('Героем может быть только персонаж')
+    p['hero'] = key
+
+
+===== FILE: editor/profiles_ui.py (6322 байт) =====
+import tkinter as tk
+from tkinter import ttk, messagebox, simpledialog, filedialog
+from PIL import Image
+from editor.modal import wait
+from editor.scroll_panel import fit_dialog
+from editor import profile_tools as tools
+
+KINDS = {'character': 'Персонаж', 'object': 'Объект'}
+
+def manage(a):
+    if a.playing or a.job:
+        return
+    p = a.project
+    w = tk.Toplevel(a.window)
+    w.title('Управление графикой')
+    fit_dialog(w, 820, 520)
+    footer = ttk.Frame(w, padding=8)
+    footer.pack(side='bottom', fill='x')
+    body = ttk.Frame(w, padding=8)
+    body.pack(fill='both', expand=True)
+    ttk.Label(body, text='Графику, которая нигде не используется, можно удалить. Чтобы удалить неверного героя, сначала сделайте героем другой персонажа.', wraplength=760, justify='left').pack(anchor='w', pady=4)
+    holder = ttk.Frame(body)
+    holder.pack(fill='both', expand=True)
+    tree = ttk.Treeview(holder, columns=('kind', 'use'), show='tree headings', selectmode='browse', height=14)
+    tree.heading('#0', text='Название')
+    tree.heading('kind', text='Тип')
+    tree.heading('use', text='Где используется')
+    tree.column('#0', width=260)
+    tree.column('kind', width=100)
+    tree.column('use', width=320)
+    bar = ttk.Scrollbar(holder, orient='vertical', command=tree.yview)
+    tree.configure(yscrollcommand=bar.set)
+    tree.pack(side='left', fill='both', expand=True)
+    bar.pack(side='left', fill='y')
+
+    def selected():
+        picked = tree.selection()
+        return picked[0] if picked else None
+
+    def refresh(choose=None):
+        tree.delete(*tree.get_children())
+        for key, spec in p['profiles'].items():
+            text = tools.description(tools.usage(p, key)) or 'не используется'
+            tree.insert('', 'end', iid=key, text=spec['name'], values=(KINDS.get(spec['kind'], spec['kind']), text))
+        if choose in p['profiles']:
+            tree.selection_set(choose)
+
+    def need():
+        key = selected()
+        if key is None:
+            messagebox.showinfo('Графика', 'Сначала выберите графику в списке.', parent=w)
+        return key
+
+    def rename():
+        key = need()
+        if key is None:
+            return
+        name = simpledialog.askstring('Переименовать', 'Новое название:', initialvalue=p['profiles'][key]['name'], parent=w)
+        if name is None:
+            return
+        try:
+            tools.rename(p, key, name)
+        except ValueError as exc:
+            messagebox.showerror('Переименовать', str(exc), parent=w)
+            return
+        a.dirty = True
+        refresh(key)
+
+    def hero():
+        key = need()
+        if key is None:
+            return
+        try:
+            tools.set_hero(p, key)
+        except ValueError as exc:
+            messagebox.showerror('Герой', str(exc), parent=w)
+            return
+        a.dirty = True
+        refresh(key)
+
+    def resize():
+        key = need()
+        if key is None:
+            return
+        from editor.graphics_ui import edit
+        edit(a, p, key)
+        a.dirty = True
+
+    def replace():
+        key = need()
+        if key is None:
+            return
+        spec = p['profiles'][key]
+        source = filedialog.askopenfilename(parent=w, title='Новая картинка для «' + spec['name'] + '»', filetypes=[('Изображения', '*.png *.webp *.bmp'), ('Все файлы', '*.*')])
+        if not source:
+            return
+        try:
+            image = Image.open(source).convert('RGBA')
+            fw, fh = spec['frame_size']
+            need_w = max(spec['counts']) * fw
+            need_h = len(spec['counts']) * fh
+            if image.width < need_w or image.height < need_h:
+                raise ValueError(f'Картинка {image.width}×{image.height} не подходит: нужно не меньше {need_w}×{need_h} (кадр {fw}×{fh}, строк {len(spec["counts"])}).')
+            folder = a.root / 'assets' / 'imported'
+            folder.mkdir(parents=True, exist_ok=True)
+            dest = folder / (key + '.png')
+            image.save(dest)
+            spec['file'] = str(dest.resolve())
+        except Exception as exc:
+            a.log.exception('Replace graphic')
+            messagebox.showerror('Обновить картинку', str(exc), parent=w)
+            return
+        a.dirty = True
+        messagebox.showinfo('Обновить картинку', 'Картинка заменена. Размер кадра, число кадров и опора остались прежними.', parent=w)
+
+    def delete():
+        key = need()
+        if key is None:
+            return
+        try:
+            tools.usage(p, key)
+            u = tools.usage(p, key)
+            if u['hero'] or u['pages'] or u['objects']:
+                raise ValueError('Нельзя удалить, графика используется: ' + tools.description(u))
+        except ValueError as exc:
+            messagebox.showinfo('Удаление', str(exc), parent=w)
+            return
+        if not messagebox.askyesno('Удаление', 'Удалить «' + p['profiles'][key]['name'] + '» из проекта? Файл картинки на диске останется.', parent=w):
+            return
+        tools.remove(p, key)
+        a.dirty = True
+        refresh()
+
+    ttk.Button(footer, text='Закрыть', command=w.destroy).pack(side='right', padx=6)
+    ttk.Button(footer, text='Удалить', command=delete).pack(side='right', padx=6)
+    ttk.Button(footer, text='Обновить картинку…', command=replace).pack(side='right', padx=6)
+    ttk.Button(footer, text='Размер и опора…', command=resize).pack(side='right', padx=6)
+    ttk.Button(footer, text='Сделать героем', command=hero).pack(side='right', padx=6)
+    ttk.Button(footer, text='Переименовать', command=rename).pack(side='right', padx=6)
+    refresh(p['hero'])
+    wait(a, w)
+    a.reload_scene()
+    if hasattr(a, 'object_box'):
+        from editor.objects_ui import refresh_toolbar
+        refresh_toolbar(a)
+
+
+===== FILE: editor/project_picker.py (10110 байт) =====
+import json
+import os
+import sys
+import tkinter as tk
+from datetime import datetime
+from pathlib import Path
+from tkinter import ttk, filedialog, messagebox
+from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageTk
+from editor.scroll_panel import ScrollPanel
+
+RECENT = 'recent_projects.json'
+MAX_RECENT = 8
+THUMB = (208, 117)
+SELECT_BG = '#dbe9ff'
+SELECT_FG = '#10243e'
+SELECT_DIM = '#3d5a80'
+LINE = '#c8ccd2'
+DIM = '#6b7280'
+
+
+def _recent_path(root):
+    if getattr(sys, 'frozen', False):
+        base = Path(os.environ.get('APPDATA') or Path.home()) / 'RPG-Constructor'
+    else:
+        base = root / 'projects'
+    return base / RECENT
+
+
+def load_recent(root):
+    path = _recent_path(root)
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+        return [Path(item) for item in data if Path(item).exists()]
+    except Exception:
+        return []
+
+
+def remember(root, path):
+    try:
+        path = Path(path).resolve()
+        items = [str(path)]
+        for item in load_recent(root):
+            if Path(item) != path:
+                items.append(str(item))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _recent_path(root).parent.mkdir(parents=True, exist_ok=True)
+        _recent_path(root).write_text(json.dumps(items[:MAX_RECENT], ensure_ascii=False, indent=2), encoding='utf-8')
+    except Exception:
+        pass
+
+
+def short_path(path, limit=56):
+    text = str(path)
+    if len(text) <= limit:
+        return text
+    parts = Path(path).parts
+    if len(parts) < 3:
+        return text[:limit - 1] + '…'
+    tail = [parts[-1]]
+    for part in reversed(parts[1:-1]):
+        candidate = os.path.join(part, *tail)
+        if len(parts[0]) + 2 + len(candidate) > limit:
+            break
+        tail.insert(0, part)
+    return parts[0] + '…' + os.sep + os.path.join(*tail)
+
+
+def read_info(path):
+    info = dict(title=Path(path).stem, maps=None, image=None, start='')
+    try:
+        data = json.loads(Path(path).read_text(encoding='utf-8'))
+        info['title'] = str(data.get('name') or data.get('title') or info['title'])
+        maps = data.get('maps') or {}
+        info['maps'] = len(maps)
+        info['start'] = str(data.get('start_map') or '')
+        start = maps.get(data.get('start_map')) or next(iter(maps.values()), None)
+        if start and start.get('image'):
+            candidate = Path(path).parent / start['image']
+            if candidate.is_file():
+                info['image'] = candidate
+    except Exception:
+        pass
+    return info
+
+
+def placeholder(title):
+    image = Image.new('RGB', THUMB, (52, 64, 86))
+    try:
+        draw = ImageDraw.Draw(image)
+        try:
+            font = ImageFont.load_default(size=56)
+        except TypeError:
+            font = ImageFont.load_default()
+        letter = (title.strip()[:1] or '?').upper()
+        box = draw.textbbox((0, 0), letter, font=font)
+        draw.text(((THUMB[0] - (box[2] - box[0])) // 2 - box[0], (THUMB[1] - (box[3] - box[1])) // 2 - box[1]), letter, fill=(180, 196, 224), font=font)
+    except Exception:
+        pass
+    return image
+
+
+def make_thumb(image_path, title):
+    try:
+        with Image.open(image_path) as im:
+            im.thumbnail((THUMB[0] * 3, THUMB[1] * 3))
+            return ImageOps.fit(im.convert('RGB'), THUMB, Image.Resampling.LANCZOS)
+    except Exception:
+        return placeholder(title)
+
+
+def choose_project(root, parent):
+    recent = load_recent(root)
+    demo = root / 'assets' / 'guide_project.json'
+    if not demo.exists():
+        demo = root / 'assets' / 'demo_project.json'
+    result = [None]
+    window = tk.Toplevel(parent)
+    window.title('Выбор проекта')
+    window.geometry('960x660')
+    window.minsize(760, 520)
+    window.transient(parent)
+    window.grab_set()
+    outer = ttk.Frame(window, padding=24)
+    outer.pack(fill='both', expand=True)
+    outer.columnconfigure(0, weight=1)
+    outer.rowconfigure(2, weight=1)
+    ttk.Label(outer, text='Какой проект открыть?', font=('Segoe UI', 16, 'bold')).grid(row=0, column=0, sticky='w', pady=(0, 6))
+    ttk.Label(outer, text='Выберите проект из списка или откройте файл проекта.').grid(row=1, column=0, sticky='w', pady=(0, 14))
+    panel = ScrollPanel(outer)
+    panel.grid(row=2, column=0, sticky='nsew')
+    status = tk.StringVar(value='')
+    ttk.Label(outer, textvariable=status, wraplength=880, justify='left').grid(row=3, column=0, sticky='w', pady=(10, 0))
+    items = []
+    if demo.exists():
+        items.append(('Мини-гайд по движку', demo))
+    for path in recent:
+        if path != demo and Path(path).name != 'demo_project.json':
+            items.append((None, path))
+    cards = []
+    photos = []
+    state = dict(index=None)
+    base_bg = ttk.Style(window).lookup('TFrame', 'background') or window.cget('bg')
+
+    def paint(i, selected):
+        card = cards[i]
+        bg = SELECT_BG if selected else base_bg
+        card['frame'].configure(bg=bg, highlightbackground='#6aa0ff' if selected else LINE)
+        for label, kind in card['labels']:
+            fg = SELECT_FG if (selected and kind != 'dim') else SELECT_DIM if selected else DIM if kind == 'dim' else ''
+            label.configure(bg=bg)
+            if fg:
+                label.configure(fg=fg)
+            elif kind != 'dim':
+                label.configure(fg=card['fg'])
+
+    def select(i, scroll=False):
+        if not cards:
+            return
+        i = max(0, min(len(cards) - 1, i))
+        if state['index'] is not None and state['index'] != i:
+            paint(state['index'], False)
+        state['index'] = i
+        paint(i, True)
+        status.set('Путь: ' + str(items[i][1]))
+        if scroll:
+            window.update_idletasks()
+            total = max(1, panel.content.winfo_height())
+            panel.canvas.yview_moveto(max(0.0, (cards[i]['frame'].winfo_y() - 8) / total))
+
+    def use_selected(event=None):
+        if state['index'] is None:
+            return
+        result[0] = items[state['index']][1]
+        window.destroy()
+
+    def bind_card(widget, i):
+        widget.bind('<Button-1>', lambda e, i=i: select(i), add='+')
+        widget.bind('<Double-1>', use_selected, add='+')
+        for child in widget.winfo_children():
+            bind_card(child, i)
+
+    if not items:
+        ttk.Label(panel.content, text='Проекты пока не открывались. Нажмите «Обзор…», чтобы выбрать файл проекта.', padding=20).pack(anchor='w')
+    for i, (title, path) in enumerate(items):
+        info = read_info(path)
+        name = title or info['title']
+        frame = tk.Frame(panel.content, bg=base_bg, highlightthickness=2, highlightbackground=LINE, cursor='hand2', padx=10, pady=10)
+        frame.pack(fill='x', pady=5)
+        frame.columnconfigure(1, weight=1)
+        photo = ImageTk.PhotoImage(placeholder(name))
+        photos.append(photo)
+        thumb = tk.Label(frame, image=photo, bd=0)
+        thumb.grid(row=0, column=0, rowspan=3, padx=(0, 14))
+        head = tk.Label(frame, text=name, font=('Segoe UI', 13, 'bold'), anchor='w', bg=base_bg)
+        head.grid(row=0, column=1, sticky='ew')
+        details = []
+        try:
+            details.append('Изменён ' + datetime.fromtimestamp(Path(path).stat().st_mtime).strftime('%d.%m.%Y %H:%M'))
+        except OSError:
+            pass
+        if info['maps']:
+            details.append('Карт: ' + str(info['maps']))
+        sub = tk.Label(frame, text='  ·  '.join(details), font=('Segoe UI', 10), anchor='w', bg=base_bg)
+        sub.grid(row=1, column=1, sticky='ew')
+        where = tk.Label(frame, text=short_path(path), font=('Segoe UI', 9), anchor='w', bg=base_bg)
+        where.grid(row=2, column=1, sticky='ew')
+        cards.append(dict(frame=frame, thumb=thumb, labels=[(head, 'main'), (sub, 'dim'), (where, 'dim')], fg=head.cget('fg'), info=info, name=name))
+        paint(i, False)
+        bind_card(frame, i)
+    if cards:
+        select(0)
+
+    def load_thumbs(i=0):
+        if i >= len(cards) or not window.winfo_exists():
+            return
+        card = cards[i]
+        if card['info']['image']:
+            photo = ImageTk.PhotoImage(make_thumb(card['info']['image'], card['name']))
+            photos.append(photo)
+            card['thumb'].configure(image=photo)
+        window.after(10, lambda: load_thumbs(i + 1))
+    window.after(30, load_thumbs)
+    window.bind('<Up>', lambda e: select((state['index'] or 0) - 1, True))
+    window.bind('<Down>', lambda e: select((state['index'] or 0) + 1, True))
+    window.bind('<Return>', use_selected)
+    buttons = ttk.Frame(outer)
+    buttons.grid(row=4, column=0, sticky='ew', pady=(16, 0))
+    buttons.columnconfigure(0, weight=1)
+    left = ttk.Frame(buttons)
+    left.grid(row=0, column=0, sticky='w')
+    right = ttk.Frame(buttons)
+    right.grid(row=0, column=1, sticky='e')
+
+    def browse():
+        path = filedialog.askopenfilename(parent=window, title='Открыть проект', filetypes=[('Проект RPG Constructor', '*.json'), ('Все файлы', '*.*')], initialdir=str(root / 'projects'))
+        if path:
+            result[0] = Path(path)
+            window.destroy()
+
+    def demo_project():
+        if demo.exists():
+            result[0] = demo
+            window.destroy()
+        else:
+            messagebox.showinfo('Демо-проект', 'Мини-гайд не найден: запустите tools/make_guide.py.', parent=window)
+    ttk.Button(left, text='Открыть', width=14, command=use_selected).pack(side='left')
+    ttk.Button(left, text='Обзор…', width=14, command=browse).pack(side='left', padx=(10, 0))
+    ttk.Button(left, text='Демо-проект', width=16, command=demo_project).pack(side='left', padx=(10, 0))
+    ttk.Button(right, text='Выход', width=12, command=window.destroy).pack(side='right')
+    window.protocol('WM_DELETE_WINDOW', window.destroy)
+    parent.wait_window(window)
+    if result[0] is not None:
+        remember(root, result[0])
+    return result[0]
+
+
+===== FILE: editor/pusto.txt (1 байт) =====
+
+
+
+===== FILE: editor/scroll_panel.py (2870 байт) =====
+import tkinter as tk
+from tkinter import ttk
+
+class ScrollPanel(ttk.Frame):
+
+    def __init__(self, parent, **kwargs):
+        super().__init__(parent, **kwargs)
+        self.rowconfigure(0, weight=1)
+        self.columnconfigure(0, weight=1)
+        self.canvas = tk.Canvas(self, highlightthickness=0, width=280, height=180)
+        self.canvas.grid(row=0, column=0, sticky='nsew')
+        self.vertical = ttk.Scrollbar(self, orient='vertical', command=self.canvas.yview)
+        self.vertical.grid(row=0, column=1, sticky='ns')
+        self.horizontal = ttk.Scrollbar(self, orient='horizontal', command=self.canvas.xview)
+        self.horizontal.grid(row=1, column=0, sticky='ew')
+        self.canvas.configure(yscrollcommand=self.vertical.set, xscrollcommand=self.horizontal.set)
+        self.content = ttk.Frame(self.canvas, padding=8)
+        self.item = self.canvas.create_window(0, 0, anchor='nw', window=self.content)
+        self._pending = None
+        self._bound = set()
+        self.content.bind('<Configure>', self.schedule)
+        self.canvas.bind('<Configure>', self.schedule)
+        self.canvas.bind('<MouseWheel>', self.wheel)
+        self.canvas.bind('<Button-4>', lambda e: self.canvas.yview_scroll(-3, 'units'))
+        self.canvas.bind('<Button-5>', lambda e: self.canvas.yview_scroll(3, 'units'))
+        self.schedule()
+
+    def schedule(self, event=None):
+        if self._pending is None:
+            self._pending = self.after_idle(self.layout)
+
+    def layout(self, event=None):
+        self._pending = None
+        if not self.winfo_exists():
+            return
+        desired = max(self.content.winfo_reqwidth(), self.canvas.winfo_width())
+        if int(float(self.canvas.itemcget(self.item, 'width'))) != desired:
+            self.canvas.itemconfigure(self.item, width=desired)
+        bounds = self.canvas.bbox(self.item)
+        if bounds:
+            self.canvas.configure(scrollregion=bounds)
+        self.bind_children(self.content)
+
+    def bind_children(self, parent):
+        for child in parent.winfo_children():
+            if str(child) not in self._bound:
+                if not isinstance(child, (tk.Text, tk.Listbox, ttk.Treeview, ttk.Combobox, ttk.Scrollbar)):
+                    child.bind('<MouseWheel>', self.wheel, add='+')
+                self._bound.add(str(child))
+            self.bind_children(child)
+
+    def wheel(self, event):
+        units = -int(event.delta / 120)
+        if not units and event.delta:
+            units = -1 if event.delta > 0 else 1
+        self.canvas.yview_scroll(units, 'units')
+        return 'break'
+
+def fit_dialog(window, width=1000, height=660):
+    width = min(width, max(560, window.winfo_screenwidth() - 100))
+    height = min(height, max(360, window.winfo_screenheight() - 160))
+    window.geometry(f'{width}x{height}')
+    window.minsize(min(760, width), min(440, height))
+
+
+===== FILE: editor/settings.py (4769 байт) =====
+import copy
+import hashlib
+import shutil
+import tkinter as tk
+from tkinter import ttk, filedialog, messagebox
+from PIL import ImageFont
+from project.schema import validate
+from editor.modal import wait
+
+def show(a):
+    w = tk.Toplevel(a.window)
+    w.title('Камера, шрифт и качество')
+    values = {}
+    font = [a.project.get('font', '')]
+    fields = [('camera_zoom', 'Масштаб сцены', a.project['camera_zoom']), ('speed', 'Скорость px/с', a.project['speed']), ('animation_fps', 'Кадров анимации/с', a.project['animation_fps']), ('font_size', 'Размер текста', a.project['font_size']), ('width', 'Ширина MP4', a.project['output_size'][0]), ('height', 'Высота MP4', a.project['output_size'][1])]
+    for row, (key, text, value) in enumerate(fields):
+        ttk.Label(w, text=text).grid(row=row, column=0, padx=12, pady=3, sticky='w')
+        var = tk.StringVar(value=str(value))
+        values[key] = var
+        ttk.Entry(w, textvariable=var, width=18).grid(row=row, column=1, padx=12, pady=3)
+    quality = tk.StringVar(value=a.project['preview'])
+    ttk.Label(w, text='Предпросмотр').grid(row=6, column=0, padx=12, pady=3, sticky='w')
+    ttk.Combobox(w, textvariable=quality, values=['native', 'economy', '1080p'], state='readonly', width=16).grid(row=6, column=1, pady=3)
+
+    def pick():
+        path = filedialog.askopenfilename(parent=w, filetypes=[('Шрифты', '*.ttf *.otf')])
+        if path:
+            try:
+                ImageFont.truetype(path, 22)
+                font[0] = path
+                label.set(path)
+            except Exception as exc:
+                messagebox.showerror('Шрифт', str(exc), parent=w)
+    label = tk.StringVar(value=font[0] or 'DejaVuSans')
+    ttk.Label(w, textvariable=label, wraplength=330, justify='left').grid(row=7, column=0, columnspan=2, padx=12, pady=(6, 4), sticky='w')
+    ttk.Button(w, text='Выбрать шрифт…', command=pick).grid(row=8, column=0)
+    ttk.Button(w, text='Сбросить шрифт', command=lambda: (font.__setitem__(0, ''), label.set('DejaVuSans'))).grid(row=8, column=1)
+
+    def save():
+        try:
+            p = copy.deepcopy(a.project)
+            for key in ('camera_zoom', 'speed', 'animation_fps'):
+                p[key] = float(values[key].get().replace(',', '.'))
+            p.update(font_size=int(values['font_size'].get()), output_size=[int(values['width'].get()), int(values['height'].get())], preview=quality.get())
+            validate(p)
+            if font[0]:
+                from pathlib import Path
+                src = Path(font[0])
+                dest = a.root / 'assets' / 'imported' / ('font_' + hashlib.sha256(src.read_bytes()).hexdigest()[:12] + src.suffix.lower())
+                dest.parent.mkdir(exist_ok=True)
+                if src.resolve() != dest.resolve():
+                    shutil.copyfile(src, dest)
+                p['font'] = str(dest.resolve())
+            else:
+                p['font'] = ''
+            a.project.clear()
+            a.project.update(p)
+            a.dirty = True
+            a.reload_scene()
+            w.destroy()
+        except Exception as exc:
+            messagebox.showerror('Настройки', str(exc), parent=w)
+    ttk.Label(w, text='native — чётко по окну; economy — 960×540; 1080p — ограничение.\nРазмер видео: любой, если обе стороны чётные и от 180 до 3840, площадь не больше 3840×2160, а соотношение сторон от 2:5 до 12:5. Можно вертикальное и квадратное. 30 к/с, без звука.', wraplength=330, justify='left').grid(row=9, column=0, columnspan=2, padx=12, pady=(4, 6), sticky='w')
+    presets = {'16:9  1920×1080': (1920, 1080), '9:16  1080×1920 (вертикальное, TikTok)': (1080, 1920), '1:1  1080×1080 (квадрат)': (1080, 1080), '4:5  1080×1350': (1080, 1350), '4:3  1440×1080': (1440, 1080), '21:9  2560×1080': (2560, 1080)}
+    chosen = tk.StringVar(value='Быстрый выбор размера…')
+    preset_box = ttk.Combobox(w, textvariable=chosen, values=list(presets), state='readonly', width=38)
+    preset_box.grid(row=10, column=0, columnspan=2, padx=12, pady=(0, 6))
+
+    def apply_preset(_event=None):
+        size = presets.get(chosen.get())
+        if size:
+            values['width'].set(str(size[0]))
+            values['height'].set(str(size[1]))
+    preset_box.bind('<<ComboboxSelected>>', apply_preset)
+    ttk.Button(w, text='Применить', command=save).grid(row=11, column=0, pady=8)
+    ttk.Button(w, text='Отмена', command=w.destroy).grid(row=11, column=1, pady=8)
+    wait(a, w)
+
+
+===== FILE: editor/templates.py (5093 байт) =====
+import uuid
+import tkinter as tk
+from tkinter import ttk, simpledialog, messagebox
+from project.schema import page
+from editor.assets_ui import choose
+from editor.modal import wait
+
+def lever(a, x, y):
+    if any(((e['x'], e['y']) == (x, y) for e in a.world.map['events'])):
+        messagebox.showinfo('Клетка занята', 'Сначала удалите или измените существующее событие.', parent=a.window)
+        return
+    name = simpledialog.askstring('Простой рычаг', 'Название рычага:', initialvalue='Доступ на кухню', parent=a.window)
+    if not name:
+        return
+    result = choose(a, a.project, 'lever_red', 0, 0)
+    if not result:
+        return
+    profile, _, _ = result
+    spec = a.project['profiles'].get(profile)
+    if not spec or spec['kind'] != 'object' or spec['counts'][0] < 2:
+        messagebox.showerror('Два состояния', 'Выберите объект с двумя кадрами в одном PNG.', parent=a.window)
+        return
+    flag = 'sw_' + uuid.uuid4().hex[:10]
+    a.project['switches'][flag] = name
+    off = page('Выключен', profile, 0, [dict(type='switch', flag=flag, operation='on')])
+    on = page('Включён', profile, 1, [dict(type='switch', flag=flag, operation='off')], dict(switch=flag, value=True))
+    a.world.map['events'].append(dict(id='event_' + uuid.uuid4().hex[:10], name=name, x=x, y=y, pages=[off, on]))
+    a.dirty = True
+    a.reload_scene()
+    a.invalidate()
+
+def dialogue_choice(a, x, y):
+    from editor.event_tools import occupied
+    if occupied(a.world.map, x, y):
+        messagebox.showinfo('Клетка занята', 'Сначала удалите или измените существующее событие.', parent=a.window)
+        return
+    result = [None]
+    w = tk.Toplevel(a.window)
+    w.title('Диалог с вариантами ответа')
+    footer = ttk.Frame(w, padding=8)
+    footer.pack(side='bottom', fill='x')
+    form = ttk.Frame(w, padding=10)
+    form.pack(fill='both', expand=True)
+    title = tk.StringVar(value='Диалог')
+    speaker = tk.StringVar(value='')
+    cancel = tk.BooleanVar(value=False)
+    ttk.Label(form, text='Название события').grid(row=0, column=0, sticky='w', pady=4)
+    ttk.Entry(form, textvariable=title, width=52).grid(row=0, column=1, pady=4)
+    ttk.Label(form, text='Имя говорящего').grid(row=1, column=0, sticky='w', pady=4)
+    ttk.Entry(form, textvariable=speaker, width=52).grid(row=1, column=1, pady=4)
+    ttk.Label(form, text='Вопрос или реплика').grid(row=2, column=0, sticky='nw', pady=4)
+    question = tk.Text(form, width=50, height=4, wrap='word')
+    question.grid(row=2, column=1, pady=4)
+    ttk.Label(form, text='Варианты, по одному в строке (2–10)').grid(row=3, column=0, sticky='nw', pady=4)
+    answers = tk.Text(form, width=50, height=8, wrap='word')
+    answers.grid(row=3, column=1, pady=4)
+    answers.insert('1.0', 'Да\nНет')
+    ttk.Checkbutton(form, text='Можно отменить (Escape)', variable=cancel).grid(row=4, column=1, sticky='w', pady=4)
+    ttk.Label(form, wraplength=480, justify='left', text='Событие будет без картинки. Графику и ответы на каждый вариант можно потом изменить двойным щелчком по событию.').grid(row=5, column=1, sticky='w', pady=4)
+
+    def save():
+        labels = [line.strip() for line in answers.get('1.0', 'end-1c').split('\n') if line.strip()]
+        if not 2 <= len(labels) <= 10:
+            messagebox.showerror('Диалог', 'Нужно от 2 до 10 вариантов, по одному в строке.', parent=w)
+            return
+        if any((len(text) > 60 for text in labels)):
+            messagebox.showerror('Диалог', 'Название варианта должно быть не длиннее 60 символов.', parent=w)
+            return
+        result[0] = (title.get().strip() or 'Диалог', speaker.get().strip(), question.get('1.0', 'end-1c'), labels, cancel.get())
+        w.destroy()
+    ttk.Button(footer, text='Создать', command=save).pack(side='left')
+    ttk.Button(footer, text='Отмена', command=w.destroy).pack(side='right')
+    wait(a, w)
+    if result[0] is None:
+        return
+    name, speaker_name, text, labels, can_cancel = result[0]
+    options = [dict(label=text_label, commands=[dict(type='text', name=speaker_name, text='Ответ на «' + text_label + '»')]) for text_label in labels]
+    command = dict(type='choice', name=speaker_name, text=text, options=options)
+    if can_cancel:
+        command['cancel'] = [dict(type='text', name=speaker_name, text='Разговор прерван.')]
+    event = dict(id='event_' + uuid.uuid4().hex[:10], name=name, x=x, y=y, pages=[page('Диалог', 'none', 0, [command])])
+    a.world.map['events'].append(event)
+    a.selected = event['id']
+    a.dirty = True
+    a.invalidate()
+
+
+===== FILE: editor/theme.py (13186 байт) =====
+import tkinter as tk
+from tkinter import ttk, font as tkfont
+from editor.theme_preferences import load_theme, save_theme
+from editor.theme_colors import PALETTES, THEME_TITLES
+from editor.dropdown import Dropdown
+
+class ThemeManager:
+
+    def __init__(self, a):
+        self.a = a
+        self.root = a.window
+        self.path = a.root / 'editor_settings.json'
+        self.style = ttk.Style(self.root)
+        self.choice = tk.StringVar(self.root, value=load_theme(self.path))
+
+    def install(self):
+        menu = self.root.nametowidget(self.root.cget('menu'))
+        view = None
+        for i in range((menu.index('end') or 0) + 1):
+            try:
+                if menu.entrycget(i, 'label') == 'Вид':
+                    view = self.root.nametowidget(menu.entrycget(i, 'menu'))
+                    break
+            except tk.TclError:
+                continue
+        if view is not None:
+            view.add_separator()
+            view.add_command(label='Тема:', state='disabled')
+            for value, title in THEME_TITLES:
+                view.add_radiobutton(label='   ' + title, value=value, variable=self.choice, command=self.change)
+        self.build_bar(menu)
+        self.root.bind_all('<Map>', self.mapped, add='+')
+        self.apply()
+
+    def mapped(self, event):
+        if isinstance(event.widget, tk.Toplevel) and not getattr(event.widget, 'no_theme', False):
+            window = event.widget
+            self.root.after_idle(lambda: (self.apply_window(window), self.titlebar(window)) if window.winfo_exists() else None)
+
+    def change(self):
+        try:
+            save_theme(self.path, self.choice.get())
+        except OSError:
+            self.a.log.exception('Cannot save editor theme')
+        self.apply()
+        self.a.invalidate()
+
+    def apply(self):
+        p = PALETTES[self.choice.get()]
+        self.colors = p
+        self.style.theme_use('clam')
+        self.style.configure('.', background=p['bg'], foreground=p['fg'])
+        for name in ('TFrame', 'TLabel', 'TLabelframe', 'TLabelframe.Label', 'TCheckbutton', 'TRadiobutton'):
+            self.style.configure(name, background=p['bg'], foreground=p['fg'])
+        foreground = [('disabled', p['muted']), ('pressed', p['fg']), ('active', p['fg']), ('!disabled', p['fg'])]
+        self.style.configure('TButton', background=p['button'], foreground=p['fg'], padding=(6, 4))
+        self.style.map('TButton', background=[('disabled', p['disabled_bg']), ('pressed', p['pressed']), ('active', p['hover']), ('!disabled', p['button'])], foreground=foreground)
+        for name in ('TCheckbutton', 'TRadiobutton'):
+            self.style.map(name, foreground=foreground, background=[('active', p['bg']), ('!disabled', p['bg'])], indicatorcolor=[('selected', p['select']), ('!selected', p['field'])])
+        for name in ('TEntry', 'TCombobox', 'TSpinbox'):
+            self.style.configure(name, fieldbackground=p['field'], background=p['button'], foreground=p['fg'], insertcolor=p['fg'])
+            self.style.map(name, fieldbackground=[('disabled', p['disabled_bg']), ('readonly', p['field']), ('!disabled', p['field'])], foreground=foreground, selectbackground=[('!disabled', p['select'])], selectforeground=[('!disabled', p['selected'])])
+        self.style.configure('Treeview', background=p['panel'], fieldbackground=p['panel'], foreground=p['fg'])
+        self.style.map('Treeview', background=[('selected', p['select'])], foreground=[('selected', p['selected'])])
+        self.style.configure('Events.Treeview', rowheight=54)
+        rowheight = max(34, tkfont.Font(root=self.root, font=('Segoe UI', 10)).metrics('linespace') + 10)
+        self.style.configure('Commands.Treeview', rowheight=rowheight, font=('Segoe UI', 10))
+        self.style.configure('TNotebook', background=p['bg'])
+        self.style.configure('TNotebook.Tab', background=p['button'], foreground=p['fg'])
+        self.style.map('TNotebook.Tab', background=[('selected', p['select']), ('active', p['hover'])], foreground=[('disabled', p['muted']), ('selected', p['selected']), ('active', p['fg'])])
+        for name in ('Vertical.TScrollbar', 'Horizontal.TScrollbar'):
+            self.style.configure(name, background=p['button'], troughcolor=p['field'], arrowcolor=p['fg'])
+            self.style.map(name, background=[('pressed', p['pressed']), ('active', p['hover'])], arrowcolor=[('active', p['fg']), ('!disabled', p['fg'])])
+        for option, color in [('background', p['field']), ('foreground', p['fg']), ('selectBackground', p['select']), ('selectForeground', p['selected'])]:
+            self.root.option_add('*TCombobox*Listbox.' + option, color)
+        self.apply_accent(p)
+        self.apply_arrows(p)
+        self.apply_window(self.root)
+        self.recolor_bar(p)
+        self.titlebar(self.root)
+
+    def build_bar(self, menu):
+        """Свой ряд меню: родное меню Windows всегда белое и не слушается темы."""
+        self.bar = None
+        self.labels = []
+        self.inside = None
+        self.dropdown = Dropdown(self.root, lambda: self.colors, self.a.log, self.release)
+        bar = None
+        try:
+            items = []
+            for i in range((menu.index('end') or 0) + 1):
+                try:
+                    items.append((menu.entrycget(i, 'label'), self.root.nametowidget(menu.entrycget(i, 'menu'))))
+                except tk.TclError:
+                    continue
+            if not items:
+                return
+            bar = tk.Frame(self.root, bd=0, highlightthickness=0)
+            slaves = self.root.pack_slaves()
+            if slaves:
+                bar.pack(side='top', fill='x', before=slaves[0])
+            else:
+                bar.pack(side='top', fill='x')
+            for label, sub in items:
+                item = tk.Label(bar, text=label, padx=11, pady=5, cursor='hand2')
+                item.pack(side='left')
+                item.bind('<Button-1>', lambda e, w=item, m=sub: self.click(w, m))
+                item.bind('<Enter>', lambda e, w=item, m=sub: self.enter(w, m))
+                item.bind('<Leave>', lambda e, w=item: self.leave(w))
+                self.labels.append(item)
+            self.root.config(menu='')
+            self.bar = bar
+            self.dropdown.safe = list(self.labels)
+        except Exception:
+            self.a.log.exception('Custom menu bar failed')
+            self.labels = []
+            if bar is not None:
+                try:
+                    bar.destroy()
+                except tk.TclError:
+                    pass
+
+    def click(self, widget, menu):
+        if self.dropdown.is_open() and self.dropdown.owner is widget:
+            self.dropdown.close()
+        else:
+            self.open_menu(widget, menu)
+
+    def enter(self, widget, menu):
+        self.hover(widget, True)
+        self.inside = widget
+
+        def later():
+            if self.inside is widget and not (self.dropdown.is_open() and self.dropdown.owner is widget):
+                self.open_menu(widget, menu)
+        self.root.after(1 if self.dropdown.is_open() else 140, later)
+
+    def leave(self, widget):
+        if self.inside is widget:
+            self.inside = None
+        if not (self.dropdown.is_open() and self.dropdown.owner is widget):
+            self.hover(widget, False)
+
+    def open_menu(self, widget, menu):
+        if self.dropdown.show(widget, menu):
+            for item in self.labels:
+                self.hover(item, item is widget)
+            return
+        try:
+            menu.tk_popup(widget.winfo_rootx(), widget.winfo_rooty() + widget.winfo_height())
+        finally:
+            menu.grab_release()
+
+    def release(self):
+        for item in self.labels:
+            self.hover(item, False)
+
+    def apply_arrows(self, p):
+        for name in ('TCombobox', 'TSpinbox', 'TMenubutton'):
+            self.style.configure(name, arrowcolor=p['fg'])
+            self.style.map(name, arrowcolor=[('disabled', p['muted']), ('!disabled', p['fg'])])
+
+    def hover(self, widget, inside):
+        try:
+            p = self.colors
+            widget.configure(background=p['hover'] if inside else p['panel'])
+        except tk.TclError:
+            pass
+
+    def recolor_bar(self, p):
+        if getattr(self, 'bar', None) is None:
+            return
+        try:
+            self.bar.configure(background=p['panel'])
+            for item in self.labels:
+                item.configure(background=p['panel'], foreground=p['fg'])
+        except tk.TclError:
+            pass
+
+    def titlebar(self, window):
+        """Окрашивает заголовок окна в цвет темы (Windows 11 полностью, Windows 10 — тёмный/светлый)."""
+        import sys
+        if sys.platform != 'win32':
+            return
+        try:
+            import ctypes
+            from ctypes import wintypes
+            from editor.theme_colors import colorref, is_dark
+            p = self.colors
+            window.update_idletasks()
+            user32 = ctypes.windll.user32
+            user32.GetParent.restype = wintypes.HWND
+            user32.GetParent.argtypes = [wintypes.HWND]
+            hwnd = user32.GetParent(window.winfo_id()) or window.winfo_id()
+            dwm = ctypes.windll.dwmapi
+            dwm.DwmSetWindowAttribute.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
+
+            def put(attribute, value):
+                number = ctypes.c_int(value)
+                dwm.DwmSetWindowAttribute(hwnd, attribute, ctypes.byref(number), ctypes.sizeof(number))
+            put(20, 1 if is_dark(p['panel']) else 0)
+            put(34, colorref(p.get('accent_dim', p['panel'])))
+            put(35, colorref(p['panel']))
+            put(36, colorref(p['fg']))
+        except Exception:
+            self.a.log.debug('Title bar colors are unavailable', exc_info=True)
+
+    def apply_accent(self, p):
+        style = self.style
+        names = ('TButton', 'TEntry', 'TCombobox', 'TSpinbox', 'TLabelframe')
+        options = ('bordercolor', 'lightcolor', 'darkcolor')
+        if not hasattr(self, 'base_style'):
+            self.base_style = {n: {o: style.lookup(n, o) for o in options} for n in names}
+        accent = p.get('accent')
+        for name in names:
+            if accent:
+                flat = p['button'] if name == 'TButton' else p['field']
+                values = dict(bordercolor=p['accent_dim'], lightcolor=flat, darkcolor=flat)
+            else:
+                values = self.base_style[name]
+            style.configure(name, **{k: v for k, v in values.items() if v})
+        style.map('TButton', bordercolor=[('pressed', accent), ('active', accent)] if accent else [])
+        for name in ('TEntry', 'TCombobox', 'TSpinbox'):
+            style.map(name, bordercolor=[('focus', accent)] if accent else [])
+
+    def apply_window(self, window):
+        p = self.colors
+
+        def paint(widget):
+            try:
+                if isinstance(widget, (tk.Tk, tk.Toplevel)):
+                    widget.configure(background=p['bg'])
+                elif isinstance(widget, (tk.Text, tk.Listbox)):
+                    widget.configure(background=p['field'], foreground=p['fg'], selectbackground=p['select'], selectforeground=p['selected'])
+                    if isinstance(widget, tk.Text):
+                        widget.configure(insertbackground=p['fg'])
+                elif isinstance(widget, (tk.Entry, tk.Spinbox)):
+                    widget.configure(background=p['field'], foreground=p['fg'], insertbackground=p['fg'], selectbackground=p['select'], selectforeground=p['selected'])
+                elif isinstance(widget, (tk.Checkbutton, tk.Radiobutton)):
+                    widget.configure(background=p['bg'], foreground=p['fg'], activebackground=p['hover'], activeforeground=p['fg'], selectcolor=p['field'])
+                elif isinstance(widget, tk.Button):
+                    widget.configure(background=p['button'], foreground=p['fg'], activebackground=p['hover'], activeforeground=p['fg'])
+                elif isinstance(widget, (tk.Frame, tk.LabelFrame, tk.Label)):
+                    widget.configure(background=p['bg'])
+                    if isinstance(widget, (tk.LabelFrame, tk.Label)):
+                        widget.configure(foreground=p['fg'])
+                elif isinstance(widget, tk.Canvas):
+                    widget.configure(background=p['bg'])
+                elif isinstance(widget, tk.Menu):
+                    widget.configure(background=p['panel'], foreground=p['fg'], activebackground=p['select'], activeforeground=p['selected'])
+                if isinstance(widget, ttk.Treeview):
+                    for tag, opts in [('even', dict(background=p['stripe'], foreground=p['fg'])), ('odd', dict(background=p['panel'], foreground=p['fg'])), ('branch', dict(background=p['branch'], foreground=p['branch_fg'])), ('note', dict(foreground=p['note']))]:
+                        widget.tag_configure(tag, **opts)
+                for child in widget.winfo_children():
+                    paint(child)
+            except tk.TclError:
+                self.a.log.debug('Theme widget disappeared: %s', widget)
+        paint(window)
+
+
+===== FILE: editor/theme_colors.py (3508 байт) =====
+PALETTES = {'light': dict(bg='#edf0f4', panel='#ffffff', fg='#202a36', muted='#657284', field='#ffffff', stripe='#f2f5f9', branch='#dbe7f4', branch_fg='#1c344e', note='#3e6232', button='#f3f5f8', hover='#dce6f2', pressed='#c6d5e8', select='#c7dbf0', selected='#182432', disabled_bg='#e2e7ee'), 'dark': dict(bg='#252c36', panel='#2e3744', fg='#e6eaf2', muted='#a4afbf', field='#1f2630', stripe='#28313e', branch='#34475e', branch_fg='#e1efff', note='#bdd5a4', button='#303b4b', hover='#40516a', pressed='#263343', select='#365c83', selected='#ffffff', disabled_bg='#303744')}
+
+
+def contrast(a, b):
+
+    def luminance(color):
+        v = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        v = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in v]
+        return sum((x * w for x, w in zip(v, (0.2126, 0.7152, 0.0722))))
+    lo, hi = sorted((luminance(a), luminance(b)))
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def colorref(color):
+    r, g, b = (int(color[i:i + 2], 16) for i in (1, 3, 5))
+    return r | (g << 8) | (b << 16)
+
+
+def is_dark(color):
+    r, g, b = (int(color[i:i + 2], 16) for i in (1, 3, 5))
+    return (0.299 * r + 0.587 * g + 0.114 * b) < 128
+
+
+def mix(a, b, t):
+    pa = [int(a[i:i + 2], 16) for i in (1, 3, 5)]
+    pb = [int(b[i:i + 2], 16) for i in (1, 3, 5)]
+    return '#%02x%02x%02x' % tuple((round(x + (y - x) * t) for x, y in zip(pa, pb)))
+
+
+def build_palette(base, accent):
+    """Тёмная палитра по основе и акценту. Контраст основных пар не ниже 4.5."""
+    fg = mix('#ffffff', accent, 0.08)
+    p = dict(bg=base, fg=fg, accent=accent, panel=mix(base, '#ffffff', 0.05), field=mix(base, '#000000', 0.45), stripe=mix(base, '#ffffff', 0.025), muted=mix(fg, base, 0.42), note=mix(accent, '#ffffff', 0.35), disabled_bg=mix(base, '#ffffff', 0.07), accent_dim=mix(base, accent, 0.55))
+
+    def tint(share):
+        while share > 0.02:
+            color = mix(base, accent, share)
+            if contrast(fg, color) >= 4.6:
+                return color
+            share -= 0.02
+        return base
+    p.update(button=tint(0.12), hover=tint(0.3), pressed=tint(0.2), branch=tint(0.22), branch_fg=fg)
+    black, white = ('#000000', '#ffffff')
+    p['select'] = accent
+    p['selected'] = black if contrast(black, accent) >= contrast(white, accent) else white
+    share = 0.0
+    while contrast(p['selected'], p['select']) < 4.6 and share < 0.9:
+        share += 0.05
+        p['select'] = mix(accent, white if p['selected'] == black else black, share)
+    return p
+
+
+# ключ, название, основа, акцент
+ACCENTS = [
+    ('hacker', 'Хакер — зелёная', '#040804', '#00e640'),
+    ('lambda', 'Лямбда — оранжевая', '#0a0704', '#ffa21f'),
+    ('after_eight', 'После восьми — бирюзовая', '#040a0a', '#1fe0c4'),
+    ('gx_red', 'Неон — красная', '#0a0507', '#ff2a3d'),
+    ('gx_purple', 'Неон — фиолетовая', '#09061a', '#8b5cf6'),
+    ('gx_cyan', 'Неон — голубая', '#04090f', '#00d8ff'),
+    ('space_night', 'Космос — ночь', '#050816', '#5aa9ff'),
+    ('space_nebula', 'Космос — туманность', '#0b0618', '#c15cff'),
+    ('pink', 'Розовая', '#0d0610', '#ff4fa3'),
+]
+for _key, _title, _base, _accent in ACCENTS:
+    PALETTES[_key] = build_palette(_base, _accent)
+
+THEME_TITLES = [('light', 'Светлая'), ('dark', 'Тёмная')] + [(k, t) for k, t, _, _ in ACCENTS]
+
+
+===== FILE: editor/theme_preferences.py (1895 байт) =====
+import json
+from editor.theme_colors import PALETTES
+
+THEMES = tuple(PALETTES)
+MUSIC_DEFAULT = dict(on=False, volume=30, track='', repeat=False)
+
+
+def _read(path):
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def _write(path, data):
+    temp = path.with_suffix('.tmp')
+    temp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
+    temp.replace(path)
+
+
+def load_theme(path):
+    value = _read(path).get('theme', 'light')
+    return value if value in THEMES else 'light'
+
+
+def save_theme(path, value):
+    if value not in THEMES:
+        raise ValueError('Unknown theme')
+    data = _read(path)
+    data['theme'] = value
+    _write(path, data)
+
+
+def load_music(path):
+    raw = _read(path).get('music')
+    result = dict(MUSIC_DEFAULT)
+    if isinstance(raw, dict):
+        if isinstance(raw.get('on'), bool):
+            result['on'] = raw['on']
+        if type(raw.get('volume')) in (int, float):
+            result['volume'] = max(0, min(100, int(raw['volume'])))
+        if isinstance(raw.get('track'), str):
+            result['track'] = raw['track'][:200]
+        if isinstance(raw.get('repeat'), bool):
+            result['repeat'] = raw['repeat']
+    return result
+
+
+def save_music(path, **values):
+    data = _read(path)
+    current = load_music(path)
+    current.update({k: v for k, v in values.items() if k in MUSIC_DEFAULT})
+    data['music'] = load_music_from(current)
+    _write(path, data)
+
+
+def load_music_from(values):
+    result = dict(MUSIC_DEFAULT)
+    result['on'] = bool(values.get('on', False))
+    result['volume'] = max(0, min(100, int(values.get('volume', 30))))
+    result['track'] = str(values.get('track', ''))[:200]
+    result['repeat'] = bool(values.get('repeat', False))
+    return result
+
+
+===== FILE: editor/toolbar_tabs.py (3298 байт) =====
+import tkinter as tk
+from tkinter import ttk
+
+HINTS = {
+    'edge': 'Проходимость: ЛКМ — поставить стену на ребро клетки, ПКМ — убрать. Красная линия — стена, зелёная стрелка — разрешённое направление.',
+    'edge_free': 'Свободные границы: ЛКМ рядом с краем клетки — стена, ПКМ — убрать.',
+    'door': 'Дверь: щёлкните клетку, куда поставить дверь.',
+    'object': 'Объект: щелчок — поставить или выбрать, тянуть — переместить, ПКМ — удалить.',
+    'wall': 'Свободные препятствия: ЛКМ — поставить угол, ПКМ — убрать угол или удалить препятствие под курсором.',
+}
+TABS = {
+    'edge': 'Проходимость',
+    'edge_free': 'Проходимость',
+    'door': 'Проходимость',
+    'wall': 'Свободные препятствия',
+    'object': 'Объекты',
+}
+
+def page(a, title):
+    if not hasattr(a, 'tool_notebook'):
+        a.tool_notebook = ttk.Notebook(a.window)
+        a.tool_notebook.pack(fill='x', padx=4, pady=2)
+        a.tool_pages = {}
+        a.tool.trace_add('write', lambda *_: on_tool(a))
+    frame = ttk.Frame(a.tool_notebook, padding=(4, 4))
+    a.tool_notebook.add(frame, text=title)
+    a.tool_pages[title] = frame
+    return frame
+
+def on_tool(a):
+    tool = a.tool.get()
+    title = TABS.get(tool)
+    if title in a.tool_pages:
+        a.tool_notebook.select(a.tool_pages[title])
+    if tool in HINTS:
+        a.status.set(HINTS[tool])
+
+def object_toolbar(a):
+    from editor import objects_ui as ui
+    a.object_def = None
+    a.selected_object = None
+    a.drag_object = None
+    a.drag_offset = (0, 0)
+    a.object_keys = []
+    a.object_snap = tk.BooleanVar(value=False)
+    a.object_var = tk.StringVar()
+    bar = page(a, 'Объекты')
+    ttk.Radiobutton(bar, text='Объект', variable=a.tool, value='object').pack(side='left', padx=5)
+    a.object_box = ttk.Combobox(bar, textvariable=a.object_var, state='readonly', width=26)
+    a.object_box.pack(side='left', padx=5)
+    a.object_box.bind('<<ComboboxSelected>>', lambda e: ui.choose_def(a))
+    ttk.Button(bar, text='Библиотека объектов…', command=lambda: ui.manage(a)).pack(side='left', padx=5)
+    ttk.Checkbutton(bar, text='Привязка к клеткам', variable=a.object_snap).pack(side='left', padx=8)
+    ttk.Button(bar, text='Свойства…', command=lambda: ui.properties(a)).pack(side='left', padx=5)
+    ttk.Button(bar, text='▼ Ниже', command=lambda: ui.reorder_selected(a, 'down')).pack(side='left', padx=2)
+    ttk.Button(bar, text='▲ Выше', command=lambda: ui.reorder_selected(a, 'up')).pack(side='left', padx=2)
+    ttk.Button(bar, text='На задний', command=lambda: ui.reorder_selected(a, 'bottom')).pack(side='left', padx=2)
+    ttk.Button(bar, text='На передний', command=lambda: ui.reorder_selected(a, 'top')).pack(side='left', padx=2)
+
+def install_object_toolbar():
+    from editor import objects_ui
+    objects_ui.add_toolbar = object_toolbar
+
+
+===== FILE: editor/wall_tools.py (5115 байт) =====
+import math
+import tkinter as tk
+from tkinter import ttk
+from PIL import Image, ImageDraw
+from engine.passage import inside_polygon
+
+RECT = 'Прямоугольник (2 клика по углам)'
+POLY = 'Многоугольник (клики по углам)'
+CLOSE_PX = 14
+
+def add_toolbar(a):
+    from editor.toolbar_tabs import page
+    a.wall_draft = []
+    a.wall_mode = tk.StringVar(value=RECT)
+    a.wall_snap = tk.BooleanVar(value=False)
+    bar = page(a, 'Свободные препятствия')
+    ttk.Radiobutton(bar, text='Свободные препятствия', variable=a.tool, value='wall').pack(side='left', padx=5)
+    ttk.Combobox(bar, textvariable=a.wall_mode, values=[RECT, POLY], state='readonly', width=34).pack(side='left', padx=5)
+    ttk.Checkbutton(bar, text='Привязка к 1/4 клетки', variable=a.wall_snap).pack(side='left', padx=5)
+    ttk.Button(bar, text='Замкнуть', command=lambda: finish(a)).pack(side='left', padx=4)
+    ttk.Button(bar, text='Отмена', command=lambda: cancel(a)).pack(side='left', padx=4)
+    original = a.paint
+
+    def paint(e, erase, drag):
+        if a.tool.get() != 'wall':
+            return original(e, erase, drag)
+        a.canvas.focus_set()
+        if a.playing or a.job:
+            return None
+        paint_wall(a, e.x / a.zoom + a.cx, e.y / a.zoom + a.cy, erase, drag)
+        return None
+    a.paint = paint
+    a.tool.trace_add('write', lambda *_: on_tool(a))
+    a.wall_mode.trace_add('write', lambda *_: cancel(a) if a.wall_draft else None)
+
+def on_tool(a):
+    if a.tool.get() == 'wall':
+        a.obstacles.set(True)
+    elif a.wall_draft:
+        cancel(a)
+
+def snap(a, x, y):
+    w, h = a.scene.size(a.project, a.world.map_id)
+    if a.wall_snap.get():
+        step = a.world.map['tile_size'] / 4
+        x = round(x / step) * step
+        y = round(y / step) * step
+    return [round(max(0, min(w, x)), 1), round(max(0, min(h, y)), 1)]
+
+def add_wall(a, points):
+    a.world.map.setdefault('walls', []).append({'points': [list(p) for p in points]})
+    a.wall_draft.clear()
+    a.dirty = True
+    a.status.set('Свободное препятствие добавлено. ПКМ по нему — удалить.')
+    a.invalidate()
+
+def finish(a):
+    if len(a.wall_draft) < 3:
+        a.status.set('Нужно минимум 3 угла.')
+        return
+    add_wall(a, a.wall_draft)
+
+def cancel(a):
+    a.wall_draft.clear()
+    a.status.set('Рисование препятствия отменено.')
+    a.invalidate()
+
+def paint_wall(a, x, y, erase, drag):
+    if drag:
+        return
+    walls = a.world.map.setdefault('walls', [])
+    draft = a.wall_draft
+    if erase:
+        if draft:
+            draft.pop()
+            a.status.set('Последний угол убран.')
+        else:
+            for wall in reversed(walls):
+                if inside_polygon(wall['points'], x, y):
+                    walls.remove(wall)
+                    a.dirty = True
+                    a.status.set('Свободное препятствие удалено.')
+                    break
+        a.invalidate()
+        return
+    p = snap(a, x, y)
+    if a.wall_mode.get() == RECT:
+        if not draft:
+            draft.append(p)
+            a.status.set('Первый угол поставлен. Щёлкните противоположный угол.')
+        else:
+            x1, y1 = draft[0]
+            x2, y2 = p
+            if abs(x2 - x1) < 2 or abs(y2 - y1) < 2:
+                a.status.set('Слишком маленький прямоугольник, выберите другой угол.')
+                return
+            add_wall(a, [[x1, y1], [x2, y1], [x2, y2], [x1, y2]])
+            return
+    else:
+        if len(draft) >= 3 and math.hypot(x - draft[0][0], y - draft[0][1]) * a.zoom <= CLOSE_PX:
+            finish(a)
+            return
+        draft.append(p)
+        a.status.set(f'Углов: {len(draft)}. Щёлкните первый угол или «Замкнуть», чтобы закончить.')
+    a.invalidate()
+
+def draw_walls(a, image):
+    walls = a.world.map.get('walls', [])
+    draft = getattr(a, 'wall_draft', [])
+    if not walls and not draft:
+        return image
+    z = a.zoom
+    overlay = Image.new('RGBA', image.size)
+    d = ImageDraw.Draw(overlay)
+
+    def pt(p):
+        return ((p[0] - a.cx) * z, (p[1] - a.cy) * z)
+    for wall in walls:
+        pts = [pt(p) for p in wall.get('points', [])]
+        if len(pts) < 3:
+            continue
+        d.polygon(pts, fill=(150, 110, 255, 110))
+        d.line(pts + [pts[0]], fill=(20, 8, 12, 255), width=8)
+        d.line(pts + [pts[0]], fill=(170, 130, 255, 255), width=4)
+    pts = [pt(p) for p in draft]
+    if len(pts) > 1:
+        d.line(pts, fill=(90, 255, 149, 255), width=3)
+    for i, (x, y) in enumerate(pts):
+        r = 8 if i == 0 else 5
+        d.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, 255) if i == 0 else (90, 255, 149, 255), outline=(20, 8, 12, 255), width=2)
+    return Image.alpha_composite(image.convert('RGBA'), overlay).convert('RGB')
+

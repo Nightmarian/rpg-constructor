@@ -1,0 +1,1 @@
+{"version": 1, "time": 1798124838.7159142, "where": "Кино", "state": {"map_id": "Кино", "x": 742.7441938610289, "y": 759.9902096685527, "direction": 1, "pose": null, "flags": {"var:var_001": 0, "door_open": false}, "self_flags": {"Холл:Гид:A": true, "Переключатели:Кнопка:A": false, "Переключатели:Сосед:A": true, "Области:Ковёр:A": true}, "hero_hidden": false, "hero_alpha": 1.0}}

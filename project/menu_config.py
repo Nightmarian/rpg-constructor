@@ -3,11 +3,11 @@ import math
 import re
 
 SCREENS = ('title', 'pause')
-ALL_SCREENS = ('title', 'pause', 'slots', 'settings', 'audio', 'video', 'keys')
+ALL_SCREENS = ('title', 'pause', 'slots', 'items', 'settings', 'audio', 'video', 'keys')
 OVERRIDE_KEYS = ('text', 'x', 'y', 'w', 'h', 'size', 'color', 'image', 'image_hover', 'visible')
 BUTTONS = {
     'title': [('new', 'Новая игра'), ('continue', 'Продолжить'), ('load', 'Загрузить'), ('settings', 'Настройки'), ('exit', 'Выход')],
-    'pause': [('resume', 'Продолжить'), ('save', 'Сохранить'), ('load', 'Загрузить'), ('settings', 'Настройки'), ('title', 'В главное меню'), ('exit', 'Выход')],
+    'pause': [('resume', 'Продолжить'), ('items', 'Предметы'), ('save', 'Сохранить'), ('load', 'Загрузить'), ('settings', 'Настройки'), ('title', 'В главное меню'), ('exit', 'Выход')],
 }
 SLOT_COUNT = 30
 COLOR = re.compile(r'^#[0-9a-fA-F]{6}$')
@@ -28,7 +28,7 @@ def default_menu():
         'allow_save': True,
         'title': {'text': 'Моя игра', 'x': 0.5, 'y': 0.2, 'size': 64, 'color': '#ffffff', 'visible': True},
         'pause_head': {'text': 'Пауза', 'x': 0.5, 'y': 0.2, 'size': 48, 'color': '#ffffff', 'visible': True},
-        'labels': {name: [] for name in ('title', 'pause', 'slots', 'settings', 'audio', 'video', 'keys')},
+        'labels': {name: [] for name in ('title', 'pause', 'slots', 'items', 'settings', 'audio', 'video', 'keys')},
         'overrides': {},
         'transition': {'effect': 'fade', 'duration': 1.0, 'color': '#000000'},
         'pause_title': 'Пауза',

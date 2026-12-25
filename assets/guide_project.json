@@ -1,0 +1,2736 @@
+{
+  "format_version": 8,
+  "title": "Мини-гайд по RPG Constructor",
+  "start_map": "Холл",
+  "maps": {
+    "Холл": {
+      "width": 12,
+      "height": 8,
+      "tile_size": 128,
+      "image": "guide_room_hub.png",
+      "image_size": [
+        1536,
+        1024
+      ],
+      "spawn": [
+        832.0,
+        876.8
+      ],
+      "blocked": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          3,
+          0
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          3,
+          2
+        ],
+        [
+          4,
+          0
+        ],
+        [
+          4,
+          1
+        ],
+        [
+          4,
+          2
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          5,
+          1
+        ],
+        [
+          5,
+          2
+        ],
+        [
+          6,
+          0
+        ],
+        [
+          6,
+          1
+        ],
+        [
+          6,
+          2
+        ],
+        [
+          7,
+          0
+        ],
+        [
+          7,
+          1
+        ],
+        [
+          7,
+          2
+        ],
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          9,
+          0
+        ],
+        [
+          9,
+          1
+        ],
+        [
+          9,
+          2
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          10,
+          1
+        ],
+        [
+          10,
+          2
+        ],
+        [
+          11,
+          0
+        ],
+        [
+          11,
+          1
+        ],
+        [
+          11,
+          2
+        ]
+      ],
+      "events": [
+        {
+          "id": "Гид",
+          "name": "Гид",
+          "x": 5,
+          "y": 5,
+          "pages": [
+            {
+              "name": "Знакомство",
+              "profile": "npc_purple",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "comment",
+                  "text": "Первая страница: срабатывает один раз, потом включается локальный переключатель A."
+                },
+                {
+                  "type": "text",
+                  "name": "Гид",
+                  "text": "Привет! Я Гид. Это мини-путеводитель по RPG Constructor: каждая дверь наверху ведёт в комнату с примерами одной возможности.",
+                  "face": {
+                    "id": "guide",
+                    "emotion": "happy"
+                  }
+                },
+                {
+                  "type": "text",
+                  "name": "Гид",
+                  "text": "Ходи стрелками или WASD. Пробел или Enter — поговорить и нажать. Esc открывает меню паузы, F11 — полный экран, колёсико мыши — приближение.",
+                  "face": {
+                    "id": "guide",
+                    "emotion": "calm"
+                  }
+                },
+                {
+                  "type": "text",
+                  "name": "Гид",
+                  "text": "Любой пример можно открыть в редакторе: двойной щелчок по событию покажет команды, из которых оно собрано.",
+                  "face": {
+                    "id": "guide",
+                    "emotion": "calm"
+                  }
+                },
+                {
+                  "type": "self_switch",
+                  "flag": "A",
+                  "operation": "on"
+                }
+              ],
+              "solid": true
+            },
+            {
+              "name": "Справка",
+              "profile": "npc_purple",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "self": "A",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "choice",
+                  "name": "Гид",
+                  "text": "О чём рассказать?",
+                  "options": [
+                    {
+                      "label": "Управление",
+                      "commands": [
+                        {
+                          "type": "text",
+                          "name": "Гид",
+                          "text": "Стрелки или WASD — ходить. Пробел или Enter — говорить и нажимать. Esc — меню паузы. F11 или Alt+Enter — полный экран. F3 — счётчик кадров. Колёсико, + и − — приближение, 0 — сбросить.",
+                          "face": {
+                            "id": "guide",
+                            "emotion": "calm"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "label": "Как устроен проект",
+                      "commands": [
+                        {
+                          "type": "text",
+                          "name": "Гид",
+                          "text": "Проект — это набор карт. На карте стоят события: люди, рычаги, двери, невидимые области.",
+                          "face": {
+                            "id": "guide",
+                            "emotion": "calm"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "name": "Гид",
+                          "text": "У события есть страницы — состояния. Показывается последняя страница, у которой выполнено условие. А страница состоит из команд: текст, выбор, переключатели, переходы и так далее.",
+                          "face": {
+                            "id": "guide",
+                            "emotion": "calm"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "label": "Предметы",
+                      "commands": [
+                        {
+                          "type": "text",
+                          "name": "Гид",
+                          "text": "Предметы можно давать и забирать командами, а условием проверять, есть ли они у героя. Открыть инвентарь — Esc, затем «Предметы».",
+                          "face": {
+                            "id": "guide",
+                            "emotion": "calm"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "name": "Гид",
+                          "text": "Загляни в комнату «Числа, вещи»: там сундук, запертая дверь и продавец.",
+                          "face": {
+                            "id": "guide",
+                            "emotion": "happy"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "label": "Что делать дальше",
+                      "commands": [
+                        {
+                          "type": "text",
+                          "name": "Гид",
+                          "text": "Создай свой проект, подложи картинку карты, расставь события и свяжи их переключателями.",
+                          "face": {
+                            "id": "guide",
+                            "emotion": "happy"
+                          }
+                        },
+                        {
+                          "type": "text",
+                          "name": "Гид",
+                          "text": "Готовую игру можно собрать в отдельную папку: Файл → Экспортировать игру…",
+                          "face": {
+                            "id": "guide",
+                            "emotion": "calm"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "label": "Ничего, спасибо",
+                      "commands": [
+                        {
+                          "type": "text",
+                          "name": "Гид",
+                          "text": "Тогда осматривайся. Двери наверху ведут в комнаты.",
+                          "face": {
+                            "id": "guide",
+                            "emotion": "happy"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "cancel": [
+                    {
+                      "type": "text",
+                      "name": "Гид",
+                      "text": "Хорошо, загляни, если что-то понадобится.",
+                      "face": {
+                        "id": "guide",
+                        "emotion": "calm"
+                      }
+                    }
+                  ],
+                  "face": {
+                    "id": "guide",
+                    "emotion": "calm"
+                  }
+                }
+              ],
+              "solid": true
+            }
+          ]
+        },
+        {
+          "id": "Дверь Диалоги",
+          "name": "Дверь Диалоги",
+          "x": 1,
+          "y": 2,
+          "pages": [
+            {
+              "name": "Дверь",
+              "profile": "door_wood",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "transfer",
+                  "target": "Диалоги",
+                  "tx": 5,
+                  "ty": 6,
+                  "direction": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Дверь Переключатели",
+          "name": "Дверь Переключатели",
+          "x": 3,
+          "y": 2,
+          "pages": [
+            {
+              "name": "Дверь",
+              "profile": "door_wood",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "transfer",
+                  "target": "Переключатели",
+                  "tx": 5,
+                  "ty": 6,
+                  "direction": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Дверь Переменные",
+          "name": "Дверь Переменные",
+          "x": 5,
+          "y": 2,
+          "pages": [
+            {
+              "name": "Дверь",
+              "profile": "door_wood",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "transfer",
+                  "target": "Переменные",
+                  "tx": 5,
+                  "ty": 6,
+                  "direction": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Дверь Движение",
+          "name": "Дверь Движение",
+          "x": 7,
+          "y": 2,
+          "pages": [
+            {
+              "name": "Дверь",
+              "profile": "door_wood",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "transfer",
+                  "target": "Движение",
+                  "tx": 5,
+                  "ty": 6,
+                  "direction": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Дверь Области",
+          "name": "Дверь Области",
+          "x": 9,
+          "y": 2,
+          "pages": [
+            {
+              "name": "Дверь",
+              "profile": "door_wood",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "transfer",
+                  "target": "Области",
+                  "tx": 5,
+                  "ty": 6,
+                  "direction": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Дверь Кино",
+          "name": "Дверь Кино",
+          "x": 11,
+          "y": 2,
+          "pages": [
+            {
+              "name": "Дверь",
+              "profile": "door_wood",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "transfer",
+                  "target": "Кино",
+                  "tx": 5,
+                  "ty": 6,
+                  "direction": 3
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "edges": [],
+      "objects": [],
+      "music": "guide_music_hub.wav"
+    },
+    "Диалоги": {
+      "width": 12,
+      "height": 8,
+      "tile_size": 128,
+      "image": "guide_room_dialogs.png",
+      "image_size": [
+        1536,
+        1024
+      ],
+      "spawn": [
+        704.0,
+        876.8
+      ],
+      "blocked": [],
+      "events": [
+        {
+          "id": "Выход",
+          "name": "Выход",
+          "x": 5,
+          "y": 7,
+          "pages": [
+            {
+              "name": "Выход",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "touch",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "transfer",
+                  "target": "Холл",
+                  "tx": 1,
+                  "ty": 3,
+                  "direction": 0
+                }
+              ]
+            }
+          ],
+          "w": 2,
+          "h": 1
+        },
+        {
+          "id": "Скорость",
+          "name": "Скорость",
+          "x": 2,
+          "y": 3,
+          "pages": [
+            {
+              "name": "Скорость",
+              "profile": "npc_green",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "comment",
+                  "text": "Скорость печати — в стиле реплики. 0 — сразу."
+                },
+                {
+                  "type": "text",
+                  "name": "Печатающий",
+                  "text": "Эта реплика печатается по буквам: скорость 30 символов в секунду.",
+                  "style": {
+                    "speed": 30
+                  }
+                },
+                {
+                  "type": "text",
+                  "name": "Печатающий",
+                  "text": "А эта быстрее — 90 символов в секунду.",
+                  "style": {
+                    "speed": 90
+                  }
+                },
+                {
+                  "type": "text",
+                  "name": "Печатающий",
+                  "text": "Без настройки скорости текст появляется сразу целиком."
+                }
+              ],
+              "solid": true
+            }
+          ]
+        },
+        {
+          "id": "Положение",
+          "name": "Положение",
+          "x": 5,
+          "y": 2,
+          "pages": [
+            {
+              "name": "Положение",
+              "profile": "hero_red",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "Мира",
+                  "text": "Окно диалога может быть сверху…",
+                  "style": {
+                    "position": "top",
+                    "name_color": "#7fd1ff"
+                  }
+                },
+                {
+                  "type": "text",
+                  "name": "Мира",
+                  "text": "…посередине…",
+                  "style": {
+                    "position": "center",
+                    "text_color": "#ffd35e"
+                  }
+                },
+                {
+                  "type": "text",
+                  "name": "Мира",
+                  "text": "…или снизу. Цвет текста и имени задаётся для каждой реплики отдельно.",
+                  "style": {
+                    "position": "bottom",
+                    "text_color": "#a8f0b5",
+                    "name_color": "#ff9aa8"
+                  }
+                }
+              ],
+              "solid": true
+            }
+          ]
+        },
+        {
+          "id": "Портреты",
+          "name": "Портреты",
+          "x": 9,
+          "y": 3,
+          "pages": [
+            {
+              "name": "Портреты",
+              "profile": "npc_purple",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "Мастер",
+                  "text": "У реплики может быть портрет с эмоцией. Вот спокойное лицо.",
+                  "face": {
+                    "id": "guide",
+                    "emotion": "calm"
+                  }
+                },
+                {
+                  "type": "text",
+                  "name": "Мастер",
+                  "text": "А вот радостное.",
+                  "face": {
+                    "id": "guide",
+                    "emotion": "happy"
+                  }
+                },
+                {
+                  "type": "text",
+                  "name": "Мастер",
+                  "text": "Портрет можно поставить справа. Удивлённое лицо!",
+                  "face": {
+                    "id": "guide",
+                    "emotion": "surprised"
+                  },
+                  "style": {
+                    "face_side": "right"
+                  }
+                }
+              ],
+              "solid": true
+            }
+          ]
+        },
+        {
+          "id": "Автомат ответов",
+          "name": "Автомат ответов",
+          "x": 3,
+          "y": 5,
+          "pages": [
+            {
+              "name": "Выбор",
+              "profile": "lever_brass",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "choice",
+                  "name": "Автомат",
+                  "text": "Нажми кнопку.",
+                  "options": [
+                    {
+                      "label": "Красная",
+                      "commands": [
+                        {
+                          "type": "text",
+                          "name": "Автомат",
+                          "text": "Красная кнопка загорелась."
+                        }
+                      ]
+                    },
+                    {
+                      "label": "Зелёная",
+                      "commands": [
+                        {
+                          "type": "text",
+                          "name": "Автомат",
+                          "text": "Зелёная кнопка спрашивает ещё раз."
+                        },
+                        {
+                          "type": "choice",
+                          "name": "Автомат",
+                          "text": "Точно зелёная?",
+                          "options": [
+                            {
+                              "label": "Да",
+                              "commands": [
+                                {
+                                  "type": "text",
+                                  "name": "Автомат",
+                                  "text": "Принято: зелёная."
+                                }
+                              ]
+                            },
+                            {
+                              "label": "Нет",
+                              "commands": [
+                                {
+                                  "type": "text",
+                                  "name": "Автомат",
+                                  "text": "Тогда выбирай заново."
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "label": "Не нажимать",
+                      "commands": [
+                        {
+                          "type": "text",
+                          "name": "Автомат",
+                          "text": "Кнопки остались как были."
+                        }
+                      ]
+                    }
+                  ],
+                  "cancel": [
+                    {
+                      "type": "text",
+                      "name": "Автомат",
+                      "text": "Окно выбора закрыто клавишей Escape."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Многострочный текст",
+          "name": "Многострочный текст",
+          "x": 8,
+          "y": 5,
+          "pages": [
+            {
+              "name": "Текст",
+              "profile": "floor_button",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "Табличка",
+                  "text": "В реплике можно сделать\nперенос строки вручную.\nА длинный текст движок сам делит на страницы по словам, поэтому писать можно сколько угодно: следующая страница открывается по нажатию Пробела или Enter."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "edges": [],
+      "objects": []
+    },
+    "Переключатели": {
+      "width": 12,
+      "height": 8,
+      "tile_size": 128,
+      "image": "guide_room_switches.png",
+      "image_size": [
+        1536,
+        1024
+      ],
+      "spawn": [
+        704.0,
+        876.8
+      ],
+      "blocked": [
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          5
+        ],
+        [
+          8,
+          6
+        ],
+        [
+          8,
+          7
+        ]
+      ],
+      "events": [
+        {
+          "id": "Выход",
+          "name": "Выход",
+          "x": 5,
+          "y": 7,
+          "pages": [
+            {
+              "name": "Выход",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "touch",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "transfer",
+                  "target": "Холл",
+                  "tx": 3,
+                  "ty": 3,
+                  "direction": 0
+                }
+              ]
+            }
+          ],
+          "w": 2,
+          "h": 1
+        },
+        {
+          "id": "Рычаг",
+          "name": "Рычаг",
+          "x": 2,
+          "y": 3,
+          "pages": [
+            {
+              "name": "Выключен",
+              "profile": "lever_red",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "sound",
+                  "file": "C:\\Users\\Nightmar\\Desktop\\RPG Constructor\\rpg-constructor-1.2.3\\assets\\guide_click.wav",
+                  "volume": 100
+                },
+                {
+                  "type": "switch",
+                  "flag": "door_open",
+                  "operation": "on"
+                },
+                {
+                  "type": "text",
+                  "name": "",
+                  "text": "Щёлк! Общий переключатель «Дверь открыта» включён."
+                }
+              ]
+            },
+            {
+              "name": "Включён",
+              "profile": "lever_red",
+              "frame": 1,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "door_open",
+                "value": true
+              },
+              "commands": [
+                {
+                  "type": "sound",
+                  "file": "C:\\Users\\Nightmar\\Desktop\\RPG Constructor\\rpg-constructor-1.2.3\\assets\\guide_click.wav",
+                  "volume": 100
+                },
+                {
+                  "type": "switch",
+                  "flag": "door_open",
+                  "operation": "off"
+                },
+                {
+                  "type": "text",
+                  "name": "",
+                  "text": "Щёлк! Переключатель выключен, дверь закрылась."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Дверь",
+          "name": "Дверь",
+          "x": 8,
+          "y": 3,
+          "pages": [
+            {
+              "name": "Закрыта",
+              "profile": "door_wood",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "",
+                  "text": "Заперто. Включи рычаг слева."
+                }
+              ],
+              "solid": true
+            },
+            {
+              "name": "Открыта",
+              "profile": "door_wood",
+              "frame": 1,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "door_open",
+                "value": true
+              },
+              "commands": [],
+              "solid": false
+            }
+          ]
+        },
+        {
+          "id": "Награда",
+          "name": "Награда",
+          "x": 10,
+          "y": 4,
+          "pages": [
+            {
+              "name": "Награда",
+              "profile": "hero_red",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "Мира",
+                  "text": "Ты прошёл за дверь. Она открывается по общему переключателю, который включает рычаг: он виден всем событиям проекта."
+                }
+              ],
+              "solid": true
+            }
+          ]
+        },
+        {
+          "id": "Кнопка",
+          "name": "Кнопка",
+          "x": 2,
+          "y": 5,
+          "pages": [
+            {
+              "name": "Отпущена",
+              "profile": "floor_button",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "",
+                  "text": "Нажато. Это локальный переключатель A: он принадлежит только этой кнопке."
+                },
+                {
+                  "type": "self_switch",
+                  "flag": "A",
+                  "operation": "on"
+                }
+              ]
+            },
+            {
+              "name": "Нажата",
+              "profile": "floor_button",
+              "frame": 1,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "self": "A",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "",
+                  "text": "Кнопка уже нажата. Другие события этого не знают."
+                },
+                {
+                  "type": "self_switch",
+                  "flag": "A",
+                  "operation": "off"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Сосед",
+          "name": "Сосед",
+          "x": 5,
+          "y": 4,
+          "pages": [
+            {
+              "name": "Первый разговор",
+              "profile": "npc_green",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "Сосед",
+                  "text": "Привет! У меня три страницы. Сейчас показана первая."
+                },
+                {
+                  "type": "self_switch",
+                  "flag": "A",
+                  "operation": "on"
+                }
+              ],
+              "solid": true
+            },
+            {
+              "name": "Знакомы",
+              "profile": "npc_green",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "self": "A",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "Сосед",
+                  "text": "Мы уже знакомы — включился локальный переключатель, и показана вторая страница."
+                }
+              ],
+              "solid": true
+            },
+            {
+              "name": "Дверь открыта",
+              "profile": "npc_green",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "door_open",
+                "value": true
+              },
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "Сосед",
+                  "text": "Дверь открыта! Третья страница стоит последней и побеждает, когда включён общий переключатель."
+                }
+              ],
+              "solid": true
+            }
+          ]
+        }
+      ],
+      "edges": [],
+      "objects": []
+    },
+    "Переменные": {
+      "width": 12,
+      "height": 8,
+      "tile_size": 128,
+      "image": "guide_room_variables.png",
+      "image_size": [
+        1536,
+        1024
+      ],
+      "spawn": [
+        704.0,
+        876.8
+      ],
+      "blocked": [
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          5
+        ],
+        [
+          8,
+          6
+        ],
+        [
+          8,
+          7
+        ]
+      ],
+      "events": [
+        {
+          "id": "Выход",
+          "name": "Выход",
+          "x": 5,
+          "y": 7,
+          "pages": [
+            {
+              "name": "Выход",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "touch",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "transfer",
+                  "target": "Холл",
+                  "tx": 5,
+                  "ty": 3,
+                  "direction": 0
+                }
+              ]
+            }
+          ],
+          "w": 2,
+          "h": 1
+        },
+        {
+          "id": "Копилка",
+          "name": "Копилка",
+          "x": 2,
+          "y": 3,
+          "pages": [
+            {
+              "name": "Копилка",
+              "profile": "lever_brass",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "variable",
+                  "var": "var_001",
+                  "operation": "add",
+                  "value": 1
+                },
+                {
+                  "type": "text",
+                  "name": "",
+                  "text": "Монета упала в копилку. Монет: {var_001}."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Сброс",
+          "name": "Сброс",
+          "x": 2,
+          "y": 5,
+          "pages": [
+            {
+              "name": "Сброс",
+              "profile": "lever_red",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "variable",
+                  "var": "var_001",
+                  "operation": "set",
+                  "value": 0
+                },
+                {
+                  "type": "text",
+                  "name": "",
+                  "text": "Копилка пуста. Монет: {var_001}."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Продавец",
+          "name": "Продавец",
+          "x": 6,
+          "y": 3,
+          "pages": [
+            {
+              "name": "Продавец",
+              "profile": "npc_green",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "if",
+                  "condition": {
+                    "var": "var_001",
+                    "op": ">=",
+                    "var_value": 3
+                  },
+                  "then": [
+                    {
+                      "type": "variable",
+                      "var": "var_001",
+                      "operation": "sub",
+                      "value": 3
+                    },
+                    {
+                      "type": "give_item",
+                      "item": "item_003",
+                      "count": 1
+                    },
+                    {
+                      "type": "text",
+                      "name": "Продавец",
+                      "text": "Держи значок! Он стоил 3 монеты. Осталось: {var_001}. Значков у тебя: {item_003}."
+                    }
+                  ],
+                  "else": [
+                    {
+                      "type": "text",
+                      "name": "Продавец",
+                      "text": "Значок стоит 3 монеты, а у тебя {var_001}."
+                    }
+                  ]
+                }
+              ],
+              "solid": true
+            }
+          ]
+        },
+        {
+          "id": "Охранник",
+          "name": "Охранник",
+          "x": 6,
+          "y": 5,
+          "pages": [
+            {
+              "name": "Мало",
+              "profile": "hero_red",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "Охранник",
+                  "text": "Монет мало: {var_001}. Приходи с тремя."
+                }
+              ],
+              "solid": true
+            },
+            {
+              "name": "Хватает",
+              "profile": "hero_red",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "var": "var_001",
+                "op": ">=",
+                "var_value": 3
+              },
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "Охранник",
+                  "text": "Уже {var_001} монет — можно к продавцу."
+                }
+              ],
+              "solid": true
+            },
+            {
+              "name": "Много",
+              "profile": "hero_red",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "var": "var_001",
+                "op": ">=",
+                "var_value": 6
+              },
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "Охранник",
+                  "text": "{var_001} монет! Страница выбирается по значению переменной."
+                }
+              ],
+              "solid": true
+            }
+          ]
+        },
+        {
+          "id": "Сундук",
+          "name": "Сундук",
+          "x": 4,
+          "y": 4,
+          "pages": [
+            {
+              "name": "Закрыт",
+              "profile": "floor_button",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "give_item",
+                  "item": "item_001",
+                  "count": 1
+                },
+                {
+                  "type": "give_item",
+                  "item": "item_004",
+                  "count": 3
+                },
+                {
+                  "type": "text",
+                  "name": "",
+                  "text": "В сундуке ржавый ключ и три конфеты. Открой инвентарь: Esc → Предметы."
+                },
+                {
+                  "type": "self_switch",
+                  "flag": "A",
+                  "operation": "on"
+                }
+              ]
+            },
+            {
+              "name": "Пуст",
+              "profile": "floor_button",
+              "frame": 1,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "self": "A",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "",
+                  "text": "Сундук пуст."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Замок",
+          "name": "Замок",
+          "x": 8,
+          "y": 3,
+          "pages": [
+            {
+              "name": "Заперто",
+              "profile": "door_wood",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "if",
+                  "condition": {
+                    "item": "item_001",
+                    "item_op": ">=",
+                    "item_value": 1
+                  },
+                  "then": [
+                    {
+                      "type": "text",
+                      "name": "",
+                      "text": "Ключ подошёл, замок открыт. Ключ остался в замке: он исчезает из инвентаря."
+                    },
+                    {
+                      "type": "take_item",
+                      "item": "item_001",
+                      "count": 1
+                    },
+                    {
+                      "type": "self_switch",
+                      "flag": "A",
+                      "operation": "on"
+                    }
+                  ],
+                  "else": [
+                    {
+                      "type": "text",
+                      "name": "",
+                      "text": "Заперто. Нужен ржавый ключ — поищи в сундуке."
+                    }
+                  ]
+                }
+              ],
+              "solid": true
+            },
+            {
+              "name": "Открыто",
+              "profile": "door_wood",
+              "frame": 1,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "self": "A",
+                "self_value": true
+              },
+              "commands": [],
+              "solid": false
+            }
+          ]
+        },
+        {
+          "id": "Хранитель",
+          "name": "Хранитель",
+          "x": 10,
+          "y": 4,
+          "pages": [
+            {
+              "name": "Первый раз",
+              "profile": "npc_purple",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "Хранитель",
+                  "text": "Ты открыл дверь ключом. Держи записку: её можно перечитывать из инвентаря."
+                },
+                {
+                  "type": "give_item",
+                  "item": "item_002",
+                  "count": 1
+                },
+                {
+                  "type": "self_switch",
+                  "flag": "A",
+                  "operation": "on"
+                }
+              ],
+              "solid": true
+            },
+            {
+              "name": "Потом",
+              "profile": "npc_purple",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "self": "A",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "Хранитель",
+                  "text": "Записка уже у тебя. Предметы сохраняются вместе с игрой."
+                }
+              ],
+              "solid": true
+            }
+          ]
+        }
+      ],
+      "edges": [],
+      "objects": []
+    },
+    "Движение": {
+      "width": 12,
+      "height": 8,
+      "tile_size": 128,
+      "image": "guide_room_movement.png",
+      "image_size": [
+        1536,
+        1024
+      ],
+      "spawn": [
+        704.0,
+        876.8
+      ],
+      "blocked": [
+        [
+          1,
+          6
+        ],
+        [
+          2,
+          6
+        ]
+      ],
+      "events": [
+        {
+          "id": "Выход",
+          "name": "Выход",
+          "x": 5,
+          "y": 7,
+          "pages": [
+            {
+              "name": "Выход",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "touch",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "transfer",
+                  "target": "Холл",
+                  "tx": 7,
+                  "ty": 3,
+                  "direction": 0
+                }
+              ]
+            }
+          ],
+          "w": 2,
+          "h": 1
+        },
+        {
+          "id": "Часовой",
+          "name": "Часовой",
+          "x": 1,
+          "y": 2,
+          "pages": [
+            {
+              "name": "Стоит",
+              "profile": "npc_purple",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "Часовой",
+                  "text": "Я стою на месте: режим «не двигается». Но я твёрдый — меня не обойти насквозь."
+                }
+              ],
+              "solid": true
+            }
+          ]
+        },
+        {
+          "id": "Маятник",
+          "name": "Маятник",
+          "x": 3,
+          "y": 2,
+          "pages": [
+            {
+              "name": "Маршрут",
+              "profile": "npc_green",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "Маятник",
+                  "text": "Я хожу по маршруту: вправо, пауза, влево, пауза — и по кругу."
+                }
+              ],
+              "solid": true,
+              "movement": {
+                "mode": "route",
+                "speed": 90,
+                "delay": 0.5,
+                "repeat": true,
+                "route": [
+                  {
+                    "op": "right"
+                  },
+                  {
+                    "op": "wait",
+                    "seconds": 1
+                  },
+                  {
+                    "op": "left"
+                  },
+                  {
+                    "op": "wait",
+                    "seconds": 1
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "Бродяга",
+          "name": "Бродяга",
+          "x": 6,
+          "y": 2,
+          "pages": [
+            {
+              "name": "Случайно",
+              "profile": "hero_red",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "Бродяга",
+                  "text": "Я бреду куда придётся, но не дальше одной клетки от дома."
+                }
+              ],
+              "solid": true,
+              "movement": {
+                "mode": "random",
+                "speed": 70,
+                "delay": 1.0,
+                "radius": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "Поворотник",
+          "name": "Поворотник",
+          "x": 9,
+          "y": 2,
+          "pages": [
+            {
+              "name": "Поворот",
+              "profile": "npc_purple",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "Поворотник",
+                  "text": "Я не хожу, а только поворачиваюсь: вниз, влево, вверх, вправо."
+                }
+              ],
+              "solid": true,
+              "movement": {
+                "mode": "route",
+                "speed": 90,
+                "delay": 0.3,
+                "repeat": true,
+                "route": [
+                  {
+                    "op": "turn",
+                    "direction": 0
+                  },
+                  {
+                    "op": "wait",
+                    "seconds": 1
+                  },
+                  {
+                    "op": "turn",
+                    "direction": 1
+                  },
+                  {
+                    "op": "wait",
+                    "seconds": 1
+                  },
+                  {
+                    "op": "turn",
+                    "direction": 3
+                  },
+                  {
+                    "op": "wait",
+                    "seconds": 1
+                  },
+                  {
+                    "op": "turn",
+                    "direction": 2
+                  },
+                  {
+                    "op": "wait",
+                    "seconds": 1
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "Тень",
+          "name": "Тень",
+          "x": 10,
+          "y": 6,
+          "pages": [
+            {
+              "name": "Тень",
+              "profile": "npc_green",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "Тень",
+                  "text": "Я иду за тобой — режим «приближается». Мешать тебе я не буду, я не твёрдая."
+                }
+              ],
+              "solid": false,
+              "movement": {
+                "mode": "approach",
+                "speed": 60,
+                "delay": 0.4
+              }
+            }
+          ]
+        },
+        {
+          "id": "Табличка",
+          "name": "Табличка",
+          "x": 8,
+          "y": 5,
+          "pages": [
+            {
+              "name": "Табличка",
+              "profile": "lever_brass",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "",
+                  "text": "Тёмная клетка — непроходимая. Её отмечают в редакторе, никаких событий не нужно."
+                },
+                {
+                  "type": "text",
+                  "name": "",
+                  "text": "Линия над рядом — одностороннее ребро: вниз спрыгнуть можно, вверх подняться нельзя. Вернуться наверх можно только через проход справа."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "edges": [
+        [
+          0,
+          4,
+          3
+        ],
+        [
+          1,
+          4,
+          3
+        ],
+        [
+          2,
+          4,
+          3
+        ],
+        [
+          3,
+          4,
+          3
+        ],
+        [
+          4,
+          4,
+          3
+        ],
+        [
+          5,
+          4,
+          3
+        ],
+        [
+          6,
+          4,
+          3
+        ],
+        [
+          7,
+          4,
+          3
+        ],
+        [
+          8,
+          4,
+          3
+        ]
+      ],
+      "objects": []
+    },
+    "Области": {
+      "width": 12,
+      "height": 8,
+      "tile_size": 128,
+      "image": "guide_room_areas.png",
+      "image_size": [
+        1536,
+        1024
+      ],
+      "spawn": [
+        704.0,
+        876.8
+      ],
+      "blocked": [],
+      "events": [
+        {
+          "id": "Выход",
+          "name": "Выход",
+          "x": 5,
+          "y": 7,
+          "pages": [
+            {
+              "name": "Выход",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "touch",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "transfer",
+                  "target": "Холл",
+                  "tx": 9,
+                  "ty": 3,
+                  "direction": 0
+                }
+              ]
+            }
+          ],
+          "w": 2,
+          "h": 1
+        },
+        {
+          "id": "Ковёр",
+          "name": "Ковёр",
+          "x": 4,
+          "y": 1,
+          "pages": [
+            {
+              "name": "Первый вход",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "touch",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "",
+                  "text": "Область сработала сама, как только герой на неё ступил. Это запуск «касанием»."
+                },
+                {
+                  "type": "self_switch",
+                  "flag": "A",
+                  "operation": "on"
+                }
+              ]
+            },
+            {
+              "name": "Тихо",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "touch",
+              "condition": {
+                "self": "A",
+                "self_value": true
+              },
+              "commands": []
+            }
+          ],
+          "w": 4,
+          "h": 2
+        },
+        {
+          "id": "Полка",
+          "name": "Полка",
+          "x": 2,
+          "y": 4,
+          "pages": [
+            {
+              "name": "Полка",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "",
+                  "text": "Это событие шириной в три клетки. Нажать на него можно с любой из них."
+                }
+              ]
+            }
+          ],
+          "w": 3,
+          "h": 1,
+          "ox": 1
+        },
+        {
+          "id": "Пруд",
+          "name": "Пруд",
+          "x": 8,
+          "y": 4,
+          "pages": [
+            {
+              "name": "Пруд",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "",
+                  "text": "Пруд занимает 3×3 клетки. У страницы включена «непроходимость», поэтому герой его обходит."
+                }
+              ],
+              "solid": true
+            }
+          ],
+          "w": 3,
+          "h": 3
+        },
+        {
+          "id": "Подсказка",
+          "name": "Подсказка",
+          "x": 1,
+          "y": 2,
+          "pages": [
+            {
+              "name": "Подсказка",
+              "profile": "hero_red",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "Мира",
+                  "text": "Цветные рамки на полу показывают области. У события можно задать ширину и высоту, и тогда оно занимает прямоугольник из клеток."
+                }
+              ],
+              "solid": true
+            }
+          ]
+        }
+      ],
+      "edges": [],
+      "objects": []
+    },
+    "Кино": {
+      "width": 12,
+      "height": 8,
+      "tile_size": 128,
+      "image": "guide_room_cinema.png",
+      "image_size": [
+        1536,
+        1024
+      ],
+      "spawn": [
+        704.0,
+        876.8
+      ],
+      "blocked": [],
+      "events": [
+        {
+          "id": "Выход",
+          "name": "Выход",
+          "x": 5,
+          "y": 7,
+          "pages": [
+            {
+              "name": "Выход",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "touch",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "transfer",
+                  "target": "Холл",
+                  "tx": 11,
+                  "ty": 3,
+                  "direction": 0
+                }
+              ]
+            }
+          ],
+          "w": 2,
+          "h": 1
+        },
+        {
+          "id": "Режиссёр",
+          "name": "Режиссёр",
+          "x": 2,
+          "y": 3,
+          "pages": [
+            {
+              "name": "Свет",
+              "profile": "hero_red",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "Режиссёр",
+                  "text": "Сейчас свет погаснет."
+                },
+                {
+                  "type": "fade_out",
+                  "seconds": 1.0
+                },
+                {
+                  "type": "wait",
+                  "seconds": 1.0
+                },
+                {
+                  "type": "text",
+                  "name": "Режиссёр",
+                  "text": "…и снова загорится."
+                },
+                {
+                  "type": "fade_in",
+                  "seconds": 1.0
+                }
+              ],
+              "solid": true
+            }
+          ]
+        },
+        {
+          "id": "Невидимка",
+          "name": "Невидимка",
+          "x": 5,
+          "y": 3,
+          "pages": [
+            {
+              "name": "Исчезновение",
+              "profile": "lever_red",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "hide_hero",
+                  "seconds": 1.0
+                },
+                {
+                  "type": "wait",
+                  "seconds": 0.5
+                },
+                {
+                  "type": "text",
+                  "name": "",
+                  "text": "Героя здесь нет. Он плавно растворился."
+                },
+                {
+                  "type": "show_hero",
+                  "seconds": 1.0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Кинозал",
+          "name": "Кинозал",
+          "x": 8,
+          "y": 3,
+          "pages": [
+            {
+              "name": "Картинка",
+              "profile": "lever_brass",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "parallel",
+                  "commands": [
+                    {
+                      "type": "show_image",
+                      "file": "C:\\Users\\Nightmar\\Desktop\\RPG Constructor\\rpg-constructor-1.2.3\\assets\\guide_picture.png",
+                      "transition": "fade",
+                      "duration": 0.5
+                    },
+                    {
+                      "type": "sound",
+                      "file": "C:\\Users\\Nightmar\\Desktop\\RPG Constructor\\rpg-constructor-1.2.3\\assets\\guide_ding.wav",
+                      "volume": 100
+                    }
+                  ]
+                },
+                {
+                  "type": "wait",
+                  "seconds": 0.6
+                },
+                {
+                  "type": "text",
+                  "name": "",
+                  "text": "Картинка и звук появились одновременно. Блок «параллельно» запускает несколько команд сразу."
+                },
+                {
+                  "type": "and"
+                },
+                {
+                  "type": "hide_image"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Журнал",
+          "name": "Журнал",
+          "x": 5,
+          "y": 5,
+          "pages": [
+            {
+              "name": "Сохранение",
+              "profile": "floor_button",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "",
+                  "text": "Сохраню игру в первый слот."
+                },
+                {
+                  "type": "save_game",
+                  "mode": "window",
+                  "slot": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Видео",
+          "name": "Видео",
+          "x": 9,
+          "y": 5,
+          "pages": [
+            {
+              "name": "Видео",
+              "profile": "npc_green",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {},
+              "commands": [
+                {
+                  "type": "text",
+                  "name": "Киномеханик",
+                  "text": "Команда «Показать видео» запускает ролик на весь экран. В этом примере ролика нет: выбери свой файл прямо в команде."
+                }
+              ],
+              "solid": true
+            }
+          ]
+        }
+      ],
+      "edges": [],
+      "objects": [],
+      "music": "guide_music_cinema.wav"
+    }
+  },
+  "profiles": {
+    "hero_blue": {
+      "name": "Алекс — синий",
+      "kind": "character",
+      "file": "hero_blue.png",
+      "frame_size": [
+        80,
+        112
+      ],
+      "counts": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "anchor": [
+        40,
+        108
+      ]
+    },
+    "hero_red": {
+      "name": "Мира — красный",
+      "kind": "character",
+      "file": "hero_red.png",
+      "frame_size": [
+        80,
+        112
+      ],
+      "counts": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "anchor": [
+        40,
+        108
+      ]
+    },
+    "npc_green": {
+      "name": "Сосед — зелёный",
+      "kind": "character",
+      "file": "npc_green.png",
+      "frame_size": [
+        80,
+        112
+      ],
+      "counts": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "anchor": [
+        40,
+        108
+      ]
+    },
+    "npc_purple": {
+      "name": "Мастер — фиолетовый",
+      "kind": "character",
+      "file": "npc_purple.png",
+      "frame_size": [
+        80,
+        112
+      ],
+      "counts": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "anchor": [
+        40,
+        108
+      ]
+    },
+    "lever_red": {
+      "name": "Рычаг красный",
+      "kind": "object",
+      "file": "lever_red.png",
+      "frame_size": [
+        96,
+        112
+      ],
+      "counts": [
+        2
+      ],
+      "anchor": [
+        48,
+        106
+      ]
+    },
+    "lever_brass": {
+      "name": "Рычаг латунный",
+      "kind": "object",
+      "file": "lever_brass.png",
+      "frame_size": [
+        96,
+        112
+      ],
+      "counts": [
+        2
+      ],
+      "anchor": [
+        48,
+        106
+      ]
+    },
+    "floor_button": {
+      "name": "Напольная кнопка",
+      "kind": "object",
+      "file": "floor_button.png",
+      "frame_size": [
+        96,
+        112
+      ],
+      "counts": [
+        2
+      ],
+      "anchor": [
+        48,
+        106
+      ]
+    },
+    "door_wood": {
+      "name": "Дверь деревянная",
+      "kind": "object",
+      "file": "door_wood.png",
+      "frame_size": [
+        128,
+        192
+      ],
+      "counts": [
+        2
+      ],
+      "anchor": [
+        64,
+        188
+      ]
+    }
+  },
+  "hero": "hero_blue",
+  "switches": {
+    "door_open": "Дверь открыта"
+  },
+  "variables": {
+    "var_001": "Монеты"
+  },
+  "items": {
+    "item_001": {
+      "name": "Ржавый ключ",
+      "description": "Открывает запертую дверь в комнате «Переменные».",
+      "icon": "guide_item_key.png",
+      "kind": "key",
+      "stack": 1,
+      "consume": false,
+      "on_use": [
+        {
+          "type": "text",
+          "name": "",
+          "text": "Ключ подходит к запертой двери в комнате «Переменные»."
+        }
+      ]
+    },
+    "item_002": {
+      "name": "Записка",
+      "description": "Короткая записка. Её можно читать сколько угодно.",
+      "icon": "guide_item_note.png",
+      "kind": "item",
+      "stack": 9,
+      "consume": false,
+      "on_use": [
+        {
+          "type": "text",
+          "name": "Записка",
+          "text": "«Предметы лежат в инвентаре: Esc, затем «Предметы». Их можно давать, забирать и проверять условиями.»"
+        }
+      ]
+    },
+    "item_003": {
+      "name": "Значок",
+      "description": "Память о покупке у продавца. Использовать его нельзя.",
+      "icon": "guide_item_badge.png",
+      "kind": "item",
+      "stack": 9,
+      "consume": false,
+      "on_use": []
+    },
+    "item_004": {
+      "name": "Конфета",
+      "description": "Сладкая. Расходуется при использовании и добавляет монету.",
+      "icon": "guide_item_candy.png",
+      "kind": "item",
+      "stack": 9,
+      "consume": true,
+      "on_use": [
+        {
+          "type": "variable",
+          "var": "var_001",
+          "operation": "add",
+          "value": 1
+        },
+        {
+          "type": "text",
+          "name": "",
+          "text": "Сладко! Монета в копилку: теперь {var_001}."
+        }
+      ]
+    }
+  },
+  "faces": {
+    "guide": {
+      "name": "Гид",
+      "emotions": [
+        {
+          "id": "calm",
+          "name": "Спокойно",
+          "file": "guide_faces.png",
+          "cols": 3,
+          "rows": 1,
+          "index": 0
+        },
+        {
+          "id": "happy",
+          "name": "Радость",
+          "file": "guide_faces.png",
+          "cols": 3,
+          "rows": 1,
+          "index": 1
+        },
+        {
+          "id": "surprised",
+          "name": "Удивление",
+          "file": "guide_faces.png",
+          "cols": 3,
+          "rows": 1,
+          "index": 2
+        }
+      ]
+    }
+  },
+  "speed": 240,
+  "animation_fps": 10,
+  "camera_zoom": 0.8,
+  "font": "",
+  "font_size": 22,
+  "preview": "native",
+  "output_size": [
+    1920,
+    1080
+  ],
+  "object_defs": {},
+  "menu": {
+    "enabled": true,
+    "allow_save": true,
+    "title": {
+      "text": "Мини-гайд",
+      "x": 0.5,
+      "y": 0.2,
+      "size": 64,
+      "color": "#ffffff",
+      "visible": true
+    },
+    "pause_head": {
+      "text": "Пауза",
+      "x": 0.5,
+      "y": 0.2,
+      "size": 48,
+      "color": "#ffffff",
+      "visible": true
+    },
+    "labels": {
+      "title": [],
+      "pause": [],
+      "slots": [],
+      "settings": [],
+      "audio": [],
+      "video": [],
+      "keys": []
+    },
+    "overrides": {},
+    "transition": {
+      "effect": "fade",
+      "duration": 1.0,
+      "color": "#000000"
+    },
+    "pause_title": "Пауза",
+    "font": "",
+    "text_style": {
+      "outline": 0,
+      "outline_color": "#000000",
+      "shadow": 0,
+      "shadow_blur": 0,
+      "shadow_color": "#000000",
+      "shadow_opacity": 0.6
+    },
+    "title_style": {
+      "outline": 0,
+      "outline_color": "#000000",
+      "shadow": 0,
+      "shadow_blur": 0,
+      "shadow_color": "#000000",
+      "shadow_opacity": 0.6
+    },
+    "music": "",
+    "music_pause": "",
+    "background": {
+      "file": "",
+      "color": "#1c2230",
+      "fit": "auto"
+    },
+    "pause_dim": 0.55,
+    "font_size": 30,
+    "colors": {
+      "text": "#e8ecf4",
+      "text_hover": "#10243e",
+      "button": "#2b3342",
+      "button_hover": "#ffd35e",
+      "border": "#6a7a99",
+      "disabled": "#7b8394"
+    },
+    "button_style": {
+      "radius": 14,
+      "border": 2,
+      "opacity": 0.92
+    },
+    "sounds": {
+      "hover": "",
+      "click": "",
+      "back": "",
+      "load": "",
+      "save": ""
+    },
+    "cursor": {
+      "file": "",
+      "hotspot": [
+        0,
+        0
+      ],
+      "scale": 1.0
+    },
+    "screens": {
+      "title": [
+        {
+          "id": "new",
+          "text": "Новая игра",
+          "x": 0.5,
+          "y": 0.42,
+          "w": 0.3,
+          "h": 0.085,
+          "image": "",
+          "image_hover": "",
+          "visible": true
+        },
+        {
+          "id": "continue",
+          "text": "Продолжить",
+          "x": 0.5,
+          "y": 0.52,
+          "w": 0.3,
+          "h": 0.085,
+          "image": "",
+          "image_hover": "",
+          "visible": true
+        },
+        {
+          "id": "load",
+          "text": "Загрузить",
+          "x": 0.5,
+          "y": 0.62,
+          "w": 0.3,
+          "h": 0.085,
+          "image": "",
+          "image_hover": "",
+          "visible": true
+        },
+        {
+          "id": "settings",
+          "text": "Настройки",
+          "x": 0.5,
+          "y": 0.72,
+          "w": 0.3,
+          "h": 0.085,
+          "image": "",
+          "image_hover": "",
+          "visible": true
+        },
+        {
+          "id": "exit",
+          "text": "Выход",
+          "x": 0.5,
+          "y": 0.82,
+          "w": 0.3,
+          "h": 0.085,
+          "image": "",
+          "image_hover": "",
+          "visible": true
+        }
+      ],
+      "pause": [
+        {
+          "id": "resume",
+          "text": "Продолжить",
+          "x": 0.5,
+          "y": 0.26,
+          "w": 0.3,
+          "h": 0.085,
+          "image": "",
+          "image_hover": "",
+          "visible": true
+        },
+        {
+          "id": "items",
+          "text": "Предметы",
+          "x": 0.5,
+          "y": 0.36,
+          "w": 0.3,
+          "h": 0.085,
+          "image": "",
+          "image_hover": "",
+          "visible": true
+        },
+        {
+          "id": "save",
+          "text": "Сохранить",
+          "x": 0.5,
+          "y": 0.46,
+          "w": 0.3,
+          "h": 0.085,
+          "image": "",
+          "image_hover": "",
+          "visible": true
+        },
+        {
+          "id": "load",
+          "text": "Загрузить",
+          "x": 0.5,
+          "y": 0.56,
+          "w": 0.3,
+          "h": 0.085,
+          "image": "",
+          "image_hover": "",
+          "visible": true
+        },
+        {
+          "id": "settings",
+          "text": "Настройки",
+          "x": 0.5,
+          "y": 0.66,
+          "w": 0.3,
+          "h": 0.085,
+          "image": "",
+          "image_hover": "",
+          "visible": true
+        },
+        {
+          "id": "title",
+          "text": "В главное меню",
+          "x": 0.5,
+          "y": 0.76,
+          "w": 0.3,
+          "h": 0.085,
+          "image": "",
+          "image_hover": "",
+          "visible": true
+        },
+        {
+          "id": "exit",
+          "text": "Выход",
+          "x": 0.5,
+          "y": 0.86,
+          "w": 0.3,
+          "h": 0.085,
+          "image": "",
+          "image_hover": "",
+          "visible": true
+        }
+      ]
+    }
+  }
+}

@@ -6,14 +6,14 @@ from PIL import Image, ImageTk
 from engine.text import pages as make_pages
 from editor.modal import wait
 from editor.scroll_panel import ScrollPanel, fit_dialog
-from editor.conditions import Condition, options, get_key, label, var_options, var_label
+from editor.conditions import Condition, options, get_key, label, var_options, var_label, item_options, item_label
 from engine.dialogue_style import check as check_style
 
 MAX_CHOICES = 10
 FIT_NAMES = {'auto': 'Авто (по пропорциям экрана)', 'fit': 'Вписать целиком', 'cover': 'Заполнить экран (края обрежутся)', 'stretch': 'Растянуть на весь экран'}
 POS_NAMES = {'bottom': 'Снизу', 'center': 'По центру', 'top': 'Сверху'}
 SIDE_NAMES = {'left': 'Слева', 'right': 'Справа'}
-TYPES = {'Общий переключатель': 'switch', 'Локальный переключатель': 'self_switch', 'Переменная (число)': 'variable', 'Показать текст': 'text', 'Выбор (варианты ответа)': 'choice', 'Если / Иначе': 'if', 'Блок «Одновременно»': 'parallel', 'Перейти на локацию': 'transfer', 'Ожидание': 'wait', 'Проиграть звук': 'sound', 'Показать картинку': 'show_image', 'Показать видео': 'show_video', 'Скрыть картинку': 'hide_image', 'Скрыть героя': 'hide_hero', 'Показать героя': 'show_hero', 'Затемнить экран': 'fade_out', 'Осветлить экран / вспышка': 'fade_in', 'Сохранить игру': 'save_game', 'Одновременно (И)': 'and', 'Комментарий': 'comment', 'Разделитель': 'separator'}
+TYPES = {'Общий переключатель': 'switch', 'Локальный переключатель': 'self_switch', 'Переменная (число)': 'variable', 'Дать предмет': 'give_item', 'Забрать предмет': 'take_item', 'Показать текст': 'text', 'Выбор (варианты ответа)': 'choice', 'Если / Иначе': 'if', 'Блок «Одновременно»': 'parallel', 'Перейти на локацию': 'transfer', 'Ожидание': 'wait', 'Проиграть звук': 'sound', 'Показать картинку': 'show_image', 'Показать видео': 'show_video', 'Скрыть картинку': 'hide_image', 'Скрыть героя': 'hide_hero', 'Показать героя': 'show_hero', 'Затемнить экран': 'fade_out', 'Осветлить экран / вспышка': 'fade_in', 'Сохранить игру': 'save_game', 'Одновременно (И)': 'and', 'Комментарий': 'comment', 'Разделитель': 'separator'}
 
 def edit(a, p, old=None):
     c = copy.deepcopy(old) if old else dict(type=next(iter(TYPES.values())))
@@ -271,6 +271,12 @@ def edit(a, p, old=None):
             field(1, 'operation', 'Действие', {'set': 'Установить', 'add': 'Прибавить', 'sub': 'Вычесть'}.get(c.get('operation'), 'Установить'), ['Установить', 'Прибавить', 'Вычесть'])
             field(2, 'amount', 'Число', c.get('value', 0))
             ttk.Label(body, text='Переменные создаются в меню Сцена → Переменные…').grid(row=3, column=0, columnspan=2, sticky='w', pady=8)
+        elif t in ('give_item', 'take_item'):
+            choices = item_options(p)[1:]
+            current = item_label(p, c.get('item', ''))
+            field(0, 'item', 'Предмет', current if current in choices else choices[0] if choices else '', choices)
+            field(1, 'count', 'Количество', c.get('count', 1))
+            ttk.Label(body, text='Предметы создаются в меню Ресурсы → Предметы…').grid(row=2, column=0, columnspan=2, sticky='w', pady=8)
         elif t == 'transfer':
             field(0, 'target', 'Карта', c.get('target', a.world.map_id), list(p['maps']))
             field(1, 'tx', 'Клетка X', c.get('tx', 1))
@@ -374,6 +380,14 @@ def edit(a, p, old=None):
                 if not key:
                     raise ValueError('Сначала создайте переменную: Сцена → Переменные…')
                 n.update(var=key, operation={'Установить': 'set', 'Прибавить': 'add', 'Вычесть': 'sub'}[values['operation'].get()], value=int(values['amount'].get().strip()))
+            elif t in ('give_item', 'take_item'):
+                key = get_key(values['item'].get())
+                if not key:
+                    raise ValueError('Сначала создайте предмет: Ресурсы → Предметы…')
+                count = int(values['count'].get().strip())
+                if not 1 <= count <= 999:
+                    raise ValueError('Количество должно быть от 1 до 999')
+                n.update(item=key, count=count)
             elif t == 'transfer':
                 n.update(target=values['target'].get(), tx=int(values['tx'].get()), ty=int(values['ty'].get()), direction=int(values['direction'].get()))
                 n['fade'] = values['fade'].get() == 'Затемнение'

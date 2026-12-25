@@ -26,6 +26,29 @@ def resolve_profiles(specs, base, root):
             spec['file'] = str((base / spec['file']).resolve())
     return specs
 
+MEDIA_COMMANDS = ('show_image', 'show_video', 'sound')
+
+def resolve_command_files(project, base):
+    base = Path(base)
+
+    def visit(items):
+        for c in items:
+            file = c.get('file')
+            if c.get('type') in MEDIA_COMMANDS and isinstance(file, str) and file and (not os.path.isabs(file)):
+                candidate = base / file
+                if candidate.is_file():
+                    c['file'] = str(candidate.resolve())
+            visit(c.get('then') or [])
+            visit(c.get('else') or [])
+            for option in c.get('options') or []:
+                visit(option.get('commands') or [])
+            visit(c.get('cancel') or [])
+            visit(c.get('commands') or [])
+    for m in project['maps'].values():
+        for e in m['events']:
+            for pg in e['pages']:
+                visit(pg['commands'])
+
 def load(path, root):
     path = Path(path)
     raw = json.loads(path.read_text(encoding='utf-8'))
@@ -40,10 +63,14 @@ def load(path, root):
                 layer['file'] = str((path.parent / layer['file']).resolve())
     if p.get('font'):
         p['font'] = str((path.parent / p['font']).resolve())
+    for item in (p.get('items') or {}).values():
+        if item.get('icon'):
+            item['icon'] = str((path.parent / item['icon']).resolve())
     for face in (p.get('faces') or {}).values():
         for emotion in face.get('emotions', []):
             if emotion.get('file'):
                 emotion['file'] = str((path.parent / emotion['file']).resolve())
+    resolve_command_files(p, path.parent)
     if 'profiles' in p:
         p['profiles'] = resolve_profiles(p['profiles'], path.parent, root)
     else:
@@ -88,6 +115,9 @@ def save(path, project):
         spec['file'] = rel(spec['file'])
     if p.get('font'):
         p['font'] = rel(p['font'])
+    for item in (p.get('items') or {}).values():
+        if item.get('icon'):
+            item['icon'] = rel(item['icon'])
     for face in (p.get('faces') or {}).values():
         for emotion in face.get('emotions', []):
             emotion['file'] = rel(emotion['file'])

@@ -9,6 +9,10 @@ def open_faces(a):
     from editor.faces_ui import show
     show(a)
 
+def open_items(a):
+    from editor.items_ui import show
+    show(a)
+
 def open_variables(a):
     from editor.conditions import manage_variables
     manage_variables(a, a.project)
@@ -58,10 +62,13 @@ def build(a):
         if text == 'Ресурсы':
             sub.add_command(label='Управление графикой и героем…', command=lambda: open_profiles(a))
             sub.add_command(label='Аватарки и эмоции…', command=lambda: open_faces(a))
+            sub.add_command(label='Предметы…', command=lambda: open_items(a))
     bar = ttk.Frame(a.window, padding=5)
     bar.pack(fill='x')
     for label, action in [('Открыть', 'open'), ('Сохранить', 'save'), ('Вписать', 'fit'), ('Настройки', 'settings'), ('Герой…', 'hero'), ('Просмотр', 'play'), ('Записать', 'record'), ('Стоп', 'stop'), ('MP4…', 'export')]:
         ttk.Button(bar, text=label, command=lambda name=action: a.action(name)).pack(side='left', padx=3)
+    from editor.ambient import install as install_ambient
+    install_ambient(a, bar)
     tools = ttk.Frame(a.window, padding=5)
     tools.pack(fill='x')
     a.map_var = tk.StringVar()

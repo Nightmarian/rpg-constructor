@@ -1,7 +1,8 @@
 import tkinter as tk
 from tkinter import ttk, font as tkfont
 from editor.theme_preferences import load_theme, save_theme
-from editor.theme_colors import PALETTES
+from editor.theme_colors import PALETTES, THEME_TITLES
+from editor.dropdown import Dropdown
 
 class ThemeManager:
 
@@ -24,17 +25,17 @@ class ThemeManager:
                 continue
         if view is not None:
             view.add_separator()
-            sub = tk.Menu(view, tearoff=False)
-            for title, value in [('Светлая', 'light'), ('Тёмная', 'dark')]:
-                sub.add_radiobutton(label=title, value=value, variable=self.choice, command=self.change)
-            view.add_cascade(label='Тема', menu=sub)
+            view.add_command(label='Тема:', state='disabled')
+            for value, title in THEME_TITLES:
+                view.add_radiobutton(label='   ' + title, value=value, variable=self.choice, command=self.change)
+        self.build_bar(menu)
         self.root.bind_all('<Map>', self.mapped, add='+')
         self.apply()
 
     def mapped(self, event):
-        if isinstance(event.widget, tk.Toplevel):
+        if isinstance(event.widget, tk.Toplevel) and not getattr(event.widget, 'no_theme', False):
             window = event.widget
-            self.root.after_idle(lambda: self.apply_window(window) if window.winfo_exists() else None)
+            self.root.after_idle(lambda: (self.apply_window(window), self.titlebar(window)) if window.winfo_exists() else None)
 
     def change(self):
         try:
@@ -72,7 +73,155 @@ class ThemeManager:
             self.style.map(name, background=[('pressed', p['pressed']), ('active', p['hover'])], arrowcolor=[('active', p['fg']), ('!disabled', p['fg'])])
         for option, color in [('background', p['field']), ('foreground', p['fg']), ('selectBackground', p['select']), ('selectForeground', p['selected'])]:
             self.root.option_add('*TCombobox*Listbox.' + option, color)
+        self.apply_accent(p)
+        self.apply_arrows(p)
         self.apply_window(self.root)
+        self.recolor_bar(p)
+        self.titlebar(self.root)
+
+    def build_bar(self, menu):
+        """Свой ряд меню: родное меню Windows всегда белое и не слушается темы."""
+        self.bar = None
+        self.labels = []
+        self.inside = None
+        self.dropdown = Dropdown(self.root, lambda: self.colors, self.a.log, self.release)
+        bar = None
+        try:
+            items = []
+            for i in range((menu.index('end') or 0) + 1):
+                try:
+                    items.append((menu.entrycget(i, 'label'), self.root.nametowidget(menu.entrycget(i, 'menu'))))
+                except tk.TclError:
+                    continue
+            if not items:
+                return
+            bar = tk.Frame(self.root, bd=0, highlightthickness=0)
+            slaves = self.root.pack_slaves()
+            if slaves:
+                bar.pack(side='top', fill='x', before=slaves[0])
+            else:
+                bar.pack(side='top', fill='x')
+            for label, sub in items:
+                item = tk.Label(bar, text=label, padx=11, pady=5, cursor='hand2')
+                item.pack(side='left')
+                item.bind('<Button-1>', lambda e, w=item, m=sub: self.click(w, m))
+                item.bind('<Enter>', lambda e, w=item, m=sub: self.enter(w, m))
+                item.bind('<Leave>', lambda e, w=item: self.leave(w))
+                self.labels.append(item)
+            self.root.config(menu='')
+            self.bar = bar
+            self.dropdown.safe = list(self.labels)
+        except Exception:
+            self.a.log.exception('Custom menu bar failed')
+            self.labels = []
+            if bar is not None:
+                try:
+                    bar.destroy()
+                except tk.TclError:
+                    pass
+
+    def click(self, widget, menu):
+        if self.dropdown.is_open() and self.dropdown.owner is widget:
+            self.dropdown.close()
+        else:
+            self.open_menu(widget, menu)
+
+    def enter(self, widget, menu):
+        self.hover(widget, True)
+        self.inside = widget
+
+        def later():
+            if self.inside is widget and not (self.dropdown.is_open() and self.dropdown.owner is widget):
+                self.open_menu(widget, menu)
+        self.root.after(1 if self.dropdown.is_open() else 140, later)
+
+    def leave(self, widget):
+        if self.inside is widget:
+            self.inside = None
+        if not (self.dropdown.is_open() and self.dropdown.owner is widget):
+            self.hover(widget, False)
+
+    def open_menu(self, widget, menu):
+        if self.dropdown.show(widget, menu):
+            for item in self.labels:
+                self.hover(item, item is widget)
+            return
+        try:
+            menu.tk_popup(widget.winfo_rootx(), widget.winfo_rooty() + widget.winfo_height())
+        finally:
+            menu.grab_release()
+
+    def release(self):
+        for item in self.labels:
+            self.hover(item, False)
+
+    def apply_arrows(self, p):
+        for name in ('TCombobox', 'TSpinbox', 'TMenubutton'):
+            self.style.configure(name, arrowcolor=p['fg'])
+            self.style.map(name, arrowcolor=[('disabled', p['muted']), ('!disabled', p['fg'])])
+
+    def hover(self, widget, inside):
+        try:
+            p = self.colors
+            widget.configure(background=p['hover'] if inside else p['panel'])
+        except tk.TclError:
+            pass
+
+    def recolor_bar(self, p):
+        if getattr(self, 'bar', None) is None:
+            return
+        try:
+            self.bar.configure(background=p['panel'])
+            for item in self.labels:
+                item.configure(background=p['panel'], foreground=p['fg'])
+        except tk.TclError:
+            pass
+
+    def titlebar(self, window):
+        """Окрашивает заголовок окна в цвет темы (Windows 11 полностью, Windows 10 — тёмный/светлый)."""
+        import sys
+        if sys.platform != 'win32':
+            return
+        try:
+            import ctypes
+            from ctypes import wintypes
+            from editor.theme_colors import colorref, is_dark
+            p = self.colors
+            window.update_idletasks()
+            user32 = ctypes.windll.user32
+            user32.GetParent.restype = wintypes.HWND
+            user32.GetParent.argtypes = [wintypes.HWND]
+            hwnd = user32.GetParent(window.winfo_id()) or window.winfo_id()
+            dwm = ctypes.windll.dwmapi
+            dwm.DwmSetWindowAttribute.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
+
+            def put(attribute, value):
+                number = ctypes.c_int(value)
+                dwm.DwmSetWindowAttribute(hwnd, attribute, ctypes.byref(number), ctypes.sizeof(number))
+            put(20, 1 if is_dark(p['panel']) else 0)
+            put(34, colorref(p.get('accent_dim', p['panel'])))
+            put(35, colorref(p['panel']))
+            put(36, colorref(p['fg']))
+        except Exception:
+            self.a.log.debug('Title bar colors are unavailable', exc_info=True)
+
+    def apply_accent(self, p):
+        style = self.style
+        names = ('TButton', 'TEntry', 'TCombobox', 'TSpinbox', 'TLabelframe')
+        options = ('bordercolor', 'lightcolor', 'darkcolor')
+        if not hasattr(self, 'base_style'):
+            self.base_style = {n: {o: style.lookup(n, o) for o in options} for n in names}
+        accent = p.get('accent')
+        for name in names:
+            if accent:
+                flat = p['button'] if name == 'TButton' else p['field']
+                values = dict(bordercolor=p['accent_dim'], lightcolor=flat, darkcolor=flat)
+            else:
+                values = self.base_style[name]
+            style.configure(name, **{k: v for k, v in values.items() if v})
+        style.map('TButton', bordercolor=[('pressed', accent), ('active', accent)] if accent else [])
+        for name in ('TEntry', 'TCombobox', 'TSpinbox'):
+            style.map(name, bordercolor=[('focus', accent)] if accent else [])
 
     def apply_window(self, window):
         p = self.colors

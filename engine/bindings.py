@@ -1,6 +1,6 @@
-ACTIONS = [('up', 'Вверх'), ('down', 'Вниз'), ('left', 'Влево'), ('right', 'Вправо'), ('interact', 'Действие'), ('pause', 'Меню / назад')]
-CANON = {'up': 'Up', 'down': 'Down', 'left': 'Left', 'right': 'Right', 'interact': 'space', 'pause': 'Escape'}
-DEFAULTS = {'up': ['Up', 'w'], 'down': ['Down', 's'], 'left': ['Left', 'a'], 'right': ['Right', 'd'], 'interact': ['space', 'Return'], 'pause': ['Escape', '']}
+ACTIONS = [('up', 'Вверх'), ('down', 'Вниз'), ('left', 'Влево'), ('right', 'Вправо'), ('interact', 'Действие'), ('pause', 'Меню / назад'), ('inventory', 'Инвентарь')]
+CANON = {'up': 'Up', 'down': 'Down', 'left': 'Left', 'right': 'Right', 'interact': 'space', 'pause': 'Escape', 'inventory': 'inventory'}
+DEFAULTS = {'up': ['Up', 'w'], 'down': ['Down', 's'], 'left': ['Left', 'a'], 'right': ['Right', 'd'], 'interact': ['space', 'Return'], 'pause': ['Escape', ''], 'inventory': ['i', '']}
 RESERVED = ('f3', 'f8', 'f11')
 NAMES = {'Up': 'Вверх', 'Down': 'Вниз', 'Left': 'Влево', 'Right': 'Вправо', 'space': 'Пробел', 'Return': 'Enter', 'Escape': 'Esc', 'Delete': 'Del', 'tab': 'Tab', 'backspace': 'Backspace', 'left shift': 'Shift', 'right shift': 'Shift', 'left ctrl': 'Ctrl', 'right ctrl': 'Ctrl'}
 DEFAULT_KEYS = {key for keys in DEFAULTS.values() for key in keys if key}

@@ -426,7 +426,11 @@ class Menu:
                     item['enabled'] = have
                 elif item['id'] == 'save':
                     item['enabled'] = self.can_save()
+            if self.screen == 'pause' and not self.project.get('items'):
+                items = [i for i in items if i['id'] != 'items']
             return items
+        if self.screen == 'items':
+            return self.items_list()
         if self.screen in SETTINGS_SCREENS:
             return self.view.items(self.screen, self.context())
         start = self.page * PER_PAGE
@@ -452,6 +456,194 @@ class Menu:
             elif item.get('kind') == 'card':
                 item['chosen'] = item['number'] == self.last_card
         return items
+
+    def item_rows(self):
+        flags = self.world.flags
+        result = []
+        for key, item in (self.project.get('items') or {}).items():
+            count = int(flags.get('item:' + key, 0))
+            if count > 0:
+                result.append((key, item, count))
+        return result
+
+    def items_list(self):
+        rows = self.item_rows()
+        keys = [key for key, _, _ in rows]
+        shown = 7
+        chosen = getattr(self, 'inv_sel', None)
+        if chosen not in keys:
+            chosen = keys[0] if keys else None
+        if chosen != getattr(self, 'inv_desc_for', None):
+            self.inv_desc_for = chosen
+            self.inv_desc = 0
+        self.inv_sel = chosen
+        top = max(0, min(getattr(self, 'inv_scroll', 0), max(0, len(rows) - shown)))
+        self.inv_scroll = top
+        chunk = rows[top:top + shown]
+        data = dict(rows=[dict(id=key, name=item.get('name', key), count=count, icon=item.get('icon', ''), kind=item.get('kind', 'item'), chosen=key == chosen) for key, item, count in chunk], top=top, total=len(rows), shown=shown)
+        if chosen:
+            item = self.project['items'][chosen]
+            hint = 'Можно использовать' if item.get('on_use') else 'Использовать нельзя'
+            data['desc'] = dict(name=item.get('name', chosen), text=item.get('description', ''), icon=item.get('icon', ''), scroll=getattr(self, 'inv_desc', 0), extra='В наличии: %d. %s.' % (int(self.world.flags.get('item:' + chosen, 0)), hint))
+        return self.view.items('items', data)
+
+    def inventory_shortcut(self):
+        if self.trans is not None or not self.project.get('items'):
+            return
+        if self.screen == 'items':
+            if getattr(self, 'inv_direct', False):
+                self.close()
+            else:
+                self.leave_items()
+        elif self.screen is None and self.world.is_idle() and not self.world.images and not self.world.save_request:
+            self.open('pause')
+            self.open_items()
+            self.inv_direct = True
+        elif self.screen == 'pause' and self.world.is_idle():
+            self.open_items()
+
+    def open_items(self):
+        self.inv_direct = False
+        self.inv_page = 0
+        self.inv_scroll = 0
+        self.inv_sel = None
+        self.screen = 'items'
+        self.notice = ''
+        self.capturing = None
+        self.sound('click')
+        self.index = self.first_enabled()
+        self.changed()
+
+    def leave_items(self):
+        self.sound('back')
+        if getattr(self, 'inv_direct', False):
+            self.close()
+            return
+        self.screen = 'pause'
+        self.notice = ''
+        self.index = self.first_enabled()
+        self.changed()
+
+    def items_move(self, delta):
+        keys = [key for key, _, _ in self.item_rows()]
+        if not keys:
+            return
+        chosen = getattr(self, 'inv_sel', None)
+        at = keys.index(chosen) if chosen in keys else 0
+        at = max(0, min(len(keys) - 1, at + delta))
+        top = getattr(self, 'inv_scroll', 0)
+        if at < top:
+            top = at
+        elif at >= top + 7:
+            top = at - 6
+        self.inv_scroll = top
+        self.inv_sel = keys[at]
+        self.index = at - top
+        self.sound('hover')
+        self.changed()
+
+    def items_turn(self, delta):
+        self.items_move(delta * 7)
+
+    def wheel(self, dy, pos=None, size=None):
+        if self.screen != 'items' or self.trans is not None:
+            return
+        if pos is not None and size is not None:
+            items = self.items()
+            at = self.view.hit(items, pos, size)
+            if at is not None and items[at]['id'] == 'desc':
+                limit = int(getattr(self.view, 'desc_max', 0))
+                value = max(0, min(limit, getattr(self, 'inv_desc', 0) - int(dy)))
+                if value != getattr(self, 'inv_desc', 0):
+                    self.inv_desc = value
+                    self.sound('hover')
+                    self.changed()
+                return
+        total = len(self.item_rows())
+        old = getattr(self, 'inv_scroll', 0)
+        top = max(0, min(max(0, total - 7), old - int(dy)))
+        if top != old:
+            self.inv_scroll = top
+            self.sound('hover')
+            self.changed()
+
+    def items_key(self, name):
+        if name in ('Up', 'w'):
+            self.items_move(-1)
+            return True
+        if name in ('Down', 's'):
+            self.items_move(1)
+            return True
+        if name in ('page up', 'Prior'):
+            self.items_move(-7)
+            return True
+        if name in ('page down', 'Next'):
+            self.items_move(7)
+            return True
+        return name in ('Left', 'a', 'Right', 'd')
+
+    def use_selected(self):
+        key = getattr(self, 'inv_sel', None)
+        item = (self.project.get('items') or {}).get(key)
+        if item is None:
+            return
+        if not item.get('on_use'):
+            self.notice = 'Этот предмет нельзя использовать'
+            self.changed()
+            return
+        self.sound('click')
+        self.close()
+        self.world.use_item(key)
+
+    def items_press(self):
+        items = self.items()
+        if not 0 <= self.index < len(items):
+            return
+        item = items[self.index]
+        ident = item['id']
+        if ident == 'back':
+            self.leave_items()
+        elif ident == 'prev':
+            self.items_turn(-1)
+        elif ident == 'next':
+            self.items_turn(1)
+        elif item.get('kind') == 'stack':
+            self.inv_sel = item['key_id']
+            self.use_selected()
+        elif ident == 'use':
+            self.use_selected()
+
+    def items_click(self, item):
+        if item.get('kind') == 'stack':
+            key = item['key_id']
+            now = time.monotonic()
+            again = getattr(self, 'inv_last', None) == key and now - getattr(self, 'inv_time', 0.0) < 0.5
+            self.inv_sel = key
+            self.inv_last = key
+            self.inv_time = now
+            if again:
+                self.use_selected()
+                return
+            self.sound('click')
+            self.changed()
+        else:
+            self.items_press()
+
+    def press(self):
+        if self.screen == 'items':
+            self.items_press()
+            return
+        items = self.items()
+        if self.screen == 'pause' and 0 <= self.index < len(items) and items[self.index]['id'] == 'items':
+            self.open_items()
+            return
+        self.activate()
+
+    def leave(self):
+        if self.screen == 'items':
+            self.leave_items()
+        else:
+            self.back()
 
     def first_enabled(self):
         for i, item in enumerate(self.items()):
@@ -598,10 +790,16 @@ class Menu:
         self.track()
         item = items[index]
         kind = item.get('kind', 'button')
+        if self.screen == 'items':
+            self.items_click(item)
+            return
         if kind == 'card':
             self.changed()
             return
         if kind == 'button':
+            if self.screen == 'pause' and item['id'] == 'items':
+                self.open_items()
+                return
             self.activate()
             return
         rect = self.view.rects(items, size)[index]
@@ -642,6 +840,8 @@ class Menu:
                 self.capturing = None
                 self.changed()
             return
+        if self.screen == 'items' and self.items_key(name):
+            return
         if self.screen == 'slots' and name in ('Up', 'w', 'Down', 's', 'Left', 'a', 'Right', 'd'):
             self.step(name)
         elif self.screen == 'slots' and name == 'Delete':
@@ -657,9 +857,9 @@ class Menu:
         elif name in ('Left', 'a', 'Right', 'd'):
             self.adjust(-1 if name in ('Left', 'a') else 1, arrows=True)
         elif name in ('space', 'Return'):
-            self.activate()
+            self.press()
         elif name == 'Escape':
-            self.back()
+            self.leave()
 
     def step(self, name):
         dx, dy = {'Up': (0, -1), 'w': (0, -1), 'Down': (0, 1), 's': (0, 1), 'Left': (-1, 0), 'a': (-1, 0), 'Right': (1, 0), 'd': (1, 0)}[name]

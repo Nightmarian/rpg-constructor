@@ -21,6 +21,13 @@ def var_label(p, key):
     variables = p.get('variables', {})
     return key + ' — ' + variables[key] if key in variables else '— нет —'
 
+def item_options(p):
+    return ['— нет —'] + [key + ' — ' + item.get('name', key) for key, item in p.get('items', {}).items()]
+
+def item_label(p, key):
+    items = p.get('items', {})
+    return key + ' — ' + items[key].get('name', key) if key in items else '— нет —'
+
 class Condition:
 
     def __init__(self, parent, p, value=None):
@@ -54,17 +61,31 @@ class Condition:
         self.op_box = ttk.Combobox(compare, textvariable=self.op, values=list(OP_NAMES), state='readonly', width=3)
         self.op_box.pack(side='left')
         ttk.Entry(compare, textvariable=self.var_value, width=8).pack(side='left', padx=(3, 0))
+        self.item = tk.StringVar(value=item_label(p, value.get('item', '')))
+        self.item_op = tk.StringVar(value=OP_SYMBOLS.get(value.get('item_op', '>='), '≥'))
+        self.item_value = tk.StringVar(value=str(value.get('item_value', 1)))
+        ttk.Label(self.frame, text='Предмет (количество)').grid(row=6, column=0, columnspan=2, sticky='w', pady=(5, 2))
+        self.item_box = ttk.Combobox(self.frame, textvariable=self.item, values=item_options(p), state='readonly', width=1)
+        self.item_box.grid(row=7, column=0, sticky='ew', padx=(0, 5))
+        item_compare = ttk.Frame(self.frame)
+        item_compare.grid(row=7, column=1, sticky='e')
+        ttk.Combobox(item_compare, textvariable=self.item_op, values=list(OP_NAMES), state='readonly', width=3).pack(side='left')
+        ttk.Entry(item_compare, textvariable=self.item_value, width=8).pack(side='left', padx=(3, 0))
 
     def get(self):
         result = dict(switch=get_key(self.switch.get()), value=self.value.get() == 'ВКЛ', **{'self': '' if self.local.get() == '—' else self.local.get(), 'self_value': self.local_value.get() == 'ВКЛ'})
         key = get_key(self.var.get())
         if key:
             result.update(var=key, op=OP_NAMES[self.op.get()], var_value=int(self.var_value.get().strip() or 0))
+        item_key = get_key(self.item.get())
+        if item_key:
+            result.update(item=item_key, item_op=OP_NAMES[self.item_op.get()], item_value=int(self.item_value.get().strip() or 0))
         return result
 
     def refresh(self):
         self.box['values'] = options(self.p)
         self.var_box['values'] = var_options(self.p)
+        self.item_box['values'] = item_options(self.p)
 
 def manage(a, p):
     w = tk.Toplevel(a.window)

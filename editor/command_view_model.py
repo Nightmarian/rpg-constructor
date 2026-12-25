@@ -46,6 +46,9 @@ def describe(c, p):
 
     def variable(key):
         return key + ' — ' + p.get('variables', {}).get(key, key)
+
+    def item(key):
+        return key + ' — ' + p.get('items', {}).get(key, {}).get('name', key)
     kind = c['type']
     if kind == 'text':
         return 'Показать текст: ' + c.get('name', '') + ' — ' + c.get('text', '')
@@ -79,6 +82,8 @@ def describe(c, p):
         return 'Осветлить экран / вспышка: ' + seconds_text(c)
     if kind == 'save_game':
         return 'Сохранить игру: ' + ('сразу в слот ' + str(c.get('slot', 1)) if c.get('mode') == 'auto' else 'окно выбора слота')
+    if kind in ('give_item', 'take_item'):
+        return ('Дать предмет: ' if kind == 'give_item' else 'Забрать предмет: ') + item(c['item']) + ' × ' + str(c.get('count', 1))
     if kind == 'and':
         return 'Одновременно (И)'
     if kind == 'parallel':
@@ -95,6 +100,8 @@ def describe(c, p):
         parts.append('Локальный ' + condition['self'] + (' = ВКЛ' if condition.get('self_value', True) else ' = ВЫКЛ'))
     if condition.get('var'):
         parts.append(variable(condition['var']) + ' ' + OPS.get(condition.get('op', '>='), '≥') + ' ' + str(condition.get('var_value', 0)))
+    if condition.get('item'):
+        parts.append('Предмет ' + item(condition['item']) + ' ' + OPS.get(condition.get('item_op', '>='), '≥') + ' ' + str(condition.get('item_value', 1)))
     return 'Если ' + (' и '.join(parts) or 'всегда')
 
 def short(c, p):

@@ -1,0 +1,989 @@
+
+===== FILE: editor/export_ui.py (1969 байт) =====
+import copy
+import queue
+import tkinter as tk
+from tkinter import ttk, filedialog, messagebox
+from engine.exporter import Job
+
+def start(a):
+    if not a.take:
+        messagebox.showinfo('Нет дубля', 'Записать → исполнить → Стоп.', parent=a.window)
+        return
+    path = filedialog.asksaveasfilename(parent=a.window, initialdir=str(a.root / 'recordings'), defaultextension='.mp4', filetypes=[('MP4', '*.mp4')])
+    if not path:
+        return
+    samples, p, scene = a.take
+    a.playing = False
+    a.keys.clear()
+    a.job = Job(copy.copy(scene), copy.deepcopy(p), samples, path, a.project['output_size'], a.log)
+    w = tk.Toplevel(a.window)
+    w.title('Экспорт')
+    w.geometry('470x150')
+    label = ttk.Label(w, text='Подготовка…', padding=12)
+    label.pack(fill='x')
+    bar = ttk.Progressbar(w, maximum=100)
+    bar.pack(fill='x', padx=12)
+
+    def cancel():
+        if a.job:
+            a.job.cancel.set()
+            label.config(text='Отмена…')
+    ttk.Button(w, text='Отмена', command=cancel).pack(pady=10)
+    w.protocol('WM_DELETE_WINDOW', cancel)
+
+    def poll():
+        if not a.job:
+            return
+        try:
+            while True:
+                kind, value = a.job.events.get_nowait()
+                if kind == 'progress':
+                    done, total = value
+                    bar['value'] = 100 * done / total
+                    label.config(text=f'Кадр {done} / {total}')
+                else:
+                    a.job = None
+                    w.destroy()
+                    a.status.set('Видео готово: ' + value if kind == 'done' else 'Отменено' if kind == 'cancelled' else 'Ошибка: ' + value)
+                    a.invalidate()
+                    if kind == 'error':
+                        a.show_log()
+                    return
+        except queue.Empty:
+            pass
+        a.window.after(100, poll)
+    poll()
+
+
+===== FILE: editor/game_export_ui.py (8693 байт) =====
+import os
+import queue
+import sys
+import threading
+import tkinter as tk
+from pathlib import Path
+from tkinter import ttk, filedialog, messagebox
+
+from editor.modal import wait
+
+
+def mb(size):
+    return '%.1f МБ' % (size / 1048576)
+
+
+def show(a):
+    from engine import game_export as ge
+    from project import storage
+    bases = [a.path.parent if getattr(a, 'path', None) else None, a.root]
+    summary = ge.plan(a.project, bases)
+    vlc = ge.find_vlc()
+    frozen = bool(getattr(sys, 'frozen', False))
+    w = tk.Toplevel(a.window)
+    w.title('Экспорт игры')
+    w.resizable(False, False)
+    w.transient(a.window)
+    body = ttk.Frame(w, padding=12)
+    body.pack(fill='both', expand=True)
+    default = a.project.get('title') or (a.path.stem if getattr(a, 'path', None) else '') or 'Моя игра'
+    title = tk.StringVar(value=default)
+    folder = tk.StringVar(value=getattr(a, 'export_dir', None) or str(Path(a.root) / 'exports'))
+    full = tk.BooleanVar(value=False)
+    with_vlc = tk.BooleanVar(value=bool(summary['videos'] and vlc))
+    ttk.Label(body, text='Название игры (имя папки и exe)').grid(row=0, column=0, sticky='w')
+    ttk.Entry(body, textvariable=title, width=46).grid(row=1, column=0, columnspan=2, sticky='we', pady=(0, 8))
+    ttk.Label(body, text='Куда сохранить').grid(row=2, column=0, sticky='w')
+    ttk.Entry(body, textvariable=folder, width=46).grid(row=3, column=0, sticky='we', pady=(0, 8))
+
+    def pick():
+        chosen = filedialog.askdirectory(parent=w, initialdir=folder.get() if os.path.isdir(folder.get()) else None)
+        if chosen:
+            folder.set(chosen)
+    ttk.Button(body, text='Выбрать…', command=pick).grid(row=3, column=1, padx=(6, 0), pady=(0, 8))
+    icon = tk.StringVar(value=getattr(a, 'export_icon', '') or '')
+    ttk.Label(body, text='Иконка игры (png, ico, jpg; необязательно)').grid(row=4, column=0, sticky='w')
+    ttk.Entry(body, textvariable=icon, width=46).grid(row=5, column=0, sticky='we', pady=(0, 8))
+
+    def pick_icon():
+        chosen = filedialog.askopenfilename(parent=w, title='Иконка игры', filetypes=[('Изображения', '*.png *.ico *.jpg *.jpeg *.bmp *.webp'), ('Все файлы', '*.*')])
+        if chosen:
+            icon.set(chosen)
+    ttk.Button(body, text='Выбрать…', command=pick_icon).grid(row=5, column=1, padx=(6, 0), pady=(0, 8))
+    ttk.Checkbutton(body, text='Запускать сразу в полном экране', variable=full).grid(row=6, column=0, columnspan=2, sticky='w')
+    if summary['videos']:
+        text = 'Положить рядом VLC для видео (скопируется установленный, много места)' if vlc else 'В игре есть видео, но VLC на этом компьютере не найден'
+        check = ttk.Checkbutton(body, text=text, variable=with_vlc)
+        check.grid(row=7, column=0, columnspan=2, sticky='w')
+        if not vlc:
+            check.state(['disabled'])
+    info = 'Файлов с графикой, звуком и видео: %d (%s).' % (len(summary['files']), mb(summary['size']))
+    if summary['missing']:
+        info += '\nНе найдено файлов: %d (они не попадут в игру).' % len(summary['missing'])
+    if ge.find_player() is not None:
+        info += '\nБудет использован лёгкий плеер RPG-Player.exe.'
+    elif frozen:
+        info += '\nЛёгкий плеер RPG-Player.exe не найден: в игру попадёт копия редактора (больше по размеру).'
+    if not frozen and ge.find_player() is None:
+        info += '\nРедактор запущен из Python: будет создана папка с данными и «Запустить (тест).bat». Готовый exe делается из exe-версии редактора.'
+    ttk.Label(body, text=info, wraplength=420, justify='left').grid(row=8, column=0, columnspan=2, sticky='w', pady=(10, 4))
+    bar = ttk.Progressbar(body, maximum=100)
+    bar.grid(row=9, column=0, columnspan=2, sticky='we', pady=(6, 2))
+    status = tk.StringVar(value='')
+    ttk.Label(body, textvariable=status, wraplength=420).grid(row=10, column=0, columnspan=2, sticky='w')
+    buttons = ttk.Frame(body)
+    buttons.grid(row=11, column=0, columnspan=2, sticky='e', pady=(10, 0))
+    events = queue.Queue()
+    state = {'busy': False}
+
+    def worker(out, name, include, fullscreen, icon_file):
+        try:
+            report = ge.export_game(a.project, out, name, project_dir=bases[0], resources_root=a.root, include_vlc=include, loader=lambda p: storage.load(p, a.root), progress=lambda d, t, s: events.put(('progress', (d, t, s))), log=a.log, start_fullscreen=fullscreen, editor_version=getattr(a, 'version', ''), icon=icon_file)
+            events.put(('done', report))
+        except Exception as exc:
+            a.log.exception('Game export')
+            events.put(('error', str(exc)))
+
+    def poll():
+        try:
+            while True:
+                kind, value = events.get_nowait()
+                if kind == 'progress':
+                    done, total, text = value
+                    bar['value'] = 100 * done / max(1, total)
+                    status.set(text)
+                elif kind == 'done':
+                    finish(value)
+                    return
+                else:
+                    state['busy'] = False
+                    go.state(['!disabled'])
+                    messagebox.showerror('Экспорт игры', value, parent=w)
+                    return
+        except queue.Empty:
+            pass
+        w.after(100, poll)
+
+    def finish(report):
+        state['busy'] = False
+        a.export_dir = str(Path(report['folder']).parent)
+        if a.project.get('game_id') != report['game_id']:
+            a.project['game_id'] = report['game_id']
+            a.dirty = True
+        lines = ['Игра экспортирована:', str(report['folder']), '', 'Файлов: %d (%s)' % (report['files'], mb(report['size']))]
+        if report.get('light'):
+            lines.append('Плеер: лёгкий RPG-Player.')
+        if report.get('icon_error'):
+            lines.append('Иконка не применена: ' + report['icon_error'])
+        elif report.get('icon_window'):
+            lines.append('Иконка: окно игры' + (' и файл exe.' if report.get('icon_exe') else '; файл exe оставлен со значком по умолчанию.'))
+        if report['exe'] is None:
+            lines.append('Это тестовый экспорт: exe появится при экспорте из exe-версии редактора.')
+        if report['videos']:
+            lines.append('VLC: ' + report['vlc'])
+        if report['missing']:
+            lines.append('Не найдены файлы: ' + ', '.join(os.path.basename(m) for m in report['missing'][:8]))
+        lines.append('')
+        lines.append('Открыть папку?')
+        if messagebox.askyesno('Экспорт игры', '\n'.join(lines), parent=w):
+            try:
+                os.startfile(str(report['folder']))
+            except Exception:
+                pass
+        w.destroy()
+
+    def start():
+        name = title.get().strip()
+        out = folder.get().strip()
+        if not name or not out:
+            messagebox.showerror('Экспорт игры', 'Укажите название и папку.', parent=w)
+            return
+        try:
+            Path(out).mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            messagebox.showerror('Экспорт игры', 'Не удалось создать папку: ' + str(exc), parent=w)
+            return
+        icon_file = icon.get().strip()
+        if icon_file and not os.path.isfile(icon_file):
+            messagebox.showerror('Экспорт игры', 'Файл иконки не найден.', parent=w)
+            return
+        a.export_icon = icon_file
+        state['busy'] = True
+        go.state(['disabled'])
+        status.set('Начинаю…')
+        threading.Thread(target=worker, args=(out, name, bool(with_vlc.get()), bool(full.get()), icon_file or None), daemon=True).start()
+        w.after(100, poll)
+
+    def close():
+        if not state['busy']:
+            w.destroy()
+    go = ttk.Button(buttons, text='Экспортировать', command=start)
+    go.pack(side='right', padx=4)
+    ttk.Button(buttons, text='Закрыть', command=close).pack(side='right', padx=4)
+    w.protocol('WM_DELETE_WINDOW', close)
+    wait(a, w)
+
+
+===== FILE: engine/exporter.py (2707 байт) =====
+import threading
+import queue
+import subprocess
+from pathlib import Path
+from engine.take import sample, frame_count
+
+class Job:
+
+    def __init__(self, scene, p, samples, path, size, log):
+        self.events = queue.Queue()
+        self.cancel = threading.Event()
+        self.thread = threading.Thread(target=self.work, args=(scene, p, samples, Path(path), tuple(size), log), daemon=True)
+        self.thread.start()
+
+    def work(self, scene, p, samples, path, size, log):
+        process = None
+        errors = None
+        temp = path.with_name(path.stem + '.partial.mp4')
+        try:
+            import imageio_ffmpeg
+            path.parent.mkdir(parents=True, exist_ok=True)
+            errors = open(path.with_suffix('.ffmpeg.log'), 'wb')
+            cmd = [imageio_ffmpeg.get_ffmpeg_exe(), '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{size[0]}x{size[1]}', '-r', '30', '-i', '-', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(temp)]
+            process = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=errors, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            total = frame_count(samples)
+            log.info('Export started %s frames=%s size=%s', path, total, size)
+            for i in range(total):
+                if self.cancel.is_set():
+                    break
+                process.stdin.write(scene.draw(p, sample(samples, i / 30), size).tobytes())
+                if i % 15 == 0:
+                    self.events.put(('progress', (i + 1, total)))
+            if self.cancel.is_set():
+                process.kill()
+                process.wait()
+                self.events.put(('cancelled', None))
+                return
+            process.stdin.close()
+            code = process.wait(timeout=60)
+            if code:
+                raise RuntimeError('FFmpeg exit ' + str(code))
+            temp.replace(path)
+            log.info('Export completed %s', path)
+            self.events.put(('done', str(path)))
+        except Exception as exc:
+            log.exception('Export failed')
+            self.events.put(('error', str(exc)))
+        finally:
+            if process:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait()
+                try:
+                    process.stdin.close()
+                except OSError:
+                    pass
+            if errors:
+                errors.close()
+            if temp.exists():
+                try:
+                    temp.unlink()
+                except OSError:
+                    log.warning('Cannot remove partial %s', temp)
+
+
+===== FILE: engine/game_export.py (8626 байт) =====
+import copy
+import hashlib
+import json
+import os
+import re
+import shutil
+import sys
+import time
+import uuid
+from pathlib import Path
+
+from engine import exe_icon
+
+FORMAT = 1
+IMAGES = {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp'}
+SOUNDS = {'.mp3', '.ogg', '.wav', '.m4a', '.flac', '.aac', '.wma', '.opus'}
+VIDEOS = {'.mp4', '.avi', '.mkv', '.webm', '.mov', '.wmv', '.m4v'}
+FONTS = {'.ttf', '.otf'}
+MEDIA = IMAGES | SOUNDS | VIDEOS | FONTS
+PREFIX = 'assets/'
+
+
+def safe_name(text, default='Game'):
+    cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '_', str(text or '')).strip(' .')
+    return cleaned[:60] or default
+
+
+def asset_name(path):
+    digest = hashlib.sha1(str(path).lower().encode('utf-8')).hexdigest()[:8]
+    stem = re.sub(r'[^\w\-. ]+', '_', path.stem, flags=re.UNICODE).strip(' ._')[:40] or 'file'
+    return digest + '_' + stem + path.suffix.lower()
+
+
+def walk(node, visit):
+    """Обходит словари и списки, заменяя строки на месте, если visit вернул не None."""
+    if isinstance(node, dict):
+        items = list(node.items())
+    elif isinstance(node, list):
+        items = list(enumerate(node))
+    else:
+        return
+    for key, value in items:
+        if isinstance(value, str):
+            new = visit(value)
+            if new is not None:
+                node[key] = new
+        else:
+            walk(value, visit)
+
+
+def looks_like_path(value):
+    return len(value) < 400 and '\n' not in value and os.path.splitext(value)[1].lower() in MEDIA and ('/' in value or '\\' in value or ':' in value)
+
+
+def find_source(value, bases):
+    if not looks_like_path(value):
+        return None
+    path = Path(value)
+    options = [path] if path.is_absolute() else [Path(base) / path for base in bases if base]
+    for option in options:
+        try:
+            if option.is_file():
+                return option.resolve()
+        except OSError:
+            pass
+    return None
+
+
+def plan(project, bases):
+    """Копия проекта с путями вида assets/<имя>, список файлов для копирования и ненайденные пути."""
+    data = copy.deepcopy(project)
+    files = {}
+    missing = []
+
+    def visit(value):
+        source = find_source(value, bases)
+        if source is None:
+            if looks_like_path(value) and value not in missing:
+                missing.append(value)
+            return None
+        if source not in files:
+            files[source] = PREFIX + asset_name(source)
+        return files[source]
+    walk(data, visit)
+    size = 0
+    for source in files:
+        try:
+            size += source.stat().st_size
+        except OSError:
+            pass
+    videos = any(source.suffix.lower() in VIDEOS for source in files)
+    return dict(data=data, files=files, missing=missing, size=size, videos=videos)
+
+
+def vlc_candidates():
+    return [
+        Path(os.environ.get('PROGRAMFILES', 'C:\\Program Files')) / 'VideoLAN' / 'VLC',
+        Path(os.environ.get('PROGRAMFILES(X86)', 'C:\\Program Files (x86)')) / 'VideoLAN' / 'VLC',
+        Path(os.environ.get('LOCALAPPDATA', '')) / 'Programs' / 'VideoLAN' / 'VLC',
+        Path(os.environ.get('PROGRAMFILES', 'C:\\Program Files')) / 'VLC',
+    ]
+
+
+def find_vlc():
+    for folder in vlc_candidates():
+        try:
+            if folder.is_dir() and (folder / 'libvlc.dll').is_file():
+                return folder
+        except OSError:
+            pass
+    return None
+
+
+PLAYER_NAME = 'RPG-Player.exe'
+
+
+def find_player():
+    """Лёгкий плеер RPG-Player.exe рядом с редактором, в папке player или в dist проекта."""
+    override = os.environ.get('RPGC_PLAYER')
+    if override and os.path.isfile(override):
+        return Path(override)
+    folders = []
+    if getattr(sys, 'frozen', False):
+        here = Path(sys.executable).resolve().parent
+        folders += [here, here / 'player']
+    else:
+        root = Path(__file__).resolve().parent.parent
+        folders += [root / 'dist', root, root / 'build_win7' / 'dist']
+    for folder in folders:
+        candidate = folder / PLAYER_NAME
+        try:
+            if candidate.is_file():
+                return candidate
+        except OSError:
+            pass
+    return None
+
+
+def count_files(folder):
+    return sum(len(names) for _, _, names in os.walk(str(folder)))
+
+
+def export_game(project, out_parent, title, project_dir=None, resources_root=None, include_vlc=False, loader=None, progress=None, log=None, start_fullscreen=False, editor_version='', player=None, icon=None):
+    def report(done, total, text):
+        if progress is not None:
+            progress(done, total, text)
+
+    def note(text):
+        if log is not None:
+            log.info(text)
+
+    name = safe_name(title)
+    folder = Path(out_parent) / name
+    game = folder / 'game'
+    bases = [project_dir, resources_root]
+    result = plan(project, bases)
+    vlc = find_vlc() if include_vlc and result['videos'] else None
+    vlc_total = count_files(vlc) if vlc else 0
+    total = len(result['files']) + vlc_total + 3
+    done = 0
+    report(done, total, 'Подготовка…')
+    if game.exists():
+        shutil.rmtree(str(game))
+    (game / 'assets').mkdir(parents=True, exist_ok=True)
+    icon_ico = None
+    icon_png = False
+    icon_exe = False
+    icon_error = ''
+    if icon:
+        try:
+            icon_ico = exe_icon.make_ico(icon)
+            exe_icon.make_png(icon, game / 'icon.png')
+            icon_png = True
+        except Exception as exc:
+            icon_error = str(exc)
+            note('Icon error: %s' % exc)
+    for source, relative in result['files'].items():
+        shutil.copy2(str(source), str(game / relative))
+        done += 1
+        report(done, total, source.name)
+    game_id = project.get('game_id') or uuid.uuid4().hex
+    data = result['data']
+    data['game_id'] = game_id
+    (game / 'project.json').write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+    meta = dict(format=FORMAT, title=str(title), game_id=game_id, exported=time.strftime('%Y-%m-%d %H:%M:%S'), editor=editor_version, fullscreen=bool(start_fullscreen), videos=bool(result['videos']), icon=icon_png)
+    (game / 'game.json').write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding='utf-8')
+    done += 1
+    report(done, total, 'Проверка проекта…')
+    for relative in result['files'].values():
+        if not (game / relative).is_file():
+            raise RuntimeError('Не скопирован файл ' + relative)
+    if loader is not None:
+        loader(game / 'project.json')
+    done += 1
+    exe = None
+    light = False
+    source_exe = Path(player) if player else find_player()
+    if source_exe is not None:
+        light = True
+    elif getattr(sys, 'frozen', False):
+        source_exe = Path(sys.executable)
+    if source_exe is not None:
+        report(done, total, 'Копирую программу…')
+        exe = folder / (name + '.exe')
+        shutil.copy2(str(source_exe), str(exe))
+        if icon_ico is not None:
+            icon_exe = exe_icon.set_exe_icon(exe, icon_ico, log=log)
+    else:
+        main_file = Path(__file__).resolve().parent.parent / 'main.py'
+        launcher = folder / 'Запустить (тест).bat'
+        launcher.write_text('@echo off\r\nchcp 65001 >nul\r\ncd /d "%~dp0"\r\n"' + sys.executable + '" "' + str(main_file) + '" --game "%~dp0game"\r\npause\r\n', encoding='utf-8')
+    done += 1
+    vlc_state = 'нет видео'
+    if result['videos']:
+        vlc_state = 'не включён'
+        if include_vlc:
+            if vlc is None:
+                vlc_state = 'VLC не найден'
+            else:
+                target = folder / 'vlc'
+                if target.exists():
+                    shutil.rmtree(str(target))
+
+                def copier(src, dst):
+                    nonlocal done
+                    shutil.copy2(src, dst)
+                    done += 1
+                    if done % 20 == 0:
+                        report(done, total, 'VLC…')
+                shutil.copytree(str(vlc), str(target), copy_function=copier)
+                vlc_state = 'включён'
+    report(total, total, 'Готово')
+    note('Game exported: %s files=%d size=%d vlc=%s exe=%s' % (folder, len(result['files']), result['size'], vlc_state, bool(exe)))
+    return dict(folder=folder, exe=exe, light=light, files=len(result['files']), size=result['size'], missing=result['missing'], videos=result['videos'], vlc=vlc_state, game_id=game_id, icon_window=icon_png, icon_exe=icon_exe, icon_error=icon_error)
+
+
+===== FILE: tests/test_game_export.py (4834 байт) =====
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from engine import game_export as ge
+from engine.player_app import resolve_assets, Flag
+
+
+class ExportTests(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.src = self.root / 'src'
+        self.src.mkdir()
+        for name in ('bg.png', 'music.m4a', 'клип.mp4', 'font.ttf'):
+            (self.src / name).write_bytes(b'x' * 10)
+        self.project = {
+            'maps': {'room': {'image': str(self.src / 'bg.png'), 'music': str(self.src / 'music.m4a'), 'layers': [{'file': str(self.src / 'bg.png')}]}},
+            'font': str(self.src / 'font.ttf'),
+            'menu': {'background': {'file': str(self.src / 'bg.png')}, 'sounds': {'click': ''}},
+            'commands': [{'type': 'show_video', 'file': str(self.src / 'клип.mp4')}, {'type': 'sound', 'file': str(self.src / 'нет.wav')}],
+            'text': 'обычный текст bg.png без пути',
+        }
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_plan_rewrites_and_dedupes(self):
+        result = ge.plan(self.project, [self.src])
+        self.assertEqual(len(result['files']), 4)
+        data = result['data']
+        self.assertTrue(data['maps']['room']['image'].startswith('assets/'))
+        self.assertEqual(data['maps']['room']['image'], data['menu']['background']['file'])
+        self.assertEqual(data['text'], self.project['text'])
+        self.assertEqual(len(result['missing']), 1)
+        self.assertTrue(result['videos'])
+        self.assertTrue(self.project['maps']['room']['image'].startswith(str(self.src)))
+
+    def test_export_and_reexport_keep_id(self):
+        out = self.root / 'out'
+        first = ge.export_game(self.project, out, 'Моя: игра?', project_dir=self.src)
+        folder = Path(first['folder'])
+        self.assertEqual(folder.name, 'Моя_ игра_')
+        meta = json.loads((folder / 'game' / 'game.json').read_text(encoding='utf-8'))
+        self.assertEqual(meta['game_id'], first['game_id'])
+        project = json.loads((folder / 'game' / 'project.json').read_text(encoding='utf-8'))
+        for relative in (project['maps']['room']['image'], project['font']):
+            self.assertTrue((folder / 'game' / relative).is_file())
+        self.project['game_id'] = first['game_id']
+        (folder / 'saves').mkdir()
+        (folder / 'saves' / 'slot_1.json').write_text('{}', encoding='utf-8')
+        second = ge.export_game(self.project, out, 'Моя: игра?', project_dir=self.src)
+        self.assertEqual(second['game_id'], first['game_id'])
+        self.assertTrue((folder / 'saves' / 'slot_1.json').is_file())
+
+    def test_resolve_assets_for_player(self):
+        out = self.root / 'out'
+        report = ge.export_game(self.project, out, 'G', project_dir=self.src)
+        game = Path(report['folder']) / 'game'
+        project = json.loads((game / 'project.json').read_text(encoding='utf-8'))
+        resolve_assets(project, game)
+        self.assertTrue(Path(project['menu']['background']['file']).is_absolute())
+        self.assertTrue(Path(project['menu']['background']['file']).is_file())
+        self.assertTrue(Flag(True).get())
+
+    def test_loader_error_stops_export(self):
+        def bad(path):
+            raise ValueError('bad project')
+        with self.assertRaises(ValueError):
+            ge.export_game(self.project, self.root / 'out', 'G', project_dir=self.src, loader=bad)
+
+    def test_light_player_is_used(self):
+        fake = self.root / 'RPG-Player.exe'
+        fake.write_bytes(b'MZ player')
+        report = ge.export_game(self.project, self.root / 'out', 'Игра', project_dir=self.src, player=fake)
+        self.assertTrue(report['light'])
+        self.assertEqual((Path(report['folder']) / 'Игра.exe').read_bytes(), b'MZ player')
+
+    def test_icon_png_written(self):
+        from PIL import Image
+        icon = self.root / 'icon.png'
+        Image.new('RGBA', (64, 64), (0, 255, 0, 255)).save(icon)
+        report = ge.export_game(self.project, self.root / 'out', 'Игра', project_dir=self.src, icon=icon)
+        self.assertTrue(report['icon_window'])
+        self.assertTrue((Path(report['folder']) / 'game' / 'icon.png').is_file())
+
+    def test_bad_icon_does_not_break_export(self):
+        bad = self.root / 'bad.png'
+        bad.write_bytes(b'not an image')
+        report = ge.export_game(self.project, self.root / 'out', 'Игра', project_dir=self.src, icon=bad)
+        self.assertFalse(report['icon_window'])
+        self.assertTrue(report['icon_error'])
+
+    def test_safe_name(self):
+        self.assertEqual(ge.safe_name('a/b\\c'), 'a_b_c')
+        self.assertEqual(ge.safe_name('  ... '), 'Game')
+
+
+if __name__ == '__main__':
+    unittest.main()
+
+
+===== FILE: main.py (1842 байт) =====
+import os
+import sys
+APP_VERSION = '1.6.0'
+
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, 'w')
+if sys.stderr is None:
+    sys.stderr = open(os.devnull, 'w')
+
+if len(sys.argv) > 1 and sys.argv[1] == '--recap':
+    sys.argv.pop(1)
+    from recap.cli import main
+    sys.exit(main())
+
+if len(sys.argv) > 1 and sys.argv[1] == '--recorder':
+    from screen_recorder.recorder_app import RecorderApp
+    RecorderApp().run()
+    sys.exit(0)
+
+import logging
+import platform
+from pathlib import Path
+from datetime import datetime
+from collections import deque
+ROOT = Path(__file__).resolve().parent
+RECORDS = deque(maxlen=3000)
+
+class Buffer(logging.Handler):
+
+    def emit(self, r):
+        RECORDS.extend(self.format(r).splitlines())
+
+def main():
+    from support.crashlog import log_folder, install, fatal_dialog
+    folder = log_folder(ROOT)
+    path = folder / (datetime.now().strftime('session_%Y%m%d_%H%M%S_%f') + '.log')
+    log = logging.getLogger('rpg')
+    log.setLevel(logging.INFO)
+    fmt = logging.Formatter('%(asctime)s %(levelname)s %(message)s')
+    for h in (logging.FileHandler(path, encoding='utf-8'), logging.StreamHandler(), Buffer()):
+        h.setFormatter(fmt)
+        log.addHandler(h)
+    try:
+        log.info('RPG Constructor %s | %s', APP_VERSION, platform.platform())
+        install(log, folder, path)
+        from support.dpi import configure
+        configure(log)
+        from engine.player_app import find_game_dir, run_game
+        game = find_game_dir(ROOT)
+        if game is not None:
+            return run_game(game, ROOT, log, path, APP_VERSION)
+        from editor.app import App
+        App(ROOT, log, RECORDS, path).run()
+    except Exception:
+        log.exception('Fatal error')
+        fatal_dialog(path)
+        return 1
+    return 0
+if __name__ == '__main__':
+    raise SystemExit(main())
+
+
+===== FILE: build_exe.bat (551 байт) =====
+@echo off
+if exist ".venv\Scripts\python.exe" (
+  set "PY=.venv\Scripts\python.exe"
+) else (
+  set "PY=python"
+)
+echo Python: %PY%
+"%PY%" -m pip install --upgrade pyinstaller keyboard pygame-ce
+"%PY%" -m PyInstaller --noconfirm --clean --onefile --windowed ^
+  --name "RPG-Constructor" ^
+  --icon "icon\icon.ico" ^
+  --paths . ^
+  --add-data "assets;assets" ^
+  --add-data "project;project" ^
+  --add-data "icon\icon.ico;." ^
+  --collect-all recap ^
+  --collect-all imageio_ffmpeg ^
+  --collect-all keyboard ^
+  --collect-all pygame ^
+  main.py
+pause
+
+
+===== FILE: build_player.bat (642 байт) =====
+@echo off
+chcp 65001 >nul
+cd /d "%~dp0"
+if exist ".venv\Scripts\python.exe" (
+  set "PY=.venv\Scripts\python.exe"
+) else (
+  set "PY=python"
+)
+echo Python: %PY%
+"%PY%" -m pip install --upgrade pyinstaller
+if errorlevel 1 goto fail
+"%PY%" -m PyInstaller --noconfirm --clean RPG-Player.spec
+if errorlevel 1 goto fail
+echo.
+echo Готово: dist\RPG-Player.exe
+echo Положи его рядом с RPG-Constructor.exe, и экспорт игры будет использовать лёгкий плеер.
+pause
+exit /b 0
+:fail
+echo.
+echo Сборка не удалась. Скопируй текст ошибки выше.
+pause
+exit /b 1
+
+
+===== FILE: build_win7.bat (1657 байт) =====
+@echo off
+chcp 65001 >nul
+cd /d "%~dp0"
+echo === Сборка версии для Windows 7 (Python 3.8) ===
+py -3.12 tools\make_win7.py
+if errorlevel 1 (
+  echo.
+  echo Конвертер остановился. Если выше список мест, исправь их в основном проекте.
+  echo Если выше ошибка Python, скопируй её текст.
+  pause
+  exit /b 1
+)
+cd build_win7
+py -3.8 -m venv .venv
+if not exist ".venv\Scripts\python.exe" (
+  echo.
+  echo Не найден Python 3.8. Установи Python 3.8.10 с python.org и запусти снова.
+  pause
+  exit /b 1
+)
+set PY=.venv\Scripts\python.exe
+"%PY%" -c "import tkinter" 2>nul
+if errorlevel 1 (
+  echo.
+  echo В Python 3.8 нет tkinter. Переустанови Python 3.8.10 с галочкой tcl/tk.
+  pause
+  exit /b 1
+)
+"%PY%" -m pip install --upgrade pip
+if errorlevel 1 goto fail
+"%PY%" -m pip install -r requirements.txt
+if errorlevel 1 goto fail
+"%PY%" -m pip install --only-binary=:all: "miniaudio==1.51"
+if errorlevel 1 echo [!] miniaudio не установилась. Звук в этой сборке пойдёт через pygame, громкость будет целыми ступенями.
+"%PY%" -m pip install pyinstaller
+if errorlevel 1 goto fail
+"%PY%" -m PyInstaller RPG-Constructor.spec --noconfirm
+if errorlevel 1 goto fail
+"%PY%" -m PyInstaller RPG-Player.spec --noconfirm
+if errorlevel 1 goto fail
+echo.
+echo Готово. Версия для Windows 7: build_win7\dist
+pause
+exit /b 0
+:fail
+echo.
+echo Сборка не удалась. Скопируй текст ошибки выше.
+pause
+exit /b 1
+
+
+===== FILE: RPG-Constructor.spec (1309 байт) =====
+# -*- mode: python ; coding: utf-8 -*-
+from PyInstaller.utils.hooks import collect_all
+
+datas = [('assets', 'assets'), ('project', 'project'), ('icon/icon.ico', '.')]
+binaries = []
+hiddenimports = []
+tmp_ret = collect_all('recap')
+datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
+tmp_ret = collect_all('imageio_ffmpeg')
+datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
+tmp_ret = collect_all('keyboard')
+datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
+tmp_ret = collect_all('pygame')
+datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
+
+
+a = Analysis(
+    ['main.py'],
+    pathex=['.'],
+    binaries=binaries,
+    datas=datas,
+    hiddenimports=hiddenimports,
+    hookspath=[],
+    hooksconfig={},
+    runtime_hooks=[],
+    excludes=[],
+    noarchive=False,
+    optimize=0,
+)
+pyz = PYZ(a.pure)
+
+exe = EXE(
+    pyz,
+    a.scripts,
+    a.binaries,
+    a.datas,
+    [],
+    name='RPG-Constructor',
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=True,
+    upx_exclude=[],
+    runtime_tmpdir=None,
+    console=False,
+    disable_windowed_traceback=False,
+    argv_emulation=False,
+    target_arch=None,
+    codesign_identity=None,
+    entitlements_file=None,
+    icon=['icon/icon.ico'],
+)
+
+
+===== FILE: RPG-Player.spec (1244 байт) =====
+# -*- mode: python ; coding: utf-8 -*-
+from PyInstaller.utils.hooks import collect_all
+
+datas = [('assets', 'assets')]
+binaries = []
+hiddenimports = ['imageio.plugins.ffmpeg', 'imageio.plugins.pillow', 'vlc', 'cffi', '_cffi_backend', 'numpy']
+for name in ('imageio_ffmpeg', 'pygame', 'miniaudio'):
+    try:
+        found = collect_all(name)
+        datas += found[0]
+        binaries += found[1]
+        hiddenimports += found[2]
+    except Exception:
+        pass
+
+a = Analysis(
+    ['player_main.py'],
+    pathex=['.'],
+    binaries=binaries,
+    datas=datas,
+    hiddenimports=hiddenimports,
+    hookspath=[],
+    hooksconfig={},
+    runtime_hooks=[],
+    excludes=['editor', 'recap', 'screen_recorder', 'keyboard', 'unittest', 'pydoc', 'doctest', 'test', 'tests'],
+    noarchive=False,
+    optimize=0,
+)
+pyz = PYZ(a.pure)
+
+exe = EXE(
+    pyz,
+    a.scripts,
+    a.binaries,
+    a.datas,
+    [],
+    name='RPG-Player',
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=False,
+    upx_exclude=[],
+    runtime_tmpdir=None,
+    console=False,
+    disable_windowed_traceback=False,
+    argv_emulation=False,
+    target_arch=None,
+    codesign_identity=None,
+    entitlements_file=None,
+    icon=['icon/icon.ico'],
+)
+
+
+===== FILE: install.bat (578 байт) =====
+@echo off
+cd /d "%~dp0"
+py -3.12 -m venv .venv
+if errorlevel 1 goto fail
+
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+if errorlevel 1 goto fail
+
+.venv\Scripts\python.exe -m pip install imageio imageio-ffmpeg python-vlc keyboard
+if errorlevel 1 goto fail
+
+.venv\Scripts\python.exe -c "import tkinter; import PIL; import imageio; import imageio_ffmpeg; import vlc; import keyboard; print(imageio_ffmpeg.get_ffmpeg_exe())"
+if errorlevel 1 goto fail
+
+echo Installation completed.
+pause
+exit /b 0
+
+:fail
+echo Installation failed. Copy console output.
+pause
+exit /b 1
+
+
+===== FILE: player_main.py (1799 байт) =====
+import os
+import sys
+APP_VERSION = 'player'
+
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, 'w')
+if sys.stderr is None:
+    sys.stderr = open(os.devnull, 'w')
+
+import logging
+import platform
+from pathlib import Path
+from datetime import datetime
+
+ROOT = Path(__file__).resolve().parent
+
+
+def main():
+    from support.crashlog import log_folder, install, fatal_dialog
+    folder = log_folder(ROOT)
+    path = folder / (datetime.now().strftime('session_%Y%m%d_%H%M%S_%f') + '.log')
+    log = logging.getLogger('rpg')
+    log.setLevel(logging.INFO)
+    fmt = logging.Formatter('%(asctime)s %(levelname)s %(message)s')
+    for handler in (logging.FileHandler(path, encoding='utf-8'), logging.StreamHandler()):
+        handler.setFormatter(fmt)
+        log.addHandler(handler)
+    try:
+        log.info('RPG Player | %s', platform.platform())
+        install(log, folder, path)
+        from support.dpi import configure
+        configure(log)
+        from engine.player_app import find_game_dir, run_game
+        game = find_game_dir(ROOT)
+        if game is None:
+            log.error('Папка game не найдена рядом с программой')
+            try:
+                import tkinter
+                from tkinter import messagebox
+                window = tkinter.Tk()
+                window.withdraw()
+                messagebox.showerror('RPG Player', 'Рядом с программой не найдена папка game с игрой.')
+                window.destroy()
+            except Exception:
+                pass
+            return 1
+        return run_game(game, ROOT, log, path, APP_VERSION)
+    except Exception:
+        log.exception('Fatal error')
+        fatal_dialog(path)
+        return 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
+

@@ -662,7 +662,7 @@
               "solid": false
             }
           ],
-          "w": 1,
+          "w": 2,
           "h": 3
         }
       ],
@@ -1325,8 +1325,8 @@
         {
           "id": "new",
           "text": "Новая игра",
-          "x": 0.175,
-          "y": 0.4471,
+          "x": 0.1765,
+          "y": 0.4503,
           "w": 0.3,
           "h": 0.085,
           "image": "",
@@ -1511,5 +1511,6 @@
     "allow_save": true
   },
   "music_fade_out": 1.5,
-  "music_fade_in": 0.0
+  "music_fade_in": 0.0,
+  "game_id": "b7372afc6f884bcb8cd069cfb35e4130"
 }

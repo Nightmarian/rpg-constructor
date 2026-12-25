@@ -379,6 +379,10 @@ class App:
             return
 
         corner = self.event_drag['corner']
+        if self.event_drag.get('free'):
+            self.resize_free(event, x, y, corner)
+            return
+        self.snap_edges(event, corner)
         cx = math.floor(x / t)
         cy = math.floor(y / t)
         old_left, old_top, w, h = area_bounds(event)
@@ -411,6 +415,51 @@ class App:
         self.event_drag['moved'] = True
         self.dirty = True
         self.status.set('Размер события: ' + str(new[2]) + '×' + str(new[3]) + ' клеток.')
+        self.invalidate()
+
+    def snap_edges(self, event, corner):
+        from engine.areas import grow as area_grow
+        g = list(area_grow(event))
+        sides = (0 if corner[1] == 'l' else 2, 1 if corner[0] == 't' else 3)
+        if not any((g[i] for i in sides)):
+            return
+        for i in sides:
+            g[i] = 0
+        if any(g):
+            event['grow'] = g
+        else:
+            event.pop('grow', None)
+        self.event_drag['moved'] = True
+        self.dirty = True
+        self.invalidate()
+
+    def resize_free(self, event, x, y, corner):
+        from engine.areas import bounds as cell_box, grow as area_grow
+        m = self.world.map
+        t = m['tile_size']
+        left, top, w, h = cell_box(event)
+        g = list(area_grow(event))
+        px = min(max(x / t, 0.0), float(m['width']))
+        py = min(max(y / t, 0.0), float(m['height']))
+        if corner[1] == 'l':
+            g[0] = round(left - px, 2)
+        else:
+            g[2] = round(px - (left + w), 2)
+        if corner[0] == 't':
+            g[1] = round(top - py, 2)
+        else:
+            g[3] = round(py - (top + h), 2)
+        if w + g[0] + g[2] < 0.1 or h + g[1] + g[3] < 0.1:
+            return
+        if tuple(g) == tuple(area_grow(event)):
+            return
+        if any(g):
+            event['grow'] = g
+        else:
+            event.pop('grow', None)
+        self.event_drag['moved'] = True
+        self.dirty = True
+        self.status.set('Рамка события: %.2f×%.2f клетки (свободно).' % (w + g[0] + g[2], h + g[1] + g[3]))
         self.invalidate()
 
     def fit(self):
@@ -508,7 +557,7 @@ class App:
                         corner=corner,
                         moved=False
                     )
-                    self.status.set('Тяните голубой квадрат, чтобы изменить размер события.')
+                    self.status.set('Тяните голубой квадрат, чтобы изменить размер события. С зажатым Ctrl — свободно, не по клеткам.')
                     return
 
                 raw = (cx, cy)
@@ -535,6 +584,7 @@ class App:
 
             elif self.event_drag:
                 if self.event_drag.get('mode') == 'resize':
+                    self.event_drag['free'] = bool(e.state & 4)
                     self.resize_event(x, y)
                 else:
                     self.drag_event(x, y)

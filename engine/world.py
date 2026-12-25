@@ -10,7 +10,7 @@ from engine.npcs import NPCs
 from engine.transition import Transition
 from engine.text import pages
 from engine.zones import object_zones
-from engine.areas import is_area, covers, rect, offset
+from engine.areas import is_area, covers, rect, offset, has_grow, contains_point
 from project.schema import active_page, condition_ok
 
 AREA_REACH = 1.15
@@ -69,11 +69,18 @@ class World:
         x, y = self.npcs.position(e)
         return (int(x // t), int(y // t))
 
-    def touch_cover(self, cx, cy):
+    def touch_cover(self, cx, cy, px=None, py=None):
         keys = set()
+        t = self.map['tile_size']
         for e in self.map['events']:
             pg = active_page(e, self.flags, self.self_flags, self.map_id + ':' + e['id'])
-            if pg and pg['trigger'] == 'touch' and covers(e, *self.origin(e), cx, cy):
+            if not pg or pg['trigger'] != 'touch':
+                continue
+            if px is not None and has_grow(e):
+                hit = contains_point(e, *self.origin(e), t, px, py)
+            else:
+                hit = covers(e, *self.origin(e), cx, cy)
+            if hit:
                 keys.add(e['id'])
         return keys
 
@@ -666,7 +673,7 @@ class World:
         self.player.step(keys, dt, size, m, self.project, collisions)
         t = m['tile_size']
         location = (self.map_id, int(self.player.x // t), int(self.player.y // t))
-        cover = self.touch_cover(location[1], location[2])
+        cover = self.touch_cover(location[1], location[2], self.player.x, self.player.y)
         self.touching &= cover
         if location != self.touch_lock:
             self.touch_lock = None

@@ -200,6 +200,10 @@ def validate(p):
             oy = e.get('oy', 0)
             if any((type(v) is not int for v in (ew, eh, ox, oy))) or ew < 1 or eh < 1 or ox < 0 or oy < 0 or ox >= ew or oy >= eh or (e['x'] - ox < 0) or (e['y'] - oy < 0) or (e['x'] - ox + ew > m['width']) or (e['y'] - oy + eh > m['height']):
                 raise ValueError('Invalid event size')
+            frame = e.get('grow')
+            if frame is not None:
+                if type(frame) is not list or len(frame) != 4 or any((type(v) not in (int, float) or not math.isfinite(v) or abs(v) > 64 for v in frame)) or ew + frame[0] + frame[2] < 0.1 or (eh + frame[1] + frame[3] < 0.1):
+                    raise ValueError('Invalid event frame')
             for pg in e['pages']:
                 check_condition(pg.get('condition', {}))
                 key = pg['profile']

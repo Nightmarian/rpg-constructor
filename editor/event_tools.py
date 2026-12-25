@@ -65,6 +65,9 @@ def reshape(m, event, x, y, w, h):
             event[key] = value
         else:
             event.pop(key, None)
+    frame = event.get('grow')
+    if frame and (w + frame[0] + frame[2] < 0.1 or h + frame[1] + frame[3] < 0.1):
+        event.pop('grow', None)
 
 def resize(m, event, w, h):
     ox, oy = shift(event)

@@ -460,12 +460,27 @@ class Watcher:
             self.put_part(self.index)
 
 
+def make_dpi_aware():
+    if os.name != 'nt':
+        return
+    try:
+        import ctypes
+        try:
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        except Exception:
+            ctypes.windll.user32.SetProcessDPIAware()
+    except Exception:
+        pass
+
+
 def watch(root):
+    make_dpi_aware()
     import tkinter as tk
     from tkinter import ttk
     win = tk.Tk()
     win.title('ask: слежу за буфером')
-    win.geometry('460x300')
+    k = max(1.0, win.winfo_fpixels('1i') / 96.0)
+    win.geometry('%dx%d' % (round(460 * k), round(300 * k)))
     win.attributes('-topmost', True)
 
     def get_clip():
@@ -487,7 +502,7 @@ def watch(root):
     status = tk.StringVar(value=w.status_for())
     ttk.Label(win, textvariable=status, font=('Segoe UI', 11, 'bold')).pack(anchor='w', padx=10, pady=(10, 2))
     ttk.Label(win, text='Скопируйте блок запроса из чата, затем вставьте результат обратно (Ctrl+V).',
-              wraplength=430).pack(anchor='w', padx=10)
+              wraplength=round(430 * k)).pack(anchor='w', padx=10)
     box = tk.Text(win, height=9, wrap='word')
     box.pack(fill='both', expand=True, padx=10, pady=8)
     box.configure(state='disabled')

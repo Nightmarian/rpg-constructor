@@ -36,6 +36,21 @@ def facing(current, dx, dy):
         return current if current in (horizontal, vertical) else horizontal
     return horizontal if dx else vertical
 
+DIAGONAL_HOLD = 0.12
+
+def hold_pose(player, dx, dy, dt, settings):
+    if not has_diagonals(settings):
+        return None
+    if dx and dy:
+        player.hold = 0.0
+        return POSES[(dx, dy)]
+    if player.pose is not None and player.hold + dt <= DIAGONAL_HOLD:
+        px, py = next(k for k, v in POSES.items() if v == player.pose)
+        if dx and dx == px or (dy and dy == py):
+            player.hold += dt
+            return player.pose
+    return None
+
 class Player:
 
     def __init__(self, pos):
@@ -44,6 +59,7 @@ class Player:
         self.pose = None
         self.phase = 0.0
         self.moving = False
+        self.hold = 0.0
 
     def step(self, keys, dt, size, m, settings, collisions):
         dx = int('d' in keys or 'Right' in keys) - int('a' in keys or 'Left' in keys)
@@ -53,7 +69,7 @@ class Player:
             self.phase = 0.0
             return
         self.direction = facing(self.direction, dx, dy)
-        self.pose = POSES[(dx, dy)] if dx and dy and has_diagonals(settings) else None
+        self.pose = hold_pose(self, dx, dy, dt, settings)
         start_x, start_y = self.x, self.y
         distance = settings['speed'] * dt
         steps = max(1, math.ceil(distance / max(1, m['tile_size'] / 4)))

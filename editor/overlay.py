@@ -10,6 +10,8 @@ def draw(a, image):
         image = draw_obstacles(a, image)
         image = draw_walls(a, image)
     image = draw_objects(a, image)
+    from editor.wall_tools import draw_reach
+    image = draw_reach(a, image)
     d = ImageDraw.Draw(image)
     font = ImageFont.truetype(str(a.root / 'assets' / 'DejaVuSans.ttf'), 13)
     for i, e in enumerate(a.world.map['events'], 1):

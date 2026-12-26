@@ -43,6 +43,10 @@ def validate(p):
             v = p[key]
             if type(v) not in (int, float) or not math.isfinite(v) or not 0.5 <= v <= 5:
                 raise ValueError('Invalid ' + key)
+    if 'reach' in p:
+        v = p['reach']
+        if type(v) not in (int, float) or not math.isfinite(v) or not 0.1 <= v <= 10:
+            raise ValueError('Invalid reach')
     if 'dialogue_style' in p:
         check_style(p['dialogue_style'])
     if 'faces' in p:
@@ -204,6 +208,9 @@ def validate(p):
             if frame is not None:
                 if type(frame) is not list or len(frame) != 4 or any((type(v) not in (int, float) or not math.isfinite(v) or abs(v) > 64 for v in frame)) or ew + frame[0] + frame[2] < 0.1 or (eh + frame[1] + frame[3] < 0.1):
                     raise ValueError('Invalid event frame')
+            reach = e.get('reach')
+            if reach is not None and (type(reach) not in (int, float) or not math.isfinite(reach) or not 0.1 <= reach <= 10):
+                raise ValueError('Invalid event reach')
             for pg in e['pages']:
                 check_condition(pg.get('condition', {}))
                 key = pg['profile']

@@ -33,6 +33,8 @@ def open_game_export(a):
 def build(a):
     from editor.play_settings import install
     install(a)
+    if not hasattr(a, 'reach_view'):
+        a.reach_view = tk.BooleanVar(value=True)
     menu = tk.Menu(a.window)
     a.window.config(menu=menu)
     groups = [('Файл', [('Новый пустой проект…', 'new_project'), ('Новый тестовый проект', 'demo'), ('Открыть…', 'open'), ('Сохранить', 'save'), ('Сохранить как…', 'save_as'), ('Добавить локацию…', 'add_map'), ('Переименовать локацию…', 'rename_map'), ('Удалить локацию…', 'delete_map'), ('Заменить фон…', 'background'), ('Выход', 'quit')]), ('Вид', [('Вписать карту', 'fit'), ('Настройки…', 'settings'), ('Окно диалога…', 'dialogue_style'), ('Журнал', 'log')]), ('Сцена', [('Просмотр / редактор', 'play'), ('Выбрать героя…', 'hero'), ('Общие переключатели…', 'switches'), ('Удалить выбранное событие', 'delete_event'), ('Сбросить исполнение', 'reset')]), ('Ресурсы', [('Добавить графику…', 'import')]), ('Запись', [('Начать исполнение', 'record'), ('Стоп', 'stop'), ('Экспорт MP4…', 'export'), ('Папка записей', 'videos')]), ('Справка', [('Инструкция', 'help'), ('Журналы', 'logs'), ('Тест ошибки', 'test')])]
@@ -48,6 +50,7 @@ def build(a):
             sub.add_checkbutton(label='Сетка', variable=a.grid)
             sub.add_checkbutton(label='Разметка (рамки событий)', variable=a.marks)
             sub.add_checkbutton(label='Препятствия', variable=a.obstacles)
+            sub.add_checkbutton(label='Рамки досягаемости', variable=a.reach_view)
         if text == 'Сцена':
             sub.add_command(label='Переменные (числа)…', command=lambda: open_variables(a))
             sub.add_command(label='Настройки игры (кадры, видеокарта)…', command=lambda: open_play_settings(a))

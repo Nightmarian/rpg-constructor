@@ -11,6 +11,7 @@ from engine.transition import Transition
 from engine.text import pages
 from engine.zones import object_zones
 from engine.areas import is_area, covers, rect, offset, has_grow, contains_point
+from engine.passage import reach_blocked
 from project.schema import active_page, condition_ok
 
 AREA_REACH = 1.15
@@ -571,6 +572,11 @@ class World:
         self.advance()
 
 
+    def reach_clear(self, x1, y1, x2, y2):
+        if not self.map.get('reach_frames'):
+            return True
+        return not reach_blocked(self.map, x1, y1, x2, y2)
+
     def interact(self):
         if self.transition.active or self.wait_until:
             return
@@ -607,6 +613,14 @@ class World:
         ahead_y = p.y + vy * t * 0.3
         in_front = []
         underfoot = []
+        default_reach = self.project.get('reach', 1)
+
+        def within(left, top, right, bottom, limit):
+            if vx:
+                near, far, s = (left, right, p.x) if vx > 0 else (-right, -left, -p.x)
+            else:
+                near, far, s = (top, bottom, p.y) if vy > 0 else (-bottom, -top, -p.y)
+            return s < far and max(0.0, near - s) <= limit + 1e-6
         for e in self.map['events']:
             pg = active_page(e, self.flags, self.self_flags, self.map_id + ':' + e['id'])
             if not pg or pg['trigger'] != 'action':
@@ -614,17 +628,25 @@ class World:
             ex, ey = self.npcs.position(e)
             origin = (int(ex // t), int(ey // t))
             distance = math.hypot(ex - p.x, ey - p.y)
+            value = float(e.get('reach', default_reach))
+            cells = max(1, int(math.ceil(value - 1e-9)))
+            strict = value < 1 or abs(value - round(value)) > 1e-9
+            limit = value * t
+            fronts = [(front[0] + vx * k, front[1] + vy * k) for k in range(cells)]
             if is_area(e):
-                if covers(e, origin[0], origin[1], front[0], front[1]):
-                    in_front.append((distance, e))
-                else:
-                    left, top, right, bottom = rect(e, origin[0], origin[1], t)
-                    if left <= ahead_x < right and top <= ahead_y < bottom:
-                        underfoot.append((distance, e))
-                    elif left <= p.x + vx * t * 1.05 < right and top <= p.y + vy * t * 1.05 < bottom:
+                left, top, right, bottom = rect(e, origin[0], origin[1], t)
+                near = (min(max(p.x, left), right), min(max(p.y, top), bottom))
+                if any((covers(e, origin[0], origin[1], f[0], f[1]) for f in fronts)):
+                    if (not strict or within(left, top, right, bottom, limit)) and self.reach_clear(p.x, p.y, near[0], near[1]):
                         in_front.append((distance, e))
-            elif origin == front:
-                in_front.append((distance, e))
+                elif left <= ahead_x < right and top <= ahead_y < bottom:
+                    underfoot.append((distance, e))
+                elif any((left <= p.x + vx * t * (1.05 + k) < right and top <= p.y + vy * t * (1.05 + k) < bottom for k in range(cells))):
+                    if (not strict or within(left, top, right, bottom, limit)) and self.reach_clear(p.x, p.y, near[0], near[1]):
+                        in_front.append((distance, e))
+            elif origin in fronts:
+                if (not strict or within(origin[0] * t, origin[1] * t, (origin[0] + 1) * t, (origin[1] + 1) * t, limit)) and self.reach_clear(p.x, p.y, ex, ey):
+                    in_front.append((distance, e))
             elif origin == (cx, cy) and (distance <= t * 0.6 or (ex - p.x) * vx + (ey - p.y) * vy >= -t * 0.15):
                 underfoot.append((distance, e))
         pool = in_front or underfoot

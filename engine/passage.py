@@ -35,6 +35,24 @@ def polygon_blocks(poly, x, y, nx, ny):
         j = i
     return False
 
+def frame_blocks(poly, x1, y1, x2, y2):
+    if len(poly) < 3:
+        return False
+    if inside_polygon(poly, x1, y1) != inside_polygon(poly, x2, y2):
+        return True
+    j = len(poly) - 1
+    for i in range(len(poly)):
+        if _segments_cross(x1, y1, x2, y2, poly[j][0], poly[j][1], poly[i][0], poly[i][1]):
+            return True
+        j = i
+    return False
+
+def reach_blocked(m, x1, y1, x2, y2):
+    for frame in m.get('reach_frames', ()):
+        if frame_blocks(frame.get('points', ()), x1, y1, x2, y2):
+            return True
+    return False
+
 def allowed(m, x, y, nx, ny):
     t = m['tile_size']
     a = (int(x // t), int(y // t))

@@ -55,6 +55,9 @@ def show(a, x, y):
     solid = tk.BooleanVar()
     ttk.Checkbutton(general, text='Событие преграждает путь', variable=solid).pack(anchor='w', pady=2)
     ttk.Label(general, text='Коллизии героя: меню «Сцена».', wraplength=320).pack(anchor='w', pady=1)
+    ttk.Label(general, text='Дотягивание героя, клеток (можно дробное, 0.1–10)').pack(anchor='w')
+    reach_var = tk.StringVar(value=('%g' % event['reach']) if event.get('reach') else 'как в проекте')
+    ttk.Combobox(general, textvariable=reach_var, values=['как в проекте', '0.5', '1', '1.5', '2', '3', '5'], width=18).pack(anchor='w', pady=2)
     move_label = tk.StringVar()
     ttk.Label(general, textvariable=move_label).pack(anchor='w', pady=2)
     graphic = tk.StringVar()
@@ -143,6 +146,12 @@ def show(a, x, y):
         try:
             store()
             event['name'] = name.get()
+            reach_text = reach_var.get().strip().replace(',', '.')
+            if reach_text in ('', 'как в проекте'):
+                event.pop('reach', None)
+            else:
+                number = float(reach_text)
+                event['reach'] = int(number) if number == int(number) else number
             test = copy.deepcopy(p)
             events = test['maps'][a.world.map_id]['events']
             if original:

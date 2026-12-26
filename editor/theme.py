@@ -121,9 +121,7 @@ class ThemeManager:
                     pass
 
     def click(self, widget, menu):
-        if self.dropdown.is_open() and self.dropdown.owner is widget:
-            self.dropdown.close()
-        else:
+        if not (self.dropdown.is_open() and self.dropdown.owner is widget):
             self.open_menu(widget, menu)
 
     def enter(self, widget, menu):

@@ -235,9 +235,10 @@ def import_image(a, p):
     wait(a, w)
 
 def choose(a, p, current='none', direction=0, frame=0, characters_only=False):
+    from editor.preview_scale import fit_scale, next_zoom, view_box, area_covers, flatten
     w = tk.Toplevel(a.window)
     w.title('Изображение и кадр')
-    w.geometry('840x620')
+    w.geometry('%dx%d' % (min(1100, max(640, w.winfo_screenwidth() - 80)), min(760, max(480, w.winfo_screenheight() - 120))))
     result = [None]
     photos = []
     top = ttk.Frame(w, padding=8)
@@ -250,45 +251,154 @@ def choose(a, p, current='none', direction=0, frame=0, characters_only=False):
     right.pack(side='left', fill='both', expand=True)
     caption = ttk.Label(right, text='Выберите графику, затем щёлкните кадр')
     caption.pack()
-    canvas = tk.Canvas(right, bg='#30343c', width=500, height=450)
-    canvas.pack(fill='both', expand=True)
+    tools = ttk.Frame(right)
+    tools.pack(fill='x', pady=(4, 2))
+    ttk.Button(tools, text='−', width=3, command=lambda: zoom_by(-1)).pack(side='left')
+    ttk.Button(tools, text='+', width=3, command=lambda: zoom_by(1)).pack(side='left', padx=2)
+    ttk.Button(tools, text='Вписать', command=lambda: set_zoom(None)).pack(side='left', padx=2)
+    ttk.Button(tools, text='100%', command=lambda: set_zoom(1.0)).pack(side='left', padx=2)
+    zoom_label = ttk.Label(tools, text='', width=12)
+    zoom_label.pack(side='left', padx=8)
+    ttk.Label(tools, text='Ctrl + колесо — масштаб').pack(side='right')
+    holder = ttk.Frame(right)
+    holder.pack(fill='both', expand=True)
+    canvas = tk.Canvas(holder, bg='#30343c', width=500, height=450, highlightthickness=0)
+    vbar = ttk.Scrollbar(holder, orient='vertical', command=canvas.yview)
+    hbar = ttk.Scrollbar(holder, orient='horizontal', command=canvas.xview)
+    canvas.configure(xscrollcommand=lambda a, b: (hbar.set(a, b), later()), yscrollcommand=lambda a, b: (vbar.set(a, b), later()))
+    canvas.configure(xscrollincrement=60, yscrollincrement=60)
+    vbar.pack(side='right', fill='y')
+    hbar.pack(side='bottom', fill='x')
+    canvas.pack(side='left', fill='both', expand=True)
     keys = []
     rects = []
     selection = [current, direction, frame]
+
+    cache = {}
+    shown = {'key': None, 'scale': None, 'job': None, 'area': None}
+    zoom = {'value': None}
+    pending = []
+
+    def sheet_of(key, spec):
+        if key not in cache:
+            with Image.open(spec['file']) as raw:
+                cache[key] = flatten(raw)
+        return cache[key]
+
+    def preload():
+        import threading
+
+        def work():
+            for name, item in list(p['profiles'].items()):
+                if name not in cache:
+                    try:
+                        with Image.open(item['file']) as raw:
+                            cache.setdefault(name, flatten(raw))
+                    except Exception:
+                        pass
+        threading.Thread(target=work, daemon=True).start()
+
+    def set_zoom(value):
+        zoom['value'] = value
+        display()
+
+    def zoom_by(direction):
+        set_zoom(next_zoom(shown['scale'] or 1.0, direction))
+
+    def wheel(event):
+        if event.state & 4:
+            zoom_by(1 if event.delta > 0 else -1)
+        elif event.state & 1:
+            canvas.xview_scroll(-1 if event.delta > 0 else 1, 'units')
+        else:
+            canvas.yview_scroll(-1 if event.delta > 0 else 1, 'units')
+        return 'break'
+
+    def draw_view():
+        shown['job'] = None
+        key, scale = shown['key'], shown['scale']
+        if key is None or key not in cache:
+            return
+        sheet = cache[key]
+        view_w = canvas.winfo_width() if canvas.winfo_width() > 50 else 500
+        view_h = canvas.winfo_height() if canvas.winfo_height() > 50 else 450
+        vx, vy = canvas.canvasx(0), canvas.canvasy(0)
+        if area_covers(shown['area'], vx, vy, view_w, view_h, sheet.width * scale, sheet.height * scale):
+            return
+        box = view_box(max(0, vx - view_w * 0.5), max(0, vy - view_h * 0.5), view_w * 2, view_h * 2, scale, sheet.width, sheet.height)
+        part = sheet.crop(box)
+        size = (max(1, round(part.width * scale)), max(1, round(part.height * scale)))
+        photo = ImageTk.PhotoImage(part.resize(size, Image.Resampling.NEAREST))
+        photos[:] = [photo]
+        canvas.delete('sheet')
+        canvas.create_image(round(box[0] * scale), round(box[1] * scale), anchor='nw', image=photo, tags='sheet')
+        canvas.tag_lower('sheet')
+        shown['area'] = (box[0] * scale, box[1] * scale, box[2] * scale, box[3] * scale)
+
+    def later(*_):
+        if shown['job'] is None:
+            shown['job'] = w.after_idle(draw_view)
 
     def display(*_):
         if not box.curselection():
             return
         key = keys[box.curselection()[0]]
         selection[0] = key
-        canvas.delete('all')
-        photos.clear()
-        rects.clear()
         if key == 'none':
+            canvas.delete('all')
+            photos.clear()
+            rects.clear()
+            shown.update(key=None, scale=None)
+            zoom_label.config(text='')
             return
         spec = p['profiles'][key]
-        sheet = Image.open(spec['file']).convert('RGBA')
+        if key not in cache:
+            canvas.delete('all')
+            canvas.create_text(20, 20, anchor='nw', text='Загрузка…', fill='#ffffff')
+            canvas.update_idletasks()
+            shown.update(key=None, scale=None)
+        sheet = sheet_of(key, spec)
         fw, fh = spec['frame_size']
         rows = spec['counts']
-        scale = min(1.8, 470 / max(1, sheet.width), 420 / max(1, sheet.height))
-        sw = max(1, round(sheet.width * scale))
-        sh = max(1, round(sheet.height * scale))
-        photo = ImageTk.PhotoImage(sheet.resize((sw, sh), Image.Resampling.NEAREST))
-        photos.append(photo)
-        canvas.create_image(0, 0, anchor='nw', image=photo)
+        room_w = canvas.winfo_width() if canvas.winfo_width() > 50 else 500
+        room_h = canvas.winfo_height() if canvas.winfo_height() > 50 else 450
+        if zoom['value'] is None:
+            scale = fit_scale(sheet.width, sheet.height, room_w - 4, room_h - 4)
+        else:
+            scale = zoom['value']
+        scale = round(max(0.05, scale), 3)
+        zoom_label.config(text=('Авто ' if zoom['value'] is None else '') + str(round(scale * 100)) + '%')
+        if shown['key'] != key or shown['scale'] != scale:
+            same = shown['key'] == key
+            fx, fy = canvas.xview()[0], canvas.yview()[0]
+            canvas.delete('all')
+            photos.clear()
+            canvas.configure(scrollregion=(0, 0, max(1, round(sheet.width * scale)), max(1, round(sheet.height * scale))))
+            shown.update(key=key, scale=scale, area=None)
+            canvas.xview_moveto(fx if same else 0)
+            canvas.yview_moveto(fy if same else 0)
+        else:
+            canvas.delete('frame')
+        rects.clear()
         diagonal = False
         for row, count in enumerate(rows):
             for col in range(count):
                 bounds = (col * fw * scale, row * fh * scale, (col + 1) * fw * scale, (row + 1) * fh * scale)
                 if row >= 4:
                     diagonal = True
-                    canvas.create_rectangle(*bounds, outline='#55606e', dash=(3, 3), width=1)
+                    canvas.create_rectangle(*bounds, outline='#55606e', dash=(3, 3), width=1, tags='frame')
                     continue
                 rects.append((bounds, row, col))
                 chosen = row == selection[1] and col == selection[2]
-                canvas.create_rectangle(*bounds, outline='#ffd35e' if chosen else '#7f96ae', width=3 if chosen else 1)
+                canvas.create_rectangle(*bounds, outline='#ffd35e' if chosen else '#7f96ae', width=3 if chosen else 1, tags='frame')
         note = ' (серые строки — диагонали героя, их выбирать не нужно)' if diagonal else ''
         caption.config(text=spec['name'] + ' — щёлкните нужный кадр' + note)
+        draw_view()
+
+    def resized(event):
+        if pending:
+            w.after_cancel(pending.pop())
+        pending.append(w.after(150, display))
 
     def refresh():
         keys.clear()
@@ -305,8 +415,9 @@ def choose(a, p, current='none', direction=0, frame=0, characters_only=False):
         display()
 
     def click(e):
+        cx, cy = canvas.canvasx(e.x), canvas.canvasy(e.y)
         for bounds, row, col in rects:
-            if bounds[0] <= e.x < bounds[2] and bounds[1] <= e.y < bounds[3]:
+            if bounds[0] <= cx < bounds[2] and bounds[1] <= cy < bounds[3]:
                 selection[1] = row if p['profiles'][selection[0]]['kind'] == 'character' else 0
                 selection[2] = col
                 display()
@@ -330,6 +441,9 @@ def choose(a, p, current='none', direction=0, frame=0, characters_only=False):
     ttk.Button(top, text='Отмена', command=w.destroy).pack(side='right', padx=8)
     box.bind('<<ListboxSelect>>', display)
     canvas.bind('<Button-1>', click)
-    refresh()
+    canvas.bind('<Configure>', resized)
+    canvas.bind('<MouseWheel>', wheel)
+    w.after(30, refresh)
+    w.after(300, preload)
     wait(a, w)
     return result[0]

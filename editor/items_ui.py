@@ -135,6 +135,7 @@ def show(a):
             box.insert('', 'end', iid=key, text='  ' + item.get('name', key), image=thumbs[key])
         if select in items:
             box.selection_set(select)
+        sync()
 
     def load(event=None):
         sel = box.selection()
@@ -214,19 +215,65 @@ def show(a):
         if not sel:
             return
         key = sel[0]
-        used = any(("'" + key + "'") in str(m['events']) for m in p['maps'].values())
-        if used and not messagebox.askyesno('Предмет', 'Предмет используется в событиях. Всё равно удалить? Команды с ним перестанут проходить проверку.', parent=w):
+        from editor.item_usage import find_usage, describe_usage
+        places = find_usage(p, key)
+        if places and not messagebox.askyesno('Предмет', describe_usage(items[key].get('name', key), places), icon='warning', default='no', parent=w):
             return
         del items[key]
         a.dirty = True
         state['key'] = None
         refresh()
 
-    buttons = footer
+    controls = {}
     for text, command in (('Применить', apply), ('Добавить предмет', add), ('Удалить', remove), ('Закрыть', w.destroy)):
-        ttk.Button(buttons, text=text, command=command).pack(side='left', padx=4)
+        controls[text] = ttk.Button(footer, text=text, command=command)
+        controls[text].pack(side='left', padx=4)
+    base_hint = hint.cget('text')
+    empty_note = ttk.Label(outer, text='Предметов пока нет.\nНажмите «Добавить предмет» внизу.', justify='center', anchor='center')
+
+    def lock(widget, off):
+        for child in widget.winfo_children():
+            if isinstance(child, tk.Text):
+                child.configure(state='disabled' if off else 'normal')
+            elif isinstance(child, ttk.Widget):
+                child.state(['disabled' if off else '!disabled'])
+            lock(child, off)
+
+    def sync():
+        empty = not items
+        if empty:
+            state['key'] = None
+            state['custom'] = None
+            for text_widget in (description, message):
+                text_widget.configure(state='normal')
+                text_widget.delete('1.0', 'end')
+            for var, value in ((name, ''), (icon, ''), (stack, '99'), (amount, '1')):
+                var.set(value)
+            kind.set('Обычный')
+            consume.set(True)
+            replace.set(False)
+            switch.set(label(p, ''))
+            variable.set(var_label(p, ''))
+            custom_label.configure(text='')
+        lock(form, empty)
+        for title in ('Применить', 'Удалить'):
+            controls[title].state(['disabled' if empty else '!disabled'])
+        if empty:
+            scroll.pack_forget()
+            empty_note.pack(side='left', fill='both', expand=True, padx=(12, 0))
+        else:
+            empty_note.pack_forget()
+            if not scroll.winfo_manager():
+                scroll.pack(side='left', fill='both', expand=True, padx=(12, 0))
     refresh()
     if items:
         box.selection_set(next(iter(items)))
         load()
+    w.update_idletasks()
+    need = left.winfo_reqwidth() + form.winfo_reqwidth() + 90
+    limit = max(600, w.winfo_screenwidth() - 40)
+    width = min(need, limit)
+    if w.winfo_width() < width:
+        w.geometry('%dx%d' % (width, max(w.winfo_height(), 720)))
+    w.minsize(min(width, limit), 480)
     wait(a, w)

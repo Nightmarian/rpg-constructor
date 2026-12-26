@@ -1,6 +1,6 @@
 import os
 import sys
-APP_VERSION = '1.6.0'
+APP_VERSION = '1.7.0'
 
 if sys.stdout is None:
     sys.stdout = open(os.devnull, 'w')

@@ -33,9 +33,13 @@ class ThemeManager:
         self.apply()
 
     def mapped(self, event):
-        if isinstance(event.widget, tk.Toplevel) and not getattr(event.widget, 'no_theme', False):
-            window = event.widget
-            self.root.after_idle(lambda: (self.apply_window(window), self.titlebar(window)) if window.winfo_exists() else None)
+        widget = event.widget
+        if getattr(widget, 'no_theme', False):
+            return
+        if isinstance(widget, tk.Toplevel):
+            self.root.after_idle(lambda: (self.apply_window(widget), self.titlebar(widget)) if widget.winfo_exists() else None)
+        elif isinstance(widget, (tk.Text, tk.Listbox, tk.Entry, tk.Spinbox)) and hasattr(self, 'colors'):
+            self.apply_window(widget)
 
     def change(self):
         try:

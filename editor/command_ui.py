@@ -13,7 +13,49 @@ MAX_CHOICES = 10
 FIT_NAMES = {'auto': 'Авто (по пропорциям экрана)', 'fit': 'Вписать целиком', 'cover': 'Заполнить экран (края обрежутся)', 'stretch': 'Растянуть на весь экран'}
 POS_NAMES = {'bottom': 'Снизу', 'center': 'По центру', 'top': 'Сверху'}
 SIDE_NAMES = {'left': 'Слева', 'right': 'Справа'}
-TYPES = {'Общий переключатель': 'switch', 'Локальный переключатель': 'self_switch', 'Переменная (число)': 'variable', 'Дать предмет': 'give_item', 'Забрать предмет': 'take_item', 'Показать текст': 'text', 'Выбор (варианты ответа)': 'choice', 'Если / Иначе': 'if', 'Блок «Одновременно»': 'parallel', 'Перейти на локацию': 'transfer', 'Ожидание': 'wait', 'Проиграть звук': 'sound', 'Показать картинку': 'show_image', 'Показать видео': 'show_video', 'Скрыть картинку': 'hide_image', 'Скрыть героя': 'hide_hero', 'Показать героя': 'show_hero', 'Затемнить экран': 'fade_out', 'Осветлить экран / вспышка': 'fade_in', 'Сохранить игру': 'save_game', 'Одновременно (И)': 'and', 'Интерактивная картинка': 'interactive', 'Комментарий': 'comment', 'Разделитель': 'separator'}
+PRESET_LABELS = {'': 'Как у спрайта', 'gray': 'Чёрно-белый', 'sepia': 'Сепия', 'dark': 'Тёмный', 'red': 'Красноватый (гнев)', 'blue': 'Синеватый (холод)', 'ghost': 'Полупрозрачный (призрак)'}
+POSE_MAIN = '(основной спрайт)'
+ALL_PORTRAITS = 'Все портреты'
+NO_SPEAKER = 'Никто (без подсветки)'
+LEGACY_TYPES = ('show_portrait', 'hide_portrait')
+WINDOW_FIELDS = (('opacity', 'Прозрачность фона, %', 0, 100), ('height', 'Высота окна', 60, 400), ('margin', 'Отступ от краёв (ширина окна)', 0, 120))
+CAST_MODES = {'keep': 'Не менять (оставить как было)', 'set': 'Задать состав', 'clear': 'Убрать всех'}
+from engine.portraits import DIM_DEFAULT, resolve as resolve_portrait
+
+
+def cast_var_rows(p, members):
+    chars = p.get('portraits', {})
+    rows = []
+    for m in members:
+        char = chars.get(m.get('char'))
+        if char is None:
+            continue
+        pose = next((s['name'] for s in char['poses'] if s['id'] == m.get('pose')), POSE_MAIN)
+        rows.append(dict(char=tk.StringVar(value=char['name']), pose=tk.StringVar(value=pose), preset=tk.StringVar(value=PRESET_LABELS.get(m.get('preset') or '', PRESET_LABELS['']))))
+    return rows
+
+
+def cast_members(p, rows):
+    chars = p.get('portraits', {})
+    result = []
+    seen = set()
+    for r in rows:
+        cid = next((k for k, ch in chars.items() if ch['name'] == r['char'].get()), None)
+        if cid is None:
+            raise ValueError('Выберите персонажа в каждой строке состава или удалите пустую строку')
+        if cid in seen:
+            raise ValueError('Персонаж «' + chars[cid]['name'] + '» указан в составе дважды')
+        seen.add(cid)
+        member = dict(char=cid)
+        pose = next((s['id'] for s in chars[cid]['poses'] if s['name'] == r['pose'].get()), None)
+        if pose:
+            member['pose'] = pose
+        preset = next((k for k, label in PRESET_LABELS.items() if label == r['preset'].get()), '')
+        if preset:
+            member['preset'] = preset
+        result.append(member)
+    return result
+TYPES = {'Общий переключатель': 'switch', 'Локальный переключатель': 'self_switch', 'Переменная (число)': 'variable', 'Дать предмет': 'give_item', 'Забрать предмет': 'take_item', 'Показать текст': 'text', 'Выбор (варианты ответа)': 'choice', 'Если / Иначе': 'if', 'Блок «Одновременно»': 'parallel', 'Перейти на локацию': 'transfer', 'Ожидание': 'wait', 'Проиграть звук': 'sound', 'Показать картинку': 'show_image', 'Показать видео': 'show_video', 'Скрыть картинку': 'hide_image', 'Скрыть героя': 'hide_hero', 'Показать героя': 'show_hero', 'Затемнить экран': 'fade_out', 'Осветлить экран / вспышка': 'fade_in', 'Сохранить игру': 'save_game', 'Одновременно (И)': 'and', 'Интерактивная картинка': 'interactive', 'Показать портрет': 'show_portrait', 'Убрать портрет': 'hide_portrait', 'Комментарий': 'comment', 'Разделитель': 'separator'}
 
 def edit(a, p, old=None):
     c = copy.deepcopy(old) if old else dict(type=next(iter(TYPES.values())))
@@ -24,7 +66,7 @@ def edit(a, p, old=None):
     footer = ttk.Frame(w, padding=8)
     footer.pack(side='bottom', fill='x')
     kind = tk.StringVar(value=next((k for k, v in TYPES.items() if v == c['type'])))
-    combo = ttk.Combobox(w, textvariable=kind, values=list(TYPES), state='readonly', width=40)
+    combo = ttk.Combobox(w, textvariable=kind, values=[k for k, v in TYPES.items() if v not in LEGACY_TYPES or v == c['type']], state='readonly', width=40)
     combo.pack(padx=10, pady=8)
     scroll = ScrollPanel(w)
     scroll.pack(side='left', fill='both', expand=True)
@@ -49,6 +91,7 @@ def edit(a, p, old=None):
     traced = set()
     values = {}
     extra = [None]
+    cast_state = dict(mode='keep' if c.get('cast') is None else ('set' if c['cast'] else 'clear'), rows=cast_var_rows(p, c.get('cast') or []))
     rows = [dict(var=tk.StringVar(value=o.get('label', '')), commands=copy.deepcopy(o.get('commands', []))) for o in c.get('options', [])]
     if not rows:
         rows = [dict(var=tk.StringVar(value='Да'), commands=[]), dict(var=tk.StringVar(value='Нет'), commands=[])]
@@ -67,18 +110,31 @@ def edit(a, p, old=None):
         faces = p.get('faces', {})
         ref = c.get('face') or {}
         current = faces.get(ref.get('id'))
-        field(row, 'face_id', 'Аватарка', current['name'] if current else 'Нет', ['Нет'] + [f['name'] for f in faces.values()])
+        face_widget = field(row, 'face_id', 'Аватарка', current['name'] if current else 'Нет', ['Нет'] + [f['name'] for f in faces.values()])
         names = [e['name'] for e in current['emotions']] if current else []
         chosen = next((e['name'] for e in (current or {}).get('emotions', []) if e['id'] == ref.get('emotion')), names[0] if names else '')
         emotion_widget = field(row + 1, 'face_emotion', 'Эмоция', chosen, names)
         ttk.Label(body, text='Аватарки и эмоции создаются в меню Ресурсы → Аватарки и эмоции…').grid(row=row + 2, column=0, columnspan=3, sticky='w')
 
         def update(*_):
-            face = next((f for f in faces.values() if f['name'] == values['face_id'].get()), None)
+            face = next((f for f in p.get('faces', {}).values() if f['name'] == values['face_id'].get()), None)
             listing = [e['name'] for e in face['emotions']] if face else []
             emotion_widget['values'] = listing
             values['face_emotion'].set(listing[0] if listing else '')
         values['face_id'].trace_add('write', update)
+
+        def edit_faces():
+            from editor.faces_ui import show as show_faces
+            before = next((k for k, f in p.get('faces', {}).items() if f['name'] == values['face_id'].get()), None)
+            keep = values['face_emotion'].get()
+            show_faces(a)
+            fresh = p.get('faces', {})
+            face_widget['values'] = ['Нет'] + [f['name'] for f in fresh.values()]
+            values['face_id'].set(fresh[before]['name'] if before in fresh else 'Нет')
+            update()
+            if keep in list(emotion_widget['values']):
+                values['face_emotion'].set(keep)
+        ttk.Button(body, text='Редактировать…', command=edit_faces).grid(row=row, column=2, padx=4)
 
     def read_face():
         faces = p.get('faces', {})
@@ -194,12 +250,21 @@ def edit(a, p, old=None):
             kind_now = TYPES[kind.get()]
             if kind_now not in ('text', 'choice') or extra[0] is None:
                 return
-            style = read_style()
+            style = dict(read_style() or {})
+            try:
+                style.update(read_window())
+            except ValueError:
+                pass
             face = read_face()
             listing = make_pages(a.root, p, values['name'].get(), extra[0].get('1.0', 'end-1c'), style or None, face)
             image = Image.new('RGB', (480, 270), (52, 70, 92))
             if listing:
                 choice = dict(labels=[r['var'].get() or '...' for r in rows], index=0) if kind_now == 'choice' else None
+                if kind_now == 'text':
+                    cast, speaker = preview_cast()
+                    if cast:
+                        for pic, left, top, _pw, _ph in a.scene.portrait_ops(cast, speaker, image.size, p.get('portrait_dim') or DIM_DEFAULT):
+                            image.paste(pic, (left, top), pic)
                 a.scene.dialogue(image, p, listing[0], choice)
             photo = ImageTk.PhotoImage(image)
             preview_label.configure(image=photo)
@@ -211,9 +276,159 @@ def edit(a, p, old=None):
         w.update_idletasks()
         side = preview_frame.winfo_reqwidth() if t in ('text', 'choice') else 0
         width = min(max(520, body.winfo_reqwidth() + side + 50), max(400, w.winfo_screenwidth() - 100))
-        height = min(max(260, body.winfo_reqheight() + combo.winfo_reqheight() + footer.winfo_reqheight() + 75), max(260, w.winfo_screenheight() - 160))
+        height = min(max(260, max(body.winfo_reqheight(), preview_frame.winfo_reqheight() if t in ('text', 'choice') else 0) + combo.winfo_reqheight() + footer.winfo_reqheight() + 75), max(260, w.winfo_screenheight() - 160))
         w.minsize(min(520, width), min(260, height))
         w.geometry(f'{width}x{height}')
+
+    def preview_cast():
+        if cast_state['mode'] != 'set':
+            return [], None
+        try:
+            members = cast_members(p, cast_state['rows'])
+        except ValueError:
+            return [], None
+        items = []
+        for m in members:
+            src = resolve_portrait(p, dict(id=m['char'], pose=m.get('pose')), m.get('preset'))
+            if src is not None:
+                items.append(dict(char=m['char'], src=src))
+        speaker = next((k for k, ch in p.get('portraits', {}).items() if 'speaker' in values and ch['name'] == values['speaker'].get()), None)
+        return items, speaker
+
+    cast_ui = dict(box=None)
+
+    def read_window():
+        result = {}
+        for key, label, low, high in WINDOW_FIELDS:
+            var = values.get('st_' + key)
+            raw = var.get().strip() if var is not None else ''
+            if not raw:
+                continue
+            try:
+                number = int(raw)
+            except ValueError:
+                raise ValueError(label + ': нужно целое число')
+            if not low <= number <= high:
+                raise ValueError(label + ': от ' + str(low) + ' до ' + str(high))
+            result[key] = number
+        return result
+
+    def open_library():
+        from editor.portraits_ui import show as show_library
+        from editor.modal import wait
+        wait(a, show_library(a))
+        side_blocks(True)
+
+    def side_blocks(trace=False):
+        chars = p.get('portraits', {})
+        names = [ch['name'] for ch in chars.values()]
+        kept = {k: values[k].get() for k in ('speaker', 'st_opacity', 'st_height', 'st_margin') if k in values}
+        if cast_ui['box'] is not None:
+            cast_ui['box'].destroy()
+        cast_state['rows'] = [r for r in cast_state['rows'] if r['char'].get() in names]
+        box = ttk.Frame(preview_frame)
+        cast_ui['box'] = box
+        box.pack(anchor='w', fill='x', pady=(10, 0))
+        fresh = []
+        window = ttk.LabelFrame(box, text='Окно этой реплики (пусто — как в проекте)', padding=6)
+        window.pack(fill='x')
+        override = c.get('style') or {}
+        for i, (key, label, low, high) in enumerate(WINDOW_FIELDS):
+            ttk.Label(window, text=label + ' (' + str(low) + '–' + str(high) + ')').grid(row=i, column=0, sticky='w', pady=2)
+            var = tk.StringVar(value=kept.get('st_' + key, str(override.get(key, ''))))
+            values['st_' + key] = var
+            fresh.append(var)
+            ttk.Entry(window, textvariable=var, width=7).grid(row=i, column=1, padx=6, pady=2)
+        cast = ttk.LabelFrame(box, text='Кто на сцене (крупные спрайты)', padding=6)
+        cast.pack(fill='x', pady=(8, 0))
+        if not chars:
+            ttk.Label(cast, text='Персонажей пока нет.').pack(anchor='w')
+            ttk.Button(cast, text='Крупные спрайты…', command=open_library).pack(anchor='w', pady=4)
+        else:
+            mode_var = tk.StringVar(value=CAST_MODES[cast_state['mode']])
+            values['cast_mode'] = mode_var
+            fresh.append(mode_var)
+            ttk.Combobox(cast, textvariable=mode_var, values=list(CAST_MODES.values()), state='readonly', width=30).grid(row=0, column=0, columnspan=2, sticky='w')
+            holder = ttk.Frame(cast)
+            holder.grid(row=1, column=0, columnspan=2, sticky='w', pady=4)
+            buttons = ttk.Frame(cast)
+            buttons.grid(row=2, column=0, columnspan=2, sticky='w')
+            library_button = ttk.Button(buttons, text='Крупные спрайты…', command=open_library)
+            library_button.pack(side='left')
+            adder = ttk.Button(buttons, text='Добавить участника')
+            adder.pack(side='left', padx=(0, 6), before=library_button)
+            ttk.Label(cast, text='Говорит').grid(row=3, column=0, sticky='w', pady=(6, 0))
+            chosen = kept.get('speaker')
+            if chosen not in names + [NO_SPEAKER]:
+                chosen = next((ch['name'] for k, ch in chars.items() if k == c.get('speaker')), NO_SPEAKER)
+            speaker_var = tk.StringVar(value=chosen)
+            values['speaker'] = speaker_var
+            fresh.append(speaker_var)
+            ttk.Combobox(cast, textvariable=speaker_var, values=[NO_SPEAKER] + names, state='readonly', width=24).grid(row=3, column=1, sticky='w', pady=(6, 0))
+
+            def poses_of(name):
+                ch = next((x for x in chars.values() if x['name'] == name), None)
+                return [POSE_MAIN] + ([s['name'] for s in ch['poses']] if ch else [])
+
+            def changed_row(r, pose_box):
+                pose_box.configure(values=poses_of(r['char'].get()))
+                r['pose'].set(POSE_MAIN)
+                refresh_preview()
+
+            def remove(i):
+                del cast_state['rows'][i]
+                draw()
+                refresh_preview()
+
+            def draw():
+                for child in holder.winfo_children():
+                    child.destroy()
+                for i, r in enumerate(cast_state['rows']):
+                    char_box = ttk.Combobox(holder, textvariable=r['char'], values=names, state='readonly', width=14)
+                    char_box.grid(row=i, column=0, padx=2, pady=2)
+                    pose_box = ttk.Combobox(holder, textvariable=r['pose'], values=poses_of(r['char'].get()), state='readonly', width=16)
+                    pose_box.grid(row=i, column=1, padx=2, pady=2)
+                    preset_box = ttk.Combobox(holder, textvariable=r['preset'], values=list(PRESET_LABELS.values()), state='readonly', width=18)
+                    preset_box.grid(row=i, column=2, padx=2, pady=2)
+                    ttk.Button(holder, text='✕', width=3, command=lambda i=i: remove(i)).grid(row=i, column=3, padx=2)
+                    char_box.bind('<<ComboboxSelected>>', lambda e, r=r, box=pose_box: changed_row(r, box))
+                    pose_box.bind('<<ComboboxSelected>>', lambda e: refresh_preview())
+                    preset_box.bind('<<ComboboxSelected>>', lambda e: refresh_preview())
+                if cast_state['mode'] == 'set':
+                    holder.grid()
+                else:
+                    holder.grid_remove()
+
+            def new_row():
+                taken = {r['char'].get() for r in cast_state['rows']}
+                free = next((n for n in names if n not in taken), names[0])
+                cast_state['rows'].append(dict(char=tk.StringVar(value=free), pose=tk.StringVar(value=POSE_MAIN), preset=tk.StringVar(value=PRESET_LABELS[''])))
+
+            def add_member():
+                before = len(cast_state['rows'])
+                if cast_state['mode'] != 'set':
+                    mode_var.set(CAST_MODES['set'])
+                if len(cast_state['rows']) == before:
+                    new_row()
+                    draw()
+                    resize_for('text')
+                    refresh_preview()
+
+            def mode_changed(*_):
+                cast_state['mode'] = next(k for k, label in CAST_MODES.items() if label == mode_var.get())
+                if cast_state['mode'] == 'set' and not cast_state['rows']:
+                    new_row()
+                draw()
+                resize_for('text')
+                refresh_preview()
+            adder.configure(command=add_member)
+            mode_var.trace_add('write', mode_changed)
+            draw()
+        if trace:
+            for var in fresh:
+                var.trace_add('write', refresh_preview)
+            resize_for('text')
+            refresh_preview()
 
     scene_state = dict(layers=copy.deepcopy(c.get('layers', [])))
 
@@ -233,6 +448,9 @@ def edit(a, p, old=None):
         for child in body.winfo_children():
             child.destroy()
         values.clear()
+        if cast_ui['box'] is not None:
+            cast_ui['box'].destroy()
+            cast_ui['box'] = None
         extra[0] = None
         scroll.canvas.yview_moveto(0)
         t = TYPES[kind.get()]
@@ -247,8 +465,33 @@ def edit(a, p, old=None):
             if t == 'text':
                 face_fields(2)
                 style_fields(5)
+                side_blocks()
             else:
                 ttk.Label(body, text='Заметка для автора: в игре не показывается и ничего не делает. Нужна, чтобы подписать кусок события (например, «Здесь начинается квест»).', wraplength=520, justify='left').grid(row=2, column=0, columnspan=3, sticky='w', pady=6)
+        elif t == 'show_portrait':
+            chars = p.get('portraits', {})
+            names = [ch['name'] for ch in chars.values()]
+            ref = c.get('portrait') or {}
+            current = chars.get(ref.get('id'))
+            first = current['name'] if current else (names[0] if names else '')
+
+            def pose_names(name):
+                ch = next((x for x in chars.values() if x['name'] == name), None)
+                return [POSE_MAIN] + ([s['name'] for s in ch['poses']] if ch else [])
+            field(0, 'pchar', 'Персонаж', first, names)
+            chosen = next((s['name'] for s in (current or {}).get('poses', []) if s['id'] == ref.get('pose')), POSE_MAIN)
+            pose_widget = field(1, 'ppose', 'Спрайт', chosen, pose_names(first))
+            field(2, 'ppreset', 'Фильтр на время показа', PRESET_LABELS.get(c.get('preset') or '', PRESET_LABELS['']), list(PRESET_LABELS.values()))
+            ttk.Label(body, text='Персонажи и спрайты создаются в меню Ресурсы → Крупные спрайты…  Повторная команда для того же персонажа меняет его спрайт. Если спрайт не выбран, показывается основной.', wraplength=520, justify='left').grid(row=3, column=0, columnspan=3, sticky='w', pady=6)
+
+            def update_poses(*_):
+                pose_widget['values'] = pose_names(values['pchar'].get())
+                values['ppose'].set(POSE_MAIN)
+            values['pchar'].trace_add('write', update_poses)
+        elif t == 'hide_portrait':
+            chars = p.get('portraits', {})
+            current = chars.get(c.get('char'))
+            field(0, 'pchar', 'Кого убрать', current['name'] if current else ALL_PORTRAITS, [ALL_PORTRAITS] + [ch['name'] for ch in chars.values()])
         elif t == 'choice':
             field(0, 'name', 'Имя', c.get('name', ''))
             ttk.Label(body, text='Вопрос или реплика').grid(row=1, column=0, sticky='nw', pady=6, padx=(0, 8))
@@ -362,7 +605,18 @@ def edit(a, p, old=None):
                     face = read_face()
                     if face:
                         n['face'] = face
-                    style = read_style()
+                    speaker = next((k for k, ch in p.get('portraits', {}).items() if ch['name'] == values['speaker'].get()), None)
+                    if speaker:
+                        n['speaker'] = speaker
+                    if cast_state['mode'] == 'set':
+                        members = cast_members(p, cast_state['rows'])
+                        if not members:
+                            raise ValueError('Добавьте хотя бы одного участника или выберите «Убрать всех»')
+                        n['cast'] = members
+                    elif cast_state['mode'] == 'clear':
+                        n['cast'] = []
+                    style = dict(read_style() or {})
+                    style.update(read_window())
                     if style:
                         n['style'] = style
             elif t == 'choice':
@@ -382,6 +636,22 @@ def edit(a, p, old=None):
                 style = read_style()
                 if style:
                     n['style'] = style
+            elif t == 'show_portrait':
+                chars = p.get('portraits', {})
+                cid = next((k for k, ch in chars.items() if ch['name'] == values['pchar'].get()), None)
+                if cid is None:
+                    raise ValueError('Сначала создайте персонажа: Ресурсы → Крупные спрайты…')
+                ref = dict(id=cid)
+                pose = next((s['id'] for s in chars[cid]['poses'] if s['name'] == values['ppose'].get()), None)
+                if pose:
+                    ref['pose'] = pose
+                n['portrait'] = ref
+                preset = next((k for k, label in PRESET_LABELS.items() if label == values['ppreset'].get()), '')
+                if preset:
+                    n['preset'] = preset
+            elif t == 'hide_portrait':
+                chars = p.get('portraits', {})
+                n['char'] = next((k for k, ch in chars.items() if ch['name'] == values['pchar'].get()), 'all')
             elif t == 'separator':
                 pass
             elif t in ('switch', 'self_switch'):

@@ -58,7 +58,19 @@ def describe(c, p):
         return key + ' — ' + p.get('items', {}).get(key, {}).get('name', key)
     kind = c['type']
     if kind == 'text':
-        return 'Показать текст: ' + c.get('name', '') + ' — ' + c.get('text', '')
+        suffix = ''
+        if c.get('cast') is not None:
+            chars = p.get('portraits', {})
+            names = [chars.get(m.get('char'), {}).get('name', '?') for m in c['cast']]
+            suffix = '   [на сцене: ' + (', '.join(names) if names else 'никого') + ']'
+        return 'Показать текст: ' + c.get('name', '') + ' — ' + c.get('text', '') + suffix
+    if kind == 'show_portrait':
+        ref = c.get('portrait') or {}
+        char = p.get('portraits', {}).get(ref.get('id'), {})
+        pose = next((s['name'] for s in char.get('poses', []) if s['id'] == ref.get('pose')), 'основной')
+        return 'Показать портрет: ' + char.get('name', '?') + ' / ' + pose + (' [фильтр: ' + c['preset'] + ']' if c.get('preset') else '')
+    if kind == 'hide_portrait':
+        return 'Убрать портрет: ' + ('все' if c.get('char') == 'all' else p.get('portraits', {}).get(c.get('char'), {}).get('name', '?'))
     if kind == 'comment':
         return 'Комментарий: ' + c.get('text', '')
     if kind == 'separator':

@@ -87,4 +87,6 @@ def empty_project(template, key, map_data):
     p['switches'] = {}
     if 'faces' in p:
         p['faces'] = {}
+    if 'portraits' in p:
+        p['portraits'] = {}
     return p

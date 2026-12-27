@@ -4,7 +4,7 @@ DEFAULTS = dict(position='bottom', height=156, margin=24, text_color='#f0f3fa', 
 POSITIONS = ('bottom', 'center', 'top')
 SIDES = ('left', 'right')
 LIMITS = dict(height=(60, 400), margin=(0, 120), border_width=(0, 12), radius=(0, 60), opacity=(0, 100), speed=(0, 200), face_size=(32, 400))
-OVERRIDES = ('position', 'text_color', 'name_color', 'speed', 'face_side')
+OVERRIDES = ('position', 'text_color', 'name_color', 'speed', 'face_side', 'opacity', 'height', 'margin')
 COLOR = re.compile('^#[0-9a-fA-F]{6}$')
 
 def resolve(project, override=None):

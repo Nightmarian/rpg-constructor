@@ -9,6 +9,10 @@ def open_faces(a):
     from editor.faces_ui import show
     show(a)
 
+def open_portraits(a):
+    from editor.portraits_ui import show
+    show(a)
+
 def open_items(a):
     from editor.items_ui import show
     show(a)
@@ -65,6 +69,7 @@ def build(a):
         if text == 'Ресурсы':
             sub.add_command(label='Управление графикой и героем…', command=lambda: open_profiles(a))
             sub.add_command(label='Аватарки и эмоции…', command=lambda: open_faces(a))
+            sub.add_command(label='Крупные спрайты…', command=lambda: open_portraits(a))
             sub.add_command(label='Предметы…', command=lambda: open_items(a))
     bar = ttk.Frame(a.window, padding=5)
     bar.pack(fill='x')

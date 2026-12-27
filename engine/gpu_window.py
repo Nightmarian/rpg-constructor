@@ -469,7 +469,7 @@ class GpuGame:
         drawn = False
         for op in plan['ops']:
             kind = op[0]
-            if not drawn and kind in ('fade', 'flash', 'pictures', 'dialogue'):
+            if not drawn and kind in ('fade', 'flash', 'pictures', 'portraits', 'dialogue'):
                 drawn = True
                 self.draw_scene()
             if kind == 'base':
@@ -502,6 +502,9 @@ class GpuGame:
                 self.shade((255, 255, 255), op[1])
             elif kind == 'pictures':
                 self.pictures(op[1])
+            elif kind == 'portraits':
+                for pic, left, top, pw, ph in op[1]:
+                    self.sprite(pic, left, top, pw, ph, 1.0)
             elif kind == 'dialogue':
                 pending.append(op)
         if not drawn:

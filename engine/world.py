@@ -12,6 +12,7 @@ from engine.text import pages
 from engine.zones import object_zones
 from engine.areas import is_area, covers, rect, offset, has_grow, contains_point
 from engine.passage import reach_blocked
+from engine.portraits import resolve as resolve_portrait
 from project.schema import active_page, condition_ok
 
 AREA_REACH = 1.15
@@ -45,6 +46,8 @@ class World:
         self.touching = set()
         self.images = []
         self.dialogue_images = []
+        self.portraits = []
+        self.speaker = None
         self.pending_hide = False
         self.hero_hidden = False
         self.hero_alpha = 1.0
@@ -179,10 +182,21 @@ class World:
         self._announce_music(True)
 
     def snapshot(self, t):
-        return dict(t=t, map_id=self.map_id, player=self.player.state(), hero_hidden=self.hero_hidden, hero_alpha=self.hero_alpha, flags=copy.deepcopy(self.flags), self_flags=copy.deepcopy(self.self_flags), dialogue=copy.deepcopy(self.dialogue), choice=self.choice_view(), typed=self.typed_chars(), actors=self.npcs.snapshot(), fade=self.transition.alpha, flash=self.transition.flash_alpha, images=copy.deepcopy(self.images))
+        return dict(t=t, map_id=self.map_id, player=self.player.state(), hero_hidden=self.hero_hidden, hero_alpha=self.hero_alpha, flags=copy.deepcopy(self.flags), self_flags=copy.deepcopy(self.self_flags), dialogue=copy.deepcopy(self.dialogue), choice=self.choice_view(), typed=self.typed_chars(), actors=self.npcs.snapshot(), fade=self.transition.alpha, flash=self.transition.flash_alpha, images=copy.deepcopy(self.images), portraits=copy.deepcopy(self.portrait_state()))
+
+    def set_cast(self, members):
+        result = []
+        for m in members:
+            src = resolve_portrait(self.project, dict(id=m.get('char'), pose=m.get('pose')), m.get('preset'))
+            if src is not None:
+                result.append(dict(char=m['char'], src=src))
+        self.portraits = result
+
+    def portrait_state(self):
+        return dict(items=self.portraits, speaker=self.speaker)
 
     def view_state(self):
-        return dict(map_id=self.map_id, player=self.player.state(), hero_hidden=self.hero_hidden, hero_alpha=self.hero_alpha, flags=self.flags, self_flags=self.self_flags, dialogue=self.dialogue, choice=self.choice_view(), typed=self.typed_chars(), actors=self.npcs.snapshot(), fade=self.transition.alpha, flash=self.transition.flash_alpha, images=self.images)
+        return dict(map_id=self.map_id, player=self.player.state(), hero_hidden=self.hero_hidden, hero_alpha=self.hero_alpha, flags=self.flags, self_flags=self.self_flags, dialogue=self.dialogue, choice=self.choice_view(), typed=self.typed_chars(), actors=self.npcs.snapshot(), fade=self.transition.alpha, flash=self.transition.flash_alpha, images=self.images, portraits=self.portrait_state())
 
     def _announce_music(self, reset=False):
         try:
@@ -367,10 +381,28 @@ class World:
                 c = self.pending.pop(0)
             kind = c['type']
             if kind == 'text':
+                self.speaker = c.get('speaker')
+                if c.get('cast') is not None:
+                    self.set_cast(c['cast'])
                 self.dialogue = pages(self.root, self.project, self.fill_vars(c.get('name', '')), self.fill_vars(c.get('text', '')), c.get('style'), c.get('face'))
                 self.page_started = time.monotonic()
             elif kind == 'choice':
+                self.speaker = None
                 self.begin_choice(c)
+            elif kind == 'show_portrait':
+                src = resolve_portrait(self.project, c.get('portrait'), c.get('preset'))
+                if src is not None:
+                    item = dict(char=c['portrait']['id'], src=src)
+                    index = next((i for i, o in enumerate(self.portraits) if o['char'] == item['char']), None)
+                    if index is None:
+                        self.portraits.append(item)
+                    else:
+                        self.portraits[index] = item
+            elif kind == 'hide_portrait':
+                if c.get('char') == 'all':
+                    self.portraits = []
+                else:
+                    self.portraits = [o for o in self.portraits if o['char'] != c.get('char')]
             elif kind in ('switch', 'self_switch'):
                 states = self.flags if kind == 'switch' else self.self_flags
                 key = c['flag'] if kind == 'switch' else self.event_key + ':' + c['flag']
@@ -663,7 +695,16 @@ class World:
                 return
             self.start(event)
 
+    def clear_idle_cast(self):
+        if not self.portraits or self.pending or self.dialogue or self.choice is not None or self.wait_until or self.transition.active:
+            return False
+        if self._busy():
+            return False
+        self.portraits = []
+        return True
+
     def update(self, keys, dt, size, collisions):
+        self.clear_idle_cast()
         if self._update_hero_fade(dt) and not self.transition.active and (not self.wait_until) and (not self.dialogue):
             self.advance()
         if self.wait_until:

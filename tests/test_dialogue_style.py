@@ -63,7 +63,7 @@ class Style(unittest.TestCase):
         self.p['dialogue_style'] = {'height': 200, 'opacity': 80}
         self.ev['pages'] = [page('Т', 'none', 0, [dict(type='text', name='Н', text='x', style={'position': 'top'})])]
         validate(self.p)
-        self.ev['pages'][0]['commands'][0]['style'] = {'height': 100}
+        self.ev['pages'][0]['commands'][0]['style'] = {'box_color': '#000000'}
         with self.assertRaises(ValueError):
             validate(self.p)
 

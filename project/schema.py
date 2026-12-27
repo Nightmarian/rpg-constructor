@@ -51,6 +51,9 @@ def validate(p):
         check_style(p['dialogue_style'])
     if 'faces' in p:
         check_faces(p['faces'])
+    if 'portraits' in p or 'portrait_dim' in p:
+        from engine.portraits import check as check_portraits
+        check_portraits(p.get('portraits', {}), p.get('portrait_dim'))
     if 'menu' in p:
         from project.menu_config import check as check_menu
         check_menu(p['menu'])
@@ -122,10 +125,32 @@ def validate(p):
                     raise ValueError('Only one text or choice is allowed in a parallel block')
                 commands(inner, depth + 1)
             elif kind == 'text':
+                if c.get('speaker') is not None and c['speaker'] not in (p.get('portraits') or {}):
+                    raise ValueError('Invalid speaker')
+                cast = c.get('cast')
+                if cast is not None:
+                    from engine.portraits import PRESETS
+                    if type(cast) is not list or len(cast) > 8:
+                        raise ValueError('Invalid cast')
+                    seen = set()
+                    for m in cast:
+                        if type(m) is not dict or type(m.get('char')) is not str or m['char'] not in (p.get('portraits') or {}) or m['char'] in seen:
+                            raise ValueError('Invalid cast member')
+                        seen.add(m['char'])
+                        if m.get('preset') is not None and m['preset'] not in PRESETS:
+                            raise ValueError('Invalid cast preset')
                 if 'style' in c:
                     check_style(c['style'], True)
                 if c.get('face') is not None:
                     check_ref(p, c['face'])
+            elif kind == 'show_portrait':
+                from engine.portraits import check_ref as check_portrait_ref, PRESETS
+                check_portrait_ref(p, c.get('portrait'))
+                if c.get('preset') is not None and c['preset'] not in PRESETS:
+                    raise ValueError('Invalid portrait preset')
+            elif kind == 'hide_portrait':
+                if c.get('char') != 'all' and c.get('char') not in (p.get('portraits') or {}):
+                    raise ValueError('Invalid portrait character')
             elif kind == 'switch':
                 if c['flag'] not in p['switches'] or c['operation'] not in ('on', 'off', 'toggle'):
                     raise ValueError('Invalid switch command')

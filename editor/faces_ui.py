@@ -6,6 +6,7 @@ from tkinter import ttk, filedialog, simpledialog, messagebox
 from PIL import Image, ImageTk
 from engine.faces import check, cell, uses
 from editor.modal import wait
+from editor.scroll_panel import fit_dialog
 
 def import_file(a, source):
     src = Path(source)
@@ -30,29 +31,36 @@ def unique(base, taken):
         n += 1
     return name
 
+PREVIEW = 360
+
+
 def show(a):
     p = a.project
     faces = p.setdefault('faces', {})
     w = tk.Toplevel(a.window)
     w.title('Аватарки и эмоции')
-    w.geometry('940x540')
+    fit_dialog(w, 940, 720)
     state = dict(photo=None)
+    state['blank'] = ImageTk.PhotoImage(Image.new('RGBA', (PREVIEW, PREVIEW), (60, 70, 90, 255)))
     face_ids = []
     emo_ids = []
-    left = ttk.Frame(w, padding=8)
-    left.pack(side='left', fill='y')
-    mid = ttk.Frame(w, padding=8)
-    mid.pack(side='left', fill='both', expand=True)
-    right = ttk.Frame(w, padding=8)
-    right.pack(side='left', fill='y')
+    outer = ttk.Frame(w, padding=24)
+    outer.pack(fill='both', expand=True)
+    left = ttk.Frame(outer)
+    left.pack(side='left', fill='y', padx=(0, 20))
+    mid = ttk.Frame(outer)
+    mid.pack(side='left', fill='y', padx=(0, 20))
+    right = ttk.Frame(outer)
+    right.pack(side='left', fill='both', expand=True)
     ttk.Label(left, text='Аватарки (персонажи)').pack(anchor='w')
     face_list = tk.Listbox(left, width=26, height=22, exportselection=False)
     face_list.pack(fill='y', expand=True)
-    ttk.Label(mid, text='Эмоции выбранной аватарки (без ограничений)').pack(anchor='w')
-    emo_list = tk.Listbox(mid, width=34, height=22, exportselection=False)
+    ttk.Label(mid, text='Эмоции аватарки').pack(anchor='w')
+    emo_list = tk.Listbox(mid, width=26, height=22, exportselection=False)
     emo_list.pack(fill='both', expand=True)
-    preview = tk.Label(right, text='Нет изображения', width=30, height=14, anchor='center')
-    preview.pack()
+    ttk.Label(right, text='Предпросмотр').pack(anchor='w')
+    preview = tk.Label(right, image=state['blank'], text='Нет изображения', compound='center')
+    preview.pack(anchor='nw')
 
     def changed():
         check(faces)
@@ -71,7 +79,7 @@ def show(a):
         return next((e for e in faces[fid]['emotions'] if e['id'] == eid), None)
 
     def show_preview(*_):
-        preview.configure(image='', text='Нет изображения')
+        preview.configure(image=state['blank'], text='Нет изображения', compound='center')
         fid = selected_face()
         eid = selected_emotion()
         if not fid or not eid:
@@ -79,14 +87,14 @@ def show(a):
         e = emotion_of(fid, eid)
         try:
             im = cell(e['file'], e.get('cols', 1), e.get('rows', 1), e.get('index', 0))
-            ratio = min(220 / im.width, 220 / im.height)
+            ratio = min(PREVIEW / im.width, PREVIEW / im.height)
             im = im.resize((max(1, round(im.width * ratio)), max(1, round(im.height * ratio))), Image.Resampling.LANCZOS)
-            bg = Image.new('RGBA', (220, 220), (60, 70, 90, 255))
-            bg.alpha_composite(im, ((220 - im.width) // 2, (220 - im.height) // 2))
+            bg = Image.new('RGBA', (PREVIEW, PREVIEW), (60, 70, 90, 255))
+            bg.alpha_composite(im, ((PREVIEW - im.width) // 2, (PREVIEW - im.height) // 2))
             state['photo'] = ImageTk.PhotoImage(bg)
             preview.configure(image=state['photo'], text='')
         except Exception as exc:
-            preview.configure(image='', text='Не открывается: ' + str(exc))
+            preview.configure(image=state['blank'], text='Не открывается: ' + str(exc), wraplength=PREVIEW - 20, compound='center')
 
     def refresh_emotions(select=None):
         emo_list.delete(0, 'end')
@@ -153,19 +161,21 @@ def show(a):
         result = [None]
         d = tk.Toplevel(w)
         d.title('Эмоция')
+        box = ttk.Frame(d, padding=16)
+        box.pack(fill='both', expand=True)
         old = old or {}
         vals = dict(name=tk.StringVar(value=old.get('name', '')), file=tk.StringVar(value=old.get('file', '')), cols=tk.StringVar(value=str(old.get('cols', 1))), rows=tk.StringVar(value=str(old.get('rows', 1))), index=tk.StringVar(value=str(old.get('index', 0) + 1)))
         labels = [('name', 'Название эмоции'), ('file', 'Файл картинки'), ('cols', 'Столбцов в листе'), ('rows', 'Строк в листе'), ('index', 'Номер лица (с 1)')]
         for i, (key, text) in enumerate(labels):
-            ttk.Label(d, text=text).grid(row=i, column=0, sticky='w', padx=8, pady=5)
-            ttk.Entry(d, textvariable=vals[key], width=44 if key == 'file' else 14).grid(row=i, column=1, sticky='w', pady=5)
+            ttk.Label(box, text=text).grid(row=i, column=0, sticky='w', padx=8, pady=5)
+            ttk.Entry(box, textvariable=vals[key], width=44 if key == 'file' else 14).grid(row=i, column=1, sticky='w', pady=5)
 
         def choose():
             name = filedialog.askopenfilename(parent=d, filetypes=[('Картинка', '*.png *.jpg *.jpeg *.webp *.gif')])
             if name:
                 vals['file'].set(name)
-        ttk.Button(d, text='Выбрать…', command=choose).grid(row=1, column=2, padx=6)
-        ttk.Label(d, text='Одиночная картинка: 1 столбец, 1 строка, номер 1. Лист: любое число столбцов и строк, номера идут слева направо и сверху вниз.', wraplength=420).grid(row=5, column=0, columnspan=3, padx=8, pady=6)
+        ttk.Button(box, text='Выбрать…', command=choose).grid(row=1, column=2, padx=6)
+        ttk.Label(box, text='Одиночная картинка: 1 столбец, 1 строка, номер 1. Лист: любое число столбцов и строк, номера идут слева направо и сверху вниз.', wraplength=420).grid(row=5, column=0, columnspan=3, padx=8, pady=6)
 
         def ok():
             try:
@@ -186,8 +196,8 @@ def show(a):
                 d.destroy()
             except Exception as exc:
                 messagebox.showerror('Эмоция', str(exc), parent=d)
-        ttk.Button(d, text='ОК', command=ok).grid(row=6, column=0, padx=8, pady=8)
-        ttk.Button(d, text='Отмена', command=d.destroy).grid(row=6, column=1, pady=8, sticky='w')
+        ttk.Button(box, text='ОК', command=ok).grid(row=6, column=0, padx=8, pady=8)
+        ttk.Button(box, text='Отмена', command=d.destroy).grid(row=6, column=1, pady=8, sticky='w')
         wait(a, d)
         return result[0]
 
@@ -269,9 +279,11 @@ def show(a):
     for text, command in [('Добавить', add_face), ('Переименовать', rename_face), ('Удалить', delete_face)]:
         ttk.Button(left, text=text, command=command).pack(fill='x', pady=2)
     row = ttk.Frame(mid)
-    row.pack(fill='x', pady=4)
-    for text, command in [('Добавить…', add_emotion), ('Из листа…', add_sheet), ('Изменить…', change_emotion), ('↑', lambda: move_emotion(-1)), ('↓', lambda: move_emotion(1)), ('Удалить', delete_emotion)]:
-        ttk.Button(row, text=text, command=command, width=11 if len(text) > 2 else 4).pack(side='left', padx=2)
-    ttk.Button(right, text='Закрыть', command=w.destroy).pack(side='bottom', pady=6)
+    row.pack(fill='x')
+    for column in range(2):
+        row.columnconfigure(column, weight=1, uniform='emotions')
+    for number, (text, command) in enumerate([('Добавить…', add_emotion), ('Из листа…', add_sheet), ('Изменить…', change_emotion), ('Удалить', delete_emotion), ('↑ Выше', lambda: move_emotion(-1)), ('↓ Ниже', lambda: move_emotion(1))]):
+        ttk.Button(row, text=text, command=command).grid(row=number // 2, column=number % 2, sticky='ew', padx=(0, 2) if number % 2 == 0 else (2, 0), pady=2)
+    ttk.Button(right, text='Закрыть', command=w.destroy).pack(side='bottom', anchor='e', pady=2, ipadx=14)
     refresh_faces()
     wait(a, w)

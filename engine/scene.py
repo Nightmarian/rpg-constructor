@@ -9,6 +9,7 @@ from engine.render_cache import RenderCache
 from engine.text import path
 from engine.dialogue_style import resolve, rgb
 from engine.faces import cell
+from engine.portraits import render as render_portrait, DIM_DEFAULT
 from engine.layers import stack as layer_stack
 from project.schema import active_page
 
@@ -467,6 +468,10 @@ class Scene:
             ops.append(('flash', flash))
         if not editor and state.get('images'):
             ops.append(('pictures', list(state['images'])))
+        shown = state.get('portraits')
+        if shown and shown.get('items') and (not editor):
+            speaker = shown.get('speaker') if state['dialogue'] else None
+            ops.append(('portraits', self.portrait_ops(shown['items'], speaker, size, p.get('portrait_dim') or DIM_DEFAULT)))
         if state['dialogue'] and (not editor):
             ops.append(('dialogue', state['dialogue'][0], state.get('choice'), state.get('typed')))
         return dict(project=p, size=size, ops=ops)
@@ -511,6 +516,9 @@ class Scene:
                 out = Image.blend(out, white, op[1])
             elif kind == 'pictures':
                 self.paint_pictures(out, op[1], size)
+            elif kind == 'portraits':
+                for pic, left, top, _pw, _ph in op[1]:
+                    out.paste(pic, (left, top), pic)
             elif kind == 'dialogue':
                 self.dialogue(out, p, op[1], op[2], op[3])
         return out
@@ -577,6 +585,17 @@ class Scene:
         layer = Image.new('RGBA', image.size, (0, 0, 0, 0))
         ImageDraw.Draw(layer).rounded_rectangle(box, radius=radius, fill=fill + (alpha,), outline=outline + (255,) if outline else None, width=max(1, border))
         image.paste(Image.alpha_composite(image.convert('RGBA'), layer).convert('RGB'))
+
+    def portrait_ops(self, items, speaker, size, dim):
+        ops = []
+        for item in items:
+            shade = dim if speaker is not None and item['char'] != speaker else None
+            placed = render_portrait(item['src'], tuple(size), shade)
+            if placed is None:
+                continue
+            pic, left, top = placed
+            ops.append((pic, left, top, pic.width, pic.height))
+        return ops
 
     def face(self, face, size):
         key = (face['file'], face['cols'], face['rows'], face['index'], size)

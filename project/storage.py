@@ -80,6 +80,10 @@ def load(path, root):
         for emotion in face.get('emotions', []):
             if emotion.get('file'):
                 emotion['file'] = str((path.parent / emotion['file']).resolve())
+    for char in (p.get('portraits') or {}).values():
+        for pose in char.get('poses', []):
+            if pose.get('file'):
+                pose['file'] = str((path.parent / pose['file']).resolve())
     resolve_command_files(p, path.parent)
     if 'profiles' in p:
         p['profiles'] = resolve_profiles(p['profiles'], path.parent, root)
@@ -131,6 +135,9 @@ def save(path, project):
     for face in (p.get('faces') or {}).values():
         for emotion in face.get('emotions', []):
             emotion['file'] = rel(emotion['file'])
+    for char in (p.get('portraits') or {}).values():
+        for pose in char.get('poses', []):
+            pose['file'] = rel(pose['file'])
     tmp = path.with_suffix('.tmp')
     tmp.write_text(json.dumps(p, ensure_ascii=False, indent=2), encoding='utf-8')
     tmp.replace(path)

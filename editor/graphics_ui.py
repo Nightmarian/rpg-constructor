@@ -4,11 +4,12 @@ from PIL import Image, ImageDraw, ImageTk
 from editor.modal import wait
 from editor.scroll_panel import ScrollPanel, fit_dialog
 from engine.thumbnail import preview
+from support.i18n import _
 
 def edit(a, p, key):
     s = p['profiles'][key]
     w = tk.Toplevel(a.window)
-    w.title('Размер и опора ресурса')
+    w.title(_('Размер и опора ресурса'))
     fit_dialog(w, 620, 640)
     footer = ttk.Frame(w, padding=8)
     footer.pack(side='bottom', fill='x')
@@ -17,15 +18,15 @@ def edit(a, p, key):
     content = scroll.content
     vars = {}
     fw, fh = s['frame_size']
-    ttk.Label(content, text=s['name'] + f' — кадр {fw}×{fh} px\nНастройки общие для всех событий с этим ресурсом.').pack(padx=15, pady=10)
-    for name, title, value in [('scale', 'Масштаб (1 = исходный)', s.get('scale', 1)), ('x', 'Точка опоры X', s['anchor'][0]), ('y', 'Точка опоры Y', s['anchor'][1]), ('fps', 'Автоанимация, кадров/с (0 = выкл)', s.get('auto_fps', 0))]:
+    ttk.Label(content, text=s['name'] + _(' — кадр {0}×{1} px\nНастройки общие для всех событий с этим ресурсом.').format(fw, fh)).pack(padx=15, pady=10)
+    for name, title, value in [('scale', _('Масштаб (1 = исходный)'), s.get('scale', 1)), ('x', _('Точка опоры X'), s['anchor'][0]), ('y', _('Точка опоры Y'), s['anchor'][1]), ('fps', _('Автоанимация, кадров/с (0 = выкл)'), s.get('auto_fps', 0))]:
         f = ttk.Frame(content, padding=5)
         f.pack(fill='x')
         ttk.Label(f, text=title, width=32).pack(side='left')
         v = tk.StringVar(value=str(value))
         vars[name] = v
         ttk.Entry(f, textvariable=v).pack(side='left')
-    ttk.Label(content, text='Автоанимация листает кадры сама, без движения (огонь, вода, свеча).\nХодьбу NPC и героя она не заменяет.').pack(padx=10, pady=4)
+    ttk.Label(content, text=_('Автоанимация листает кадры сама, без движения (огонь, вода, свеча).\nХодьбу NPC и героя она не заменяет.')).pack(padx=10, pady=4)
     canvas = tk.Canvas(content, width=300, height=250, bg='#303643')
     canvas.pack(padx=10, pady=8)
     photos = []
@@ -37,9 +38,9 @@ def edit(a, p, key):
         y = float(vars['y'].get().replace(',', '.'))
         fps = float(vars['fps'].get().replace(',', '.') or 0)
         if not math.isfinite(scale + x + y + fps) or not (0.1 <= scale <= 8 and 0 <= x <= fw and (0 <= y <= fh)):
-            raise ValueError('Масштаб 0.1–8; опора внутри кадра')
+            raise ValueError(_('Масштаб 0.1–8; опора внутри кадра'))
         if not 0 <= fps <= 60:
-            raise ValueError('Автоанимация: от 0 до 60 кадров в секунду')
+            raise ValueError(_('Автоанимация: от 0 до 60 кадров в секунду'))
         return (scale, x, y, fps)
 
     def draw():
@@ -57,7 +58,7 @@ def edit(a, p, key):
             cy = 10 + y * z
             canvas.create_line(cx - 8, cy, cx + 8, cy, fill='#ffcf55', width=3)
             canvas.create_line(cx, cy - 8, cx, cy + 8, fill='#ffcf55', width=3)
-            label.config(text=f'На карте: {round(fw * scale)} × {round(fh * scale)} px')
+            label.config(text=_('На карте: {0} × {1} px').format(round(fw * scale), round(fh * scale)))
         except ValueError:
             pass
 
@@ -79,9 +80,9 @@ def edit(a, p, key):
                 s.pop('auto_fps', None)
             w.destroy()
         except ValueError as exc:
-            messagebox.showerror('Размер', str(exc), parent=w)
+            messagebox.showerror(_('Размер'), str(exc), parent=w)
     for var in vars.values():
-        var.trace_add('write', lambda *_: draw())
-    ttk.Button(footer, text='Применить', command=save).pack(pady=10)
+        var.trace_add('write', lambda *_ignored: draw())
+    ttk.Button(footer, text=_('Применить'), command=save).pack(pady=10)
     draw()
     wait(a, w)

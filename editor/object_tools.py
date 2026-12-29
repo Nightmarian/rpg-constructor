@@ -1,5 +1,6 @@
 import math
 import uuid
+from support.i18n import _
 
 RANK = {'below': 0, 'normal': 1, 'above': 2}
 
@@ -64,7 +65,7 @@ def bounds(a, o, od):
     return (sprite, left, top, left + sprite.width, top + sprite.height)
 
 def find(a, x, y):
-    for _, _, o, od in reversed(draw_order(a.world.map, definitions(a.project))):
+    for _ignored, _ignored, o, od in reversed(draw_order(a.world.map, definitions(a.project))):
         box = bounds(a, o, od)
         if box is None:
             continue
@@ -148,13 +149,13 @@ def paint(a, x, y, erase, drag):
     o = find(a, x, y)
     if o is not None:
         select(a, o, x, y)
-        a.status.set('Выбран объект: ' + title(a, o) + '. Тяните мышью, Delete или правая кнопка — удалить, двойной щелчок — свойства.')
+        a.status.set(_('Выбран объект: {0}. Тяните мышью, Delete или правая кнопка — удалить, двойной щелчок — свойства.').format(title(a, o)))
         a.invalidate()
         return
     o = place(a, x, y)
     if o is None:
-        a.status.set('Сначала выберите объект в списке или создайте его: «Библиотека объектов…».')
+        a.status.set(_('Сначала выберите объект в списке или создайте его: «Библиотека объектов…».'))
         return
     select(a, o, x, y)
-    a.status.set('Поставлен объект: ' + title(a, o) + '. Можно сразу тащить мышью.')
+    a.status.set(_('Поставлен объект: {0}. Можно сразу тащить мышью.').format(title(a, o)))
     mark(a)

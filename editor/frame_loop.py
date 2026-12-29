@@ -1,5 +1,6 @@
 import time
 from PIL import Image, ImageTk
+from support.i18n import _
 
 def tick(a):
     if not a.running:
@@ -47,13 +48,13 @@ def tick(a):
         a.photo = ImageTk.PhotoImage(display)
         a.canvas.itemconfig(a.item, image=a.photo)
         if a.recording:
-            a.status.set(f'ЗАПИСЬ {started - a.record_start:.1f} с | Стоп → MP4')
+            a.status.set(_('ЗАПИСЬ {0:.1f} с | Стоп → MP4').format(started - a.record_start))
         elif a.playing:
-            a.status.set(f'ПРОСМОТР {a.world.map_id} | кадр {(time.perf_counter() - started) * 1000:.1f} мс | {dw}×{dh} | WASD/стрелки, Пробел, Escape')
+            a.status.set(_('ПРОСМОТР {0} | кадр {1:.1f} мс | {2}×{3} | WASD/стрелки, Пробел, Escape').format(a.world.map_id, (time.perf_counter() - started) * 1000, dw, dh))
     except Exception:
         a.log.exception('Frame map=%s', a.world.map_id)
         a.playing = False
         a.recording = False
         a.keys.clear()
-        a.status.set('Ошибка кадра: журнал')
+        a.status.set(_('Ошибка кадра: журнал'))
     a.window.after(max(1, round(1000 / 30 - (time.perf_counter() - started) * 1000)), a.tick)

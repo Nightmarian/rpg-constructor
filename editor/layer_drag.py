@@ -1,5 +1,6 @@
 import math
 from engine.layers import stack
+from support.i18n import _
 
 ALPHA_MIN = 8
 
@@ -43,7 +44,7 @@ def install(app):
             return
         found = hits(e)
         if not found:
-            app.status.set('Здесь нет слоя-картинки. Shift + мышь — двигать слой под курсором, Ctrl + Shift — слой ниже.')
+            app.status.set(_('Здесь нет слоя-картинки. Shift + мышь — двигать слой под курсором, Ctrl + Shift — слой ниже.'))
             return
         layer = found[0]
         if cycle and state['last'] is not None:
@@ -51,7 +52,7 @@ def install(app):
             if state['last'] in ids:
                 layer = found[(ids.index(state['last']) + 1) % len(found)]
         state.update(layer=layer, last=layer['id'], sx=e.x, sy=e.y, ox=float(layer.get('offset_x', 0.0)), oy=float(layer.get('offset_y', 0.0)), moved=False)
-        app.status.set('Слой «' + str(layer.get('name', layer['id'])) + '»: тяните мышью, не отпуская Shift.')
+        app.status.set(_('Слой «{0}»: тяните мышью, не отпуская Shift.').format(str(layer.get('name', layer['id']))))
 
     def move(e):
         layer = state['layer']
@@ -66,7 +67,7 @@ def install(app):
     def release(e):
         layer = state['layer']
         if layer is not None and state['moved']:
-            app.status.set('Слой «' + str(layer.get('name', layer['id'])) + '»: смещение ' + str(layer['offset_x']) + ', ' + str(layer['offset_y']) + '. Окно «Слои карты» покажет новые значения после повторного открытия.')
+            app.status.set(_('Слой «{0}»: смещение {1}, {2}. Окно «Слои карты» покажет новые значения после повторного открытия.').format(str(layer.get('name', layer['id'])), str(layer['offset_x']), str(layer['offset_y'])))
         state['layer'] = None
 
     canvas = app.canvas

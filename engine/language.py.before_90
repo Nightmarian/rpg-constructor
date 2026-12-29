@@ -1,0 +1,97 @@
+import os
+from project.translations import choose
+
+LANGUAGES = (('auto', 'Авто'), ('ru', 'Русский'), ('en', 'English'), ('uk', 'Українська'))
+FILE = 'language.txt'
+
+
+def folder():
+    try:
+        from engine import saves
+        return saves.PLAYER.get('folder')
+    except Exception:
+        return None
+
+
+def title(code):
+    return dict(LANGUAGES).get(code, LANGUAGES[0][1])
+
+
+def read():
+    path = folder()
+    if path:
+        try:
+            with open(os.path.join(str(path), FILE), encoding='utf-8') as handle:
+                code = handle.read().strip()
+            if code in dict(LANGUAGES):
+                return code
+        except OSError:
+            pass
+    return 'auto'
+
+
+def write(code):
+    path = folder()
+    if not path:
+        return
+    try:
+        os.makedirs(str(path), exist_ok=True)
+        with open(os.path.join(str(path), FILE), 'w', encoding='utf-8') as handle:
+            handle.write(code)
+    except OSError:
+        pass
+
+
+def apply(world, project, code):
+    language = resolve(project, code)
+    world.language = language
+    set_current(language)
+    type(world).default_language = language
+    return language
+
+
+import re as _re
+
+CURRENT = None
+_TAIL = _re.compile(r'^(.*?)(\s+\W*\d+\s*/\s*\d+\W*)$')
+
+
+def set_current(code):
+    global CURRENT
+    CURRENT = code
+
+
+def localize(view, items, heading, notice, labels):
+    code = CURRENT
+    project = getattr(view, 'project', None)
+    if not code or project is None:
+        return items, heading, notice, labels
+    from engine.menu_words import menu_text
+
+    def tr(text):
+        if not isinstance(text, str) or not text:
+            return text
+        found = _TAIL.match(text)
+        if found:
+            return menu_text(project, code, found.group(1)) + found.group(2)
+        return menu_text(project, code, text)
+
+    def copy(entry, fields):
+        if not isinstance(entry, dict):
+            return entry
+        entry = dict(entry)
+        for field in fields:
+            if isinstance(entry.get(field), str):
+                entry[field] = tr(entry[field])
+        return entry
+
+    items = [copy(item, ('text', 'value', 'sub', 'body', 'extra')) for item in items or []]
+    heading = copy(heading, ('text',)) if heading else heading
+    labels = [copy(item, ('text',)) for item in labels] if labels else labels
+    return items, heading, tr(notice), labels
+
+
+def resolve(project, code):
+    if code in dict(LANGUAGES) and code != 'auto':
+        return code
+    return choose(project, code)

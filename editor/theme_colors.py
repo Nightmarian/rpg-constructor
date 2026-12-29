@@ -1,3 +1,4 @@
+from support.i18n import _
 PALETTES = {'light': dict(bg='#edf0f4', panel='#ffffff', fg='#202a36', muted='#657284', field='#ffffff', stripe='#f2f5f9', branch='#dbe7f4', branch_fg='#1c344e', note='#3e6232', button='#f3f5f8', hover='#dce6f2', pressed='#c6d5e8', select='#c7dbf0', selected='#182432', disabled_bg='#e2e7ee'), 'dark': dict(bg='#252c36', panel='#2e3744', fg='#e6eaf2', muted='#a4afbf', field='#1f2630', stripe='#28313e', branch='#34475e', branch_fg='#e1efff', note='#bdd5a4', button='#303b4b', hover='#40516a', pressed='#263343', select='#365c83', selected='#ffffff', disabled_bg='#303744')}
 
 
@@ -52,17 +53,17 @@ def build_palette(base, accent):
 
 # ключ, название, основа, акцент
 ACCENTS = [
-    ('hacker', 'Хакер — зелёная', '#040804', '#00e640'),
-    ('lambda', 'Лямбда — оранжевая', '#0a0704', '#ffa21f'),
-    ('after_eight', 'После восьми — бирюзовая', '#040a0a', '#1fe0c4'),
-    ('gx_red', 'Неон — красная', '#0a0507', '#ff2a3d'),
-    ('gx_purple', 'Неон — фиолетовая', '#09061a', '#8b5cf6'),
-    ('gx_cyan', 'Неон — голубая', '#04090f', '#00d8ff'),
-    ('space_night', 'Космос — ночь', '#050816', '#5aa9ff'),
-    ('space_nebula', 'Космос — туманность', '#0b0618', '#c15cff'),
-    ('pink', 'Розовая', '#0d0610', '#ff4fa3'),
+    ('hacker', _('Хакер — зелёная'), '#040804', '#00e640'),
+    ('lambda', _('Лямбда — оранжевая'), '#0a0704', '#ffa21f'),
+    ('after_eight', _('После восьми — бирюзовая'), '#040a0a', '#1fe0c4'),
+    ('gx_red', _('Неон — красная'), '#0a0507', '#ff2a3d'),
+    ('gx_purple', _('Неон — фиолетовая'), '#09061a', '#8b5cf6'),
+    ('gx_cyan', _('Неон — голубая'), '#04090f', '#00d8ff'),
+    ('space_night', _('Космос — ночь'), '#050816', '#5aa9ff'),
+    ('space_nebula', _('Космос — туманность'), '#0b0618', '#c15cff'),
+    ('pink', _('Розовая'), '#0d0610', '#ff4fa3'),
 ]
 for _key, _title, _base, _accent in ACCENTS:
     PALETTES[_key] = build_palette(_base, _accent)
 
-THEME_TITLES = [('light', 'Светлая'), ('dark', 'Тёмная')] + [(k, t) for k, t, _, _ in ACCENTS]
+THEME_TITLES = [('light', _('Светлая')), ('dark', _('Тёмная'))] + [(k, t) for k, t, _ignored, _ignored in ACCENTS]

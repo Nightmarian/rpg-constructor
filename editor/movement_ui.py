@@ -3,14 +3,15 @@ import math
 import tkinter as tk
 from tkinter import ttk, simpledialog, messagebox
 from editor.modal import wait
-MODES = {'Стоять': 'fixed', 'Случайное блуждание': 'random', 'Подходить к герою': 'approach', 'По маршруту': 'route'}
-OPS = {'Шаг вверх': 'up', 'Шаг вниз': 'down', 'Шаг влево': 'left', 'Шаг вправо': 'right', 'Случайный шаг': 'random_step', 'Подождать': 'wait', 'Случайная пауза': 'random_wait', 'Повернуться': 'turn'}
+from support.i18n import _
+MODES = {_('Стоять'): 'fixed', _('Случайное блуждание'): 'random', _('Подходить к герою'): 'approach', _('По маршруту'): 'route'}
+OPS = {_('Шаг вверх'): 'up', _('Шаг вниз'): 'down', _('Шаг влево'): 'left', _('Шаг вправо'): 'right', _('Случайный шаг'): 'random_step', _('Подождать'): 'wait', _('Случайная пауза'): 'random_wait', _('Повернуться'): 'turn'}
 
 def edit(a, page):
     cfg = copy.deepcopy(page.get('movement', {}))
     route = cfg.get('route', [])
     w = tk.Toplevel(a.window)
-    w.title('Движение NPC')
+    w.title(_('Движение NPC'))
     width = min(640, max(520, w.winfo_screenwidth() - 100))
     height = min(600, max(420, w.winfo_screenheight() - 160))
     w.geometry(f'{width}x{height}')
@@ -21,7 +22,7 @@ def edit(a, page):
     form.grid(row=0, column=0, sticky='ew')
     form.columnconfigure(1, weight=1)
     values = {}
-    fields = [('mode', 'Движение', next((k for k, v in MODES.items() if v == cfg.get('mode', 'fixed'))), list(MODES)), ('speed', 'Скорость, px/с', cfg.get('speed', 100), None), ('delay', 'Пауза между шагами, с', cfg.get('delay', 0.3), None), ('radius', 'Радиус блуждания, клеток', cfg.get('radius', 3), None)]
+    fields = [('mode', _('Движение'), next((k for k, v in MODES.items() if v == cfg.get('mode', 'fixed'))), list(MODES)), ('speed', _('Скорость, px/с'), cfg.get('speed', 100), None), ('delay', _('Пауза между шагами, с'), cfg.get('delay', 0.3), None), ('radius', _('Радиус блуждания, клеток'), cfg.get('radius', 3), None)]
     for row, (key, title, value, choices) in enumerate(fields):
         ttk.Label(form, text=title).grid(row=row, column=0, sticky='w', padx=(0, 10), pady=2)
         var = tk.StringVar(value=str(value))
@@ -29,7 +30,7 @@ def edit(a, page):
         widget = ttk.Combobox(form, textvariable=var, values=choices, state='readonly') if choices else ttk.Entry(form, textvariable=var)
         widget.grid(row=row, column=1, sticky='ew', pady=2)
     repeat = tk.BooleanVar(value=cfg.get('repeat', True))
-    ttk.Checkbutton(form, text='Повторять маршрут', variable=repeat).grid(row=4, column=0, columnspan=2, sticky='w', pady=3)
+    ttk.Checkbutton(form, text=_('Повторять маршрут'), variable=repeat).grid(row=4, column=0, columnspan=2, sticky='w', pady=3)
     area = ttk.Frame(w, padding=(8, 0))
     area.grid(row=1, column=0, sticky='nsew')
     area.columnconfigure(0, weight=1)
@@ -54,27 +55,27 @@ def edit(a, page):
     controls = ttk.Frame(w, padding=8)
     controls.grid(row=2, column=0, sticky='ew')
     controls.columnconfigure(0, weight=1)
-    op = tk.StringVar(value='Шаг вверх')
+    op = tk.StringVar(value=_('Шаг вверх'))
     ttk.Combobox(controls, textvariable=op, values=list(OPS), state='readonly').grid(row=0, column=0, sticky='ew', padx=(0, 6))
 
     def add():
         c = {'op': OPS[op.get()]}
         try:
             if c['op'] == 'wait':
-                value = simpledialog.askfloat('Ожидание', 'Секунд (0–60):', minvalue=0, maxvalue=60, parent=w)
+                value = simpledialog.askfloat(_('Ожидание'), _('Секунд (0–60):'), minvalue=0, maxvalue=60, parent=w)
                 if value is None:
                     return
                 c['seconds'] = value
             elif c['op'] == 'random_wait':
-                lo = simpledialog.askfloat('Случайная пауза', 'Минимум секунд (0–60):', initialvalue=1, minvalue=0, maxvalue=60, parent=w)
+                lo = simpledialog.askfloat(_('Случайная пауза'), _('Минимум секунд (0–60):'), initialvalue=1, minvalue=0, maxvalue=60, parent=w)
                 if lo is None:
                     return
-                hi = simpledialog.askfloat('Случайная пауза', 'Максимум секунд:', initialvalue=max(lo, 3), minvalue=lo, maxvalue=60, parent=w)
+                hi = simpledialog.askfloat(_('Случайная пауза'), _('Максимум секунд:'), initialvalue=max(lo, 3), minvalue=lo, maxvalue=60, parent=w)
                 if hi is None:
                     return
                 c.update(min_seconds=lo, max_seconds=hi)
             elif c['op'] == 'turn':
-                direction = simpledialog.askinteger('Поворот', '0 вниз / 1 влево / 2 вправо / 3 вверх', minvalue=0, maxvalue=3, parent=w)
+                direction = simpledialog.askinteger(_('Поворот'), _('0 вниз / 1 влево / 2 вправо / 3 вверх'), minvalue=0, maxvalue=3, parent=w)
                 if direction is None:
                     return
                 c['direction'] = direction
@@ -97,10 +98,10 @@ def edit(a, page):
                 route[i], route[j] = (route[j], route[i])
                 refresh()
                 box.selection_set(j)
-    ttk.Button(controls, text='Добавить', command=add).grid(row=0, column=1, sticky='ew')
+    ttk.Button(controls, text=_('Добавить'), command=add).grid(row=0, column=1, sticky='ew')
     buttons = ttk.Frame(controls)
     buttons.grid(row=1, column=0, columnspan=2, sticky='ew', pady=(4, 0))
-    for col, (title, fn) in enumerate([('Удалить', remove), ('Выше', lambda: move(-1)), ('Ниже', lambda: move(1))]):
+    for col, (title, fn) in enumerate([(_('Удалить'), remove), (_('Выше'), lambda: move(-1)), (_('Ниже'), lambda: move(1))]):
         buttons.columnconfigure(col, weight=1)
         ttk.Button(buttons, text=title, command=fn).grid(row=0, column=col, sticky='ew', padx=2)
     footer = ttk.Frame(w, padding=(8, 0, 8, 8))
@@ -112,14 +113,14 @@ def edit(a, page):
             delay = float(values['delay'].get().replace(',', '.'))
             radius = int(values['radius'].get())
             if not math.isfinite(speed + delay) or not (1 <= speed <= 2000 and 0 <= delay <= 60 and (1 <= radius <= 100)):
-                raise ValueError('Проверьте скорость, паузу и радиус')
+                raise ValueError(_('Проверьте скорость, паузу и радиус'))
             updated = dict(cfg)
             updated.update(mode=MODES[values['mode'].get()], speed=speed, delay=delay, radius=radius, repeat=repeat.get(), route=route)
             page['movement'] = updated
             w.destroy()
         except ValueError as exc:
-            messagebox.showerror('Движение', str(exc), parent=w)
-    ttk.Button(footer, text='Применить', command=save).pack(side='left', padx=(0, 6))
-    ttk.Button(footer, text='Отмена', command=w.destroy).pack(side='left')
+            messagebox.showerror(_('Движение'), str(exc), parent=w)
+    ttk.Button(footer, text=_('Применить'), command=save).pack(side='left', padx=(0, 6))
+    ttk.Button(footer, text=_('Отмена'), command=w.destroy).pack(side='left')
     refresh()
     wait(a, w)

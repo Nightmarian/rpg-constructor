@@ -17,6 +17,7 @@ from editor.actions import perform
 from editor.event_ui import show as edit_event
 from editor.templates import lever
 from editor.project_picker import choose_project
+from support.i18n import _
 
 
 class App:
@@ -59,7 +60,7 @@ class App:
         self.obstacles = tk.BooleanVar(value=True)
         self.collisions = tk.BooleanVar(value=True)
         self.tool = tk.StringVar(value='event')
-        self.status = tk.StringVar(value='Двойной щелчок по событию — страницы. Щелчок — выбрать, тянуть — переместить, голубые квадраты по углам — растянуть. Ctrl+C / Ctrl+V / Ctrl+D — копировать, вставить, дублировать. Delete — удалить.')
+        self.status = tk.StringVar(value=_('Двойной щелчок по событию — страницы. Щелчок — выбрать, тянуть — переместить, голубые квадраты по углам — растянуть. Ctrl+C / Ctrl+V / Ctrl+D — копировать, вставить, дублировать. Delete — удалить.'))
         self.playing = False
         self.recording = False
         self.dirty = False
@@ -90,7 +91,7 @@ class App:
         from editor.objects_ui import add_toolbar
         add_toolbar(self)
 
-        ttk.Button(self.window, text='Играть', command=self.open_game).pack(side='bottom', anchor='e', padx=8, pady=4)
+        ttk.Button(self.window, text=_('Играть'), command=self.open_game).pack(side='bottom', anchor='e', padx=8, pady=4)
         ttk.Label(self.window, textvariable=self.status, anchor='w', padding=5).pack(side='bottom', fill='x')
 
         body = ttk.Frame(self.window)
@@ -123,7 +124,7 @@ class App:
         self.window.protocol('WM_DELETE_WINDOW', lambda: self.action('quit'))
         self.window.report_callback_exception = lambda k, v, t: self.log.error('Tk callback', exc_info=(k, v, t))
 
-        self.tool.trace_add('write', lambda *_: self.invalidate())
+        self.tool.trace_add('write', lambda *_ignored: self.invalidate())
         self.refresh_maps()
         self.window.after(120, self.fit)
 
@@ -185,7 +186,7 @@ class App:
             perform(self, name)
         except Exception:
             self.log.exception('Action=%s map=%s', name, self.world.map_id)
-            self.status.set('Ошибка: Вид → Журнал')
+            self.status.set(_('Ошибка: Вид → Журнал'))
             self.show_log()
         finally:
             self.modal -= 1
@@ -255,12 +256,12 @@ class App:
         try:
             if name == 'size':
                 if event is None:
-                    raise ValueError('Выберите событие одним щелчком инструментом «Событие / выбор».')
+                    raise ValueError(_('Выберите событие одним щелчком инструментом «Событие / выбор».'))
 
                 w, h = tools.size(event)
                 text = simpledialog.askstring(
-                    'Размер события',
-                    'Ширина и высота в клетках, например 3x2:',
+                    _('Размер события'),
+                    _('Ширина и высота в клетках, например 3x2:'),
                     initialvalue=str(w) + 'x' + str(h),
                     parent=self.window
                 )
@@ -271,21 +272,21 @@ class App:
                 new_w, new_h = tools.parse_size(text)
                 tools.resize(m, event, new_w, new_h)
                 self.dirty = True
-                self.status.set('Размер события: ' + str(new_w) + '×' + str(new_h) + ' клеток.')
+                self.status.set(_('Размер события: {0}×{1} клеток.').format(str(new_w), str(new_h)))
                 self.invalidate()
                 return
 
             if name == 'copy':
                 if event is None:
-                    raise ValueError('Выберите событие одним щелчком инструментом «Событие / выбор».')
+                    raise ValueError(_('Выберите событие одним щелчком инструментом «Событие / выбор».'))
 
                 self.event_clip = tools.copy_event(event)
-                self.status.set('Скопировано: ' + event.get('name', event['id']) + '. Ctrl+V — вставить.')
+                self.status.set(_('Скопировано: {0}. Ctrl+V — вставить.').format(event.get('name', event['id'])))
                 return
 
             if name == 'paste':
                 if self.event_clip is None:
-                    raise ValueError('Сначала скопируйте событие (Ctrl+C).')
+                    raise ValueError(_('Сначала скопируйте событие (Ctrl+C).'))
 
                 x, y = self.hover or (
                     int(m['spawn'][0] // m['tile_size']),
@@ -294,17 +295,17 @@ class App:
                 new = tools.paste(m, self.event_clip, x, y)
             else:
                 if event is None:
-                    raise ValueError('Выберите событие одним щелчком инструментом «Событие / выбор».')
+                    raise ValueError(_('Выберите событие одним щелчком инструментом «Событие / выбор».'))
 
                 new = tools.duplicate(m, event)
 
         except ValueError as exc:
-            messagebox.showinfo('Событие', str(exc), parent=self.window)
+            messagebox.showinfo(_('Событие'), str(exc), parent=self.window)
             return
 
         self.selected = new['id']
         self.dirty = True
-        self.status.set('Создано событие «' + new.get('name', new['id']) + '» в клетке (' + str(new['x']) + ', ' + str(new['y']) + ').')
+        self.status.set(_('Создано событие «{0}» в клетке ({1}, {2}).').format(new.get('name', new['id']), str(new['x']), str(new['y'])))
         self.invalidate()
 
     def motion(self, e):
@@ -320,9 +321,9 @@ class App:
 
         if drag and drag['moved']:
             self.status.set(
-                'Размер события изменён.'
+                _('Размер события изменён.')
                 if drag.get('mode') == 'resize'
-                else 'Событие перемещено.'
+                else _('Событие перемещено.')
             )
 
     def hit_handle(self, e):
@@ -414,7 +415,7 @@ class App:
 
         self.event_drag['moved'] = True
         self.dirty = True
-        self.status.set('Размер события: ' + str(new[2]) + '×' + str(new[3]) + ' клеток.')
+        self.status.set(_('Размер события: {0}×{1} клеток.').format(str(new[2]), str(new[3])))
         self.invalidate()
 
     def snap_edges(self, event, corner):
@@ -459,7 +460,7 @@ class App:
             event.pop('grow', None)
         self.event_drag['moved'] = True
         self.dirty = True
-        self.status.set('Рамка события: %.2f×%.2f клетки (свободно).' % (w + g[0] + g[2], h + g[1] + g[3]))
+        self.status.set(_('Рамка события: %.2f×%.2f клетки (свободно).') % (w + g[0] + g[2], h + g[1] + g[3]))
         self.invalidate()
 
     def fit(self):
@@ -557,7 +558,7 @@ class App:
                         corner=corner,
                         moved=False
                     )
-                    self.status.set('Тяните голубой квадрат, чтобы изменить размер события. С зажатым Ctrl — свободно, не по клеткам.')
+                    self.status.set(_('Тяните голубой квадрат, чтобы изменить размер события. С зажатым Ctrl — свободно, не по клеткам.'))
                     return
 
                 raw = (cx, cy)
@@ -577,8 +578,7 @@ class App:
                     )
 
                 self.status.set(
-                    'Выбрано: ' + (self.selected or 'пустая клетка') +
-                    '. Тяните — переместить, голубые квадраты — размер, двойной щелчок — редактор.'
+                    _('Выбрано: {0}. Тяните — переместить, голубые квадраты — размер, двойной щелчок — редактор.').format(self.selected or _('пустая клетка'))
                 )
                 self.invalidate()
 
@@ -657,15 +657,15 @@ class App:
 
         if not event:
             messagebox.showinfo(
-                'Удаление',
-                'Выберите событие одним щелчком инструментом «Событие / выбор».',
+                _('Удаление'),
+                _('Выберите событие одним щелчком инструментом «Событие / выбор».'),
                 parent=self.window
             )
             return
 
         if messagebox.askyesno(
-            'Удалить',
-            'Удалить ' + event.get('name', event['id']) + '?',
+            _('Удалить'),
+            _('Удалить {0}?').format(event.get('name', event['id'])),
             parent=self.window
         ):
             self.world.map['events'].remove(event)

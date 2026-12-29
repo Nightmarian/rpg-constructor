@@ -8,6 +8,7 @@ from pathlib import Path
 from tkinter import ttk
 
 from editor.theme_preferences import load_music, save_music
+from support.i18n import _
 
 EXTENSIONS = ('.wav', '.mp3', '.ogg', '.flac')
 RATE = 44100
@@ -100,12 +101,12 @@ class Ambient:
         self.popup = None
         self.on = False
         self.index = 0
-        names = [name for name, _ in self.tracks]
+        names = [name for name, _ignored in self.tracks]
         if self.prefs['track'] in names:
             self.index = names.index(self.prefs['track'])
         self.engine.target = 0.0
         self.engine.repeat = self.prefs['repeat']
-        self.toggle = ttk.Button(bar, text='♪ выкл', width=7, command=self.switch)
+        self.toggle = ttk.Button(bar, text=_('♪ выкл'), width=7, command=self.switch)
         self.toggle.pack(side='right', padx=(0, 3))
         self.more = ttk.Button(bar, text='▾', width=2, command=self.open_popup)
         self.more.pack(side='right', padx=(3, 0))
@@ -125,7 +126,7 @@ class Ambient:
         try:
             save_music(self.path, on=self.on, volume=self.prefs['volume'], track=name, repeat=self.prefs['repeat'])
         except OSError:
-            self.log('не удалось сохранить настройки')
+            self.log(_('не удалось сохранить настройки'))
 
     def open_device(self):
         if self.device is not None:
@@ -148,7 +149,7 @@ class Ambient:
             self.backend = 'miniaudio'
             return True
         except Exception as exc:
-            self.log('miniaudio недоступен (%s)', exc)
+            self.log(_('miniaudio недоступен (%s)'), exc)
         try:
             import pygame
             if not pygame.mixer.get_init():
@@ -157,7 +158,7 @@ class Ambient:
             self.device = 'pygame'
             return True
         except Exception as exc:
-            self.log('звук недоступен (%s)', exc)
+            self.log(_('звук недоступен (%s)'), exc)
             return False
 
     def close_device(self):
@@ -183,14 +184,14 @@ class Ambient:
                 pygame.mixer.music.play(-1)
                 pygame.mixer.music.set_volume(gain_for(self.prefs['volume']))
             except Exception as exc:
-                self.log('pygame не открыл %s (%s)', file.name, exc)
+                self.log(_('pygame не открыл %s (%s)'), file.name, exc)
             return
 
         def work():
             try:
                 data = decode(file)
             except Exception as exc:
-                self.log('не удалось открыть %s (%s)', file.name, exc)
+                self.log(_('не удалось открыть %s (%s)'), file.name, exc)
                 return
             with self.engine.lock:
                 self.engine.swap = (index, data)
@@ -209,7 +210,7 @@ class Ambient:
             try:
                 data = decode(file)
             except Exception as exc:
-                self.log('не удалось подготовить %s (%s)', file.name, exc)
+                self.log(_('не удалось подготовить %s (%s)'), file.name, exc)
                 return
             with self.engine.lock:
                 self.engine.next = (following, data)
@@ -273,8 +274,8 @@ class Ambient:
     def refresh(self):
         try:
             if self.popup is not None and self.popup.winfo_exists():
-                self.again.configure(text='↻ повтор трека: вкл' if self.prefs['repeat'] else '↻ повтор трека: выкл')
-            self.toggle.configure(text='♪ вкл' if self.on else '♪ выкл')
+                self.again.configure(text=_('↻ повтор трека: вкл') if self.prefs['repeat'] else _('↻ повтор трека: выкл'))
+            self.toggle.configure(text=_('♪ вкл') if self.on else _('♪ выкл'))
             if self.tracks and self.popup is not None and self.popup.winfo_exists():
                 self.box.current(self.index)
         except tk.TclError:
@@ -304,20 +305,20 @@ class Ambient:
             return
         top = tk.Toplevel(self.a.window)
         self.popup = top
-        top.title('Музыка')
+        top.title(_('Музыка'))
         top.resizable(False, False)
         top.transient(self.a.window)
         body = ttk.Frame(top, padding=10)
         body.pack(fill='both', expand=True)
         if not self.tracks:
-            ttk.Label(body, text='Треков нет. Положи файлы wav, mp3, ogg или flac\nв папку assets/ambient.', justify='left').pack(anchor='w')
+            ttk.Label(body, text=_('Треков нет. Положи файлы wav, mp3, ogg или flac\nв папку assets/ambient.'), justify='left').pack(anchor='w')
         else:
-            ttk.Label(body, text='Трек').pack(anchor='w')
-            self.box = ttk.Combobox(body, values=[n for n, _ in self.tracks], state='readonly', width=30)
+            ttk.Label(body, text=_('Трек')).pack(anchor='w')
+            self.box = ttk.Combobox(body, values=[n for n, _ignored in self.tracks], state='readonly', width=30)
             self.box.current(self.index)
             self.box.pack(fill='x', pady=(2, 8))
             self.box.bind('<<ComboboxSelected>>', lambda e: self.select(self.box.current()))
-            ttk.Label(body, text='Громкость').pack(anchor='w')
+            ttk.Label(body, text=_('Громкость')).pack(anchor='w')
             scale = ttk.Scale(body, from_=0, to=100, orient='horizontal', length=220, command=self.set_volume)
             scale.set(self.prefs['volume'])
             scale.pack(fill='x', pady=(2, 8))

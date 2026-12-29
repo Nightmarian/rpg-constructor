@@ -8,16 +8,17 @@ from editor.scroll_panel import fit_dialog
 from editor.conditions import Condition
 from editor.command_tree import CommandTree
 from engine import hotspots
+from support.i18n import _
 
 CANVAS_W = 640
 CANVAS_H = 400
-HIGHLIGHTS = {'outline': 'Контур', 'bright': 'Осветление', 'both': 'Контур и осветление', 'none': 'Без выделения'}
+HIGHLIGHTS = {'outline': _('Контур'), 'bright': _('Осветление'), 'both': _('Контур и осветление'), 'none': _('Без выделения')}
 
 
 def new_layer(path, bg):
     img = hotspots.load(path)
     if img is None:
-        raise ValueError('Не удалось открыть картинку: ' + path)
+        raise ValueError(_('Не удалось открыть картинку: {0}').format(path))
     return dict(name=os.path.splitext(os.path.basename(path))[0], file=path,
                 x=max(0, (bg.width - img.width) // 2), y=max(0, (bg.height - img.height) // 2),
                 scale=1.0, highlight='outline', once=False, condition={}, commands=[])
@@ -27,12 +28,12 @@ def edit_layers(a, p, background, layers, parent=None):
     owner = parent or a.window
     bg = hotspots.load(background)
     if bg is None:
-        messagebox.showinfo('Слои', 'Сначала выберите фоновую картинку.', parent=owner)
+        messagebox.showinfo(_('Слои'), _('Сначала выберите фоновую картинку.'), parent=owner)
         return None
     layers = copy.deepcopy(layers)
     result = [None]
     w = tk.Toplevel(owner)
-    w.title('Слои интерактивной картинки')
+    w.title(_('Слои интерактивной картинки'))
     fit_dialog(w, 1280, 900)
     footer = ttk.Frame(w, padding=8)
     footer.pack(side='bottom', fill='x')
@@ -53,7 +54,7 @@ def edit_layers(a, p, background, layers, parent=None):
 
     canvas = tk.Canvas(left, width=CANVAS_W, height=CANVAS_H, bg='#222222', highlightthickness=0)
     canvas.pack()
-    ttk.Label(left, text='Перетаскивайте предметы мышью. Нижний в списке лежит сверху.', wraplength=CANVAS_W).pack(anchor='w', pady=4)
+    ttk.Label(left, text=_('Перетаскивайте предметы мышью. Нижний в списке лежит сверху.'), wraplength=CANVAS_W).pack(anchor='w', pady=4)
     list_frame = ttk.Frame(left)
     list_frame.pack(fill='x')
     listbox = tk.Listbox(list_frame, height=5, exportselection=False)
@@ -72,16 +73,16 @@ def edit_layers(a, p, background, layers, parent=None):
     y_var = tk.StringVar()
     hl_var = tk.StringVar()
     once_var = tk.BooleanVar()
-    for row, (text, var) in enumerate((('Название', name_var), ('Масштаб (1 = как файл)', scale_var), ('X на фоне, px', x_var), ('Y на фоне, px', y_var))):
+    for row, (text, var) in enumerate(((_('Название'), name_var), (_('Масштаб (1 = как файл)'), scale_var), (_('X на фоне, px'), x_var), (_('Y на фоне, px'), y_var))):
         ttk.Label(form, text=text).grid(row=row, column=0, sticky='w', pady=3)
         ttk.Entry(form, textvariable=var, width=30).grid(row=row, column=1, sticky='w', pady=3)
-    ttk.Label(form, text='Выделение при наведении').grid(row=4, column=0, sticky='w', pady=3)
+    ttk.Label(form, text=_('Выделение при наведении')).grid(row=4, column=0, sticky='w', pady=3)
     ttk.Combobox(form, textvariable=hl_var, values=list(HIGHLIGHTS.values()), state='readonly', width=28).grid(row=4, column=1, sticky='w', pady=3)
-    ttk.Checkbutton(form, text='Скрыть после клика (запоминается в сохранении)', variable=once_var).grid(row=5, column=0, columnspan=2, sticky='w', pady=3)
-    ttk.Label(right, text='Показывать слой, только если:').pack(anchor='w', pady=(8, 0))
+    ttk.Checkbutton(form, text=_('Скрыть после клика (запоминается в сохранении)'), variable=once_var).grid(row=5, column=0, columnspan=2, sticky='w', pady=3)
+    ttk.Label(right, text=_('Показывать слой, только если:')).pack(anchor='w', pady=(8, 0))
     cond_holder = ttk.Frame(right)
     cond_holder.pack(fill='x')
-    ttk.Label(right, text='Команды при клике на слой:').pack(anchor='w', pady=(8, 0))
+    ttk.Label(right, text=_('Команды при клике на слой:')).pack(anchor='w', pady=(8, 0))
     tree = CommandTree(right, a, p)
     tree.frame.pack(fill='both', expand=True)
 
@@ -119,7 +120,7 @@ def edit_layers(a, p, background, layers, parent=None):
         if cond[0] is not None:
             layers[sel[0]]['condition'] = cond[0].get()
 
-    def store(*_):
+    def store(*_ignored):
         if loading[0] or sel[0] is None:
             return
         layer = layers[sel[0]]
@@ -202,14 +203,14 @@ def edit_layers(a, p, background, layers, parent=None):
         drag[0] = None
 
     def add():
-        names = filedialog.askopenfilenames(parent=w, filetypes=[('Картинки', '*.png *.webp *.gif *.jpg *.jpeg')])
+        names = filedialog.askopenfilenames(parent=w, filetypes=[(_('Картинки'), '*.png *.webp *.gif *.jpg *.jpeg')])
         last = None
         for name in names:
             try:
                 layers.append(new_layer(name, bg))
                 last = len(layers) - 1
             except ValueError as exc:
-                messagebox.showerror('Слои', str(exc), parent=w)
+                messagebox.showerror(_('Слои'), str(exc), parent=w)
         if last is not None:
             choose(last)
 
@@ -217,7 +218,7 @@ def edit_layers(a, p, background, layers, parent=None):
         if sel[0] is None:
             return
         layer = layers[sel[0]]
-        if layer.get('commands') and not messagebox.askyesno('Слои', 'У слоя есть команды. Удалить слой вместе с ними?', parent=w):
+        if layer.get('commands') and not messagebox.askyesno(_('Слои'), _('У слоя есть команды. Удалить слой вместе с ними?'), parent=w):
             return
         layers.pop(sel[0])
         sel[0] = None
@@ -235,7 +236,7 @@ def edit_layers(a, p, background, layers, parent=None):
         refresh_list(sel[0])
         redraw()
 
-    for text, fn in (('Добавить PNG…', add), ('Удалить слой', remove), ('Ниже по списку', lambda: shift(-1)), ('Выше по списку', lambda: shift(1))):
+    for text, fn in ((_('Добавить PNG…'), add), (_('Удалить слой'), remove), (_('Ниже по списку'), lambda: shift(-1)), (_('Выше по списку'), lambda: shift(1))):
         ttk.Button(buttons, text=text, command=fn).pack(side='left', padx=3)
     for var in (name_var, scale_var, x_var, y_var, hl_var, once_var):
         var.trace_add('write', store)
@@ -249,8 +250,8 @@ def edit_layers(a, p, background, layers, parent=None):
         result[0] = layers
         w.destroy()
 
-    ttk.Button(footer, text='ОК', command=save).pack(side='left')
-    ttk.Button(footer, text='Отмена', command=w.destroy).pack(side='right')
+    ttk.Button(footer, text=_('ОК'), command=save).pack(side='left')
+    ttk.Button(footer, text=_('Отмена'), command=w.destroy).pack(side='right')
     refresh_list()
     redraw()
     if hasattr(a, 'theme'):

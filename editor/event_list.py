@@ -6,6 +6,7 @@ from project.schema import active_page
 from editor.graphics_ui import preview
 from editor.event_ui import show
 from editor.text_wrap import wrap_text
+from support.i18n import _
 
 THUMB = 44
 PAD = 6
@@ -26,10 +27,10 @@ class EventList:
         self.frame = ttk.Frame(parent, width=240, padding=6)
         self.frame.pack(side='left', fill='y')
         self.frame.pack_propagate(False)
-        ttk.Label(self.frame, text='События текущей карты').pack(anchor='w')
+        ttk.Label(self.frame, text=_('События текущей карты')).pack(anchor='w')
         self.query = tk.StringVar()
         ttk.Entry(self.frame, textvariable=self.query).pack(fill='x', pady=6)
-        ttk.Button(self.frame, text='Открыть выбранное', command=self.edit).pack(side='bottom', fill='x', pady=5)
+        ttk.Button(self.frame, text=_('Открыть выбранное'), command=self.edit).pack(side='bottom', fill='x', pady=5)
         holder = ttk.Frame(self.frame)
         holder.pack(fill='both', expand=True)
         self.scrollbar = ttk.Scrollbar(holder, orient='vertical')
@@ -44,7 +45,7 @@ class EventList:
         self.tree.bind('<Configure>', self.resized)
         self.tree.bind('<Up>', lambda e: self.step(-1))
         self.tree.bind('<Down>', lambda e: self.step(1))
-        self.query.trace_add('write', lambda *_: self.refresh())
+        self.query.trace_add('write', lambda *_ignored: self.refresh())
         self.refresh()
 
     def pick_font(self):
@@ -150,7 +151,7 @@ class EventList:
         self.draw()
 
     def step(self, delta):
-        ids = [e['id'] for _, _, e in self.rows]
+        ids = [e['id'] for _ignored, _ignored, e in self.rows]
         if ids:
             current = ids.index(self.a.selected) if self.a.selected in ids else (-1 if delta > 0 else len(ids))
             index = max(0, min(len(ids) - 1, current + delta))
@@ -159,7 +160,7 @@ class EventList:
         return 'break'
 
     def see(self, index):
-        top, bottom, _ = self.rows[index]
+        top, bottom, _ignored = self.rows[index]
         total = self.rows[-1][1]
         view_top = self.tree.canvasy(0)
         view_height = self.tree.winfo_height()

@@ -8,18 +8,19 @@ from editor.modal import wait
 from editor.scroll_panel import ScrollPanel, fit_dialog
 from editor.conditions import Condition, options, get_key, label, var_options, var_label, item_options, item_label
 from engine.dialogue_style import check as check_style
+from support.i18n import _
 
 MAX_CHOICES = 10
-FIT_NAMES = {'auto': 'Авто (по пропорциям экрана)', 'fit': 'Вписать целиком', 'cover': 'Заполнить экран (края обрежутся)', 'stretch': 'Растянуть на весь экран'}
-POS_NAMES = {'bottom': 'Снизу', 'center': 'По центру', 'top': 'Сверху'}
-SIDE_NAMES = {'left': 'Слева', 'right': 'Справа'}
-PRESET_LABELS = {'': 'Как у спрайта', 'gray': 'Чёрно-белый', 'sepia': 'Сепия', 'dark': 'Тёмный', 'red': 'Красноватый (гнев)', 'blue': 'Синеватый (холод)', 'ghost': 'Полупрозрачный (призрак)'}
-POSE_MAIN = '(основной спрайт)'
-ALL_PORTRAITS = 'Все портреты'
-NO_SPEAKER = 'Никто (без подсветки)'
+FIT_NAMES = {'auto': _('Авто (по пропорциям экрана)'), 'fit': _('Вписать целиком'), 'cover': _('Заполнить экран (края обрежутся)'), 'stretch': _('Растянуть на весь экран')}
+POS_NAMES = {'bottom': _('Снизу'), 'center': _('По центру'), 'top': _('Сверху')}
+SIDE_NAMES = {'left': _('Слева'), 'right': _('Справа')}
+PRESET_LABELS = {'': _('Как у спрайта'), 'gray': _('Чёрно-белый'), 'sepia': _('Сепия'), 'dark': _('Тёмный'), 'red': _('Красноватый (гнев)'), 'blue': _('Синеватый (холод)'), 'ghost': _('Полупрозрачный (призрак)')}
+POSE_MAIN = _('(основной спрайт)')
+ALL_PORTRAITS = _('Все портреты')
+NO_SPEAKER = _('Никто (без подсветки)')
 LEGACY_TYPES = ('show_portrait', 'hide_portrait')
-WINDOW_FIELDS = (('opacity', 'Прозрачность фона, %', 0, 100), ('height', 'Высота окна', 60, 400), ('margin', 'Отступ от краёв (ширина окна)', 0, 120))
-CAST_MODES = {'keep': 'Не менять (оставить как было)', 'set': 'Задать состав', 'clear': 'Убрать всех'}
+WINDOW_FIELDS = (('opacity', _('Прозрачность фона, %'), 0, 100), ('height', _('Высота окна'), 60, 400), ('margin', _('Отступ от краёв (ширина окна)'), 0, 120))
+CAST_MODES = {'keep': _('Не менять (оставить как было)'), 'set': _('Задать состав'), 'clear': _('Убрать всех')}
 from engine.portraits import DIM_DEFAULT, resolve as resolve_portrait
 
 
@@ -42,9 +43,9 @@ def cast_members(p, rows):
     for r in rows:
         cid = next((k for k, ch in chars.items() if ch['name'] == r['char'].get()), None)
         if cid is None:
-            raise ValueError('Выберите персонажа в каждой строке состава или удалите пустую строку')
+            raise ValueError(_('Выберите персонажа в каждой строке состава или удалите пустую строку'))
         if cid in seen:
-            raise ValueError('Персонаж «' + chars[cid]['name'] + '» указан в составе дважды')
+            raise ValueError(_('Персонаж «{0}» указан в составе дважды').format(chars[cid]['name']))
         seen.add(cid)
         member = dict(char=cid)
         pose = next((s['id'] for s in chars[cid]['poses'] if s['name'] == r['pose'].get()), None)
@@ -55,14 +56,14 @@ def cast_members(p, rows):
             member['preset'] = preset
         result.append(member)
     return result
-TYPES = {'Общий переключатель': 'switch', 'Локальный переключатель': 'self_switch', 'Переменная (число)': 'variable', 'Дать предмет': 'give_item', 'Забрать предмет': 'take_item', 'Показать текст': 'text', 'Выбор (варианты ответа)': 'choice', 'Если / Иначе': 'if', 'Блок «Одновременно»': 'parallel', 'Перейти на локацию': 'transfer', 'Ожидание': 'wait', 'Проиграть звук': 'sound', 'Показать картинку': 'show_image', 'Показать видео': 'show_video', 'Скрыть картинку': 'hide_image', 'Скрыть героя': 'hide_hero', 'Показать героя': 'show_hero', 'Затемнить экран': 'fade_out', 'Осветлить экран / вспышка': 'fade_in', 'Сохранить игру': 'save_game', 'Одновременно (И)': 'and', 'Интерактивная картинка': 'interactive', 'Показать портрет': 'show_portrait', 'Убрать портрет': 'hide_portrait', 'Комментарий': 'comment', 'Разделитель': 'separator'}
+TYPES = {_('Общий переключатель'): 'switch', _('Локальный переключатель'): 'self_switch', _('Переменная (число)'): 'variable', _('Дать предмет'): 'give_item', _('Забрать предмет'): 'take_item', _('Показать текст'): 'text', _('Выбор (варианты ответа)'): 'choice', _('Если / Иначе'): 'if', _('Блок «Одновременно»'): 'parallel', _('Перейти на локацию'): 'transfer', _('Ожидание'): 'wait', _('Проиграть звук'): 'sound', _('Показать картинку'): 'show_image', _('Показать видео'): 'show_video', _('Скрыть картинку'): 'hide_image', _('Скрыть героя'): 'hide_hero', _('Показать героя'): 'show_hero', _('Затемнить экран'): 'fade_out', _('Осветлить экран / вспышка'): 'fade_in', _('Сохранить игру'): 'save_game', _('Одновременно (И)'): 'and', _('Интерактивная картинка'): 'interactive', _('Показать портрет'): 'show_portrait', _('Убрать портрет'): 'hide_portrait', _('Комментарий'): 'comment', _('Разделитель'): 'separator'}
 
 def edit(a, p, old=None):
     c = copy.deepcopy(old) if old else dict(type=next(iter(TYPES.values())))
     result = [None]
     w = tk.Toplevel(a.window)
     w.withdraw()
-    w.title('Команда')
+    w.title(_('Команда'))
     fit_dialog(w, 620, 280)
     footer = ttk.Frame(w, padding=8)
     footer.pack(side='bottom', fill='x')
@@ -73,11 +74,11 @@ def edit(a, p, old=None):
     scroll.pack(side='left', fill='both', expand=True)
     body = scroll.content
     preview_frame = ttk.Frame(w, padding=8)
-    ttk.Label(preview_frame, text='Так будет выглядеть окно').pack(anchor='w')
+    ttk.Label(preview_frame, text=_('Так будет выглядеть окно')).pack(anchor='w')
     preview_label = tk.Label(preview_frame)
     preview_label.pack()
     insert_var = tk.StringVar()
-    ttk.Label(preview_frame, text='Вставить значение переменной в текст:').pack(anchor='w', pady=(12, 2))
+    ttk.Label(preview_frame, text=_('Вставить значение переменной в текст:')).pack(anchor='w', pady=(12, 2))
     insert_box = ttk.Combobox(preview_frame, textvariable=insert_var, values=var_options(p)[1:], state='readonly', width=40)
     insert_box.pack(anchor='w')
 
@@ -87,15 +88,23 @@ def edit(a, p, old=None):
             extra[0].insert('insert', '{' + key + '}')
             extra[0].focus_set()
             refresh_preview()
-    ttk.Button(preview_frame, text='Вставить в текст', command=insert_variable).pack(anchor='w', pady=4)
-    ttk.Label(preview_frame, text='В игре {var_001} заменится текущим числом.', wraplength=420).pack(anchor='w')
+    ttk.Button(preview_frame, text=_('Вставить в текст'), command=insert_variable).pack(anchor='w', pady=4)
+    ttk.Label(preview_frame, text=_('В игре {var_001} заменится текущим числом.'), wraplength=420).pack(anchor='w')
     traced = set()
     values = {}
     extra = [None]
     cast_state = dict(mode='keep' if c.get('cast') is None else ('set' if c['cast'] else 'clear'), rows=cast_var_rows(p, c.get('cast') or []))
-    rows = [dict(var=tk.StringVar(value=o.get('label', '')), commands=copy.deepcopy(o.get('commands', []))) for o in c.get('options', [])]
+    def shown_label(value):
+        from support.i18n import current_language
+        from project import translations as tr_mod
+        code = tr_mod.editing_language(p, current_language())
+        if not code or c.get('type') != 'choice':
+            return value
+        return tr_mod.translate(p, code, value)
+
+    rows = [dict(var=tk.StringVar(value=shown_label(o.get('label', ''))), orig=o.get('label', ''), commands=copy.deepcopy(o.get('commands', []))) for o in c.get('options', [])]
     if not rows:
-        rows = [dict(var=tk.StringVar(value='Да'), commands=[]), dict(var=tk.StringVar(value='Нет'), commands=[])]
+        rows = [dict(var=tk.StringVar(value=_('Да')), commands=[]), dict(var=tk.StringVar(value=_('Нет')), commands=[])]
     else_on = tk.BooleanVar(value=bool(c.get('has_else', bool(c.get('else')))))
     cancel = dict(on=tk.BooleanVar(value=c.get('cancel') is not None), commands=copy.deepcopy(c.get('cancel') or []))
 
@@ -111,13 +120,13 @@ def edit(a, p, old=None):
         faces = p.get('faces', {})
         ref = c.get('face') or {}
         current = faces.get(ref.get('id'))
-        face_widget = field(row, 'face_id', 'Аватарка', current['name'] if current else 'Нет', ['Нет'] + [f['name'] for f in faces.values()])
+        face_widget = field(row, 'face_id', _('Аватарка'), current['name'] if current else _('Нет'), [_('Нет')] + [f['name'] for f in faces.values()])
         names = [e['name'] for e in current['emotions']] if current else []
         chosen = next((e['name'] for e in (current or {}).get('emotions', []) if e['id'] == ref.get('emotion')), names[0] if names else '')
-        emotion_widget = field(row + 1, 'face_emotion', 'Эмоция', chosen, names)
-        ttk.Label(body, text='Аватарки и эмоции создаются в меню Ресурсы → Аватарки и эмоции…').grid(row=row + 2, column=0, columnspan=3, sticky='w')
+        emotion_widget = field(row + 1, 'face_emotion', _('Эмоция'), chosen, names)
+        ttk.Label(body, text=_('Аватарки и эмоции создаются в меню Ресурсы → Аватарки и эмоции…')).grid(row=row + 2, column=0, columnspan=3, sticky='w')
 
-        def update(*_):
+        def update(*_ignored):
             face = next((f for f in p.get('faces', {}).values() if f['name'] == values['face_id'].get()), None)
             listing = [e['name'] for e in face['emotions']] if face else []
             emotion_widget['values'] = listing
@@ -130,12 +139,12 @@ def edit(a, p, old=None):
             keep = values['face_emotion'].get()
             show_faces(a)
             fresh = p.get('faces', {})
-            face_widget['values'] = ['Нет'] + [f['name'] for f in fresh.values()]
-            values['face_id'].set(fresh[before]['name'] if before in fresh else 'Нет')
+            face_widget['values'] = [_('Нет')] + [f['name'] for f in fresh.values()]
+            values['face_id'].set(fresh[before]['name'] if before in fresh else _('Нет'))
             update()
             if keep in list(emotion_widget['values']):
                 values['face_emotion'].set(keep)
-        ttk.Button(body, text='Редактировать…', command=edit_faces).grid(row=row, column=2, padx=4)
+        ttk.Button(body, text=_('Редактировать…'), command=edit_faces).grid(row=row, column=2, padx=4)
 
     def read_face():
         faces = p.get('faces', {})
@@ -145,17 +154,17 @@ def edit(a, p, old=None):
             return None
         eid = next((e['id'] for e in face['emotions'] if e['name'] == values['face_emotion'].get()), None)
         if eid is None:
-            raise ValueError('Выберите эмоцию аватарки (добавьте её в Ресурсы → Аватарки и эмоции…)')
+            raise ValueError(_('Выберите эмоцию аватарки (добавьте её в Ресурсы → Аватарки и эмоции…)'))
         return dict(id=fid, emotion=eid)
 
     def style_fields(row):
         s = c.get('style', {})
-        ttk.Label(body, text='Окно этой реплики (пусто — как в настройках проекта)').grid(row=row, column=0, columnspan=3, sticky='w', pady=(12, 2))
-        field(row + 1, 'st_position', 'Положение окна', POS_NAMES.get(s.get('position'), 'Как в проекте'), ['Как в проекте'] + list(POS_NAMES.values()))
-        field(row + 2, 'st_face_side', 'Сторона аватарки', SIDE_NAMES.get(s.get('face_side'), 'Как в проекте'), ['Как в проекте'] + list(SIDE_NAMES.values()))
-        field(row + 3, 'st_text_color', 'Цвет текста, #rrggbb', s.get('text_color', ''))
-        field(row + 4, 'st_name_color', 'Цвет имени, #rrggbb', s.get('name_color', ''))
-        field(row + 5, 'st_speed', 'Печать, символов/с', s.get('speed', ''))
+        ttk.Label(body, text=_('Окно этой реплики (пусто — как в настройках проекта)')).grid(row=row, column=0, columnspan=3, sticky='w', pady=(12, 2))
+        field(row + 1, 'st_position', _('Положение окна'), POS_NAMES.get(s.get('position'), _('Как в проекте')), [_('Как в проекте')] + list(POS_NAMES.values()))
+        field(row + 2, 'st_face_side', _('Сторона аватарки'), SIDE_NAMES.get(s.get('face_side'), _('Как в проекте')), [_('Как в проекте')] + list(SIDE_NAMES.values()))
+        field(row + 3, 'st_text_color', _('Цвет текста, #rrggbb'), s.get('text_color', ''))
+        field(row + 4, 'st_name_color', _('Цвет имени, #rrggbb'), s.get('name_color', ''))
+        field(row + 5, 'st_speed', _('Печать, символов/с'), s.get('speed', ''))
         for shift_row, color_key in ((3, 'st_text_color'), (4, 'st_name_color')):
             def choose_color(var=values[color_key]):
                 current = var.get().strip()
@@ -163,7 +172,7 @@ def edit(a, p, old=None):
                 chosen = colorchooser.askcolor(color=start, parent=w)
                 if chosen and chosen[1]:
                     var.set(chosen[1])
-            ttk.Button(body, text='Выбрать…', command=choose_color).grid(row=row + shift_row, column=2, padx=4)
+            ttk.Button(body, text=_('Выбрать…'), command=choose_color).grid(row=row + shift_row, column=2, padx=4)
 
     def read_style():
         style = {}
@@ -192,7 +201,7 @@ def edit(a, p, old=None):
             name = filedialog.askopenfilename(parent=w, filetypes=patterns)
             if name:
                 var.set(name)
-        ttk.Button(body, text='Выбрать…', command=choose).grid(row=row, column=2, padx=4)
+        ttk.Button(body, text=_('Выбрать…'), command=choose).grid(row=row, column=2, padx=4)
 
     def draw_rows(holder, controls):
         for child in holder.winfo_children():
@@ -204,9 +213,9 @@ def edit(a, p, old=None):
             ttk.Button(holder, text='↑', width=3, command=lambda i=i: shift(i, -1, holder, controls)).grid(row=i, column=2, padx=2)
             ttk.Button(holder, text='↓', width=3, command=lambda i=i: shift(i, 1, holder, controls)).grid(row=i, column=3, padx=2)
             ttk.Button(holder, text='✕', width=3, command=lambda i=i: remove(i, holder, controls)).grid(row=i, column=4, padx=2)
-        add = ttk.Button(controls, text='Добавить вариант', command=lambda: add_row(holder, controls))
+        add = ttk.Button(controls, text=_('Добавить вариант'), command=lambda: add_row(holder, controls))
         add.pack(side='left')
-        ttk.Label(controls, text='  (от 2 до ' + str(MAX_CHOICES) + ')').pack(side='left')
+        ttk.Label(controls, text=_('  (от 2 до {0})').format(str(MAX_CHOICES))).pack(side='left')
         if len(rows) >= MAX_CHOICES:
             add.state(['disabled'])
         for row in rows:
@@ -223,9 +232,9 @@ def edit(a, p, old=None):
 
     def remove(i, holder, controls):
         if len(rows) <= 2:
-            messagebox.showinfo('Выбор', 'Нужно минимум два варианта.', parent=w)
+            messagebox.showinfo(_('Выбор'), _('Нужно минимум два варианта.'), parent=w)
             return
-        if rows[i]['commands'] and (not messagebox.askyesno('Выбор', 'У этого варианта есть команды. Удалить вариант вместе с ними?', parent=w)):
+        if rows[i]['commands'] and (not messagebox.askyesno(_('Выбор'), _('У этого варианта есть команды. Удалить вариант вместе с ними?'), parent=w)):
             return
         rows.pop(i)
         draw_rows(holder, controls)
@@ -246,7 +255,7 @@ def edit(a, p, old=None):
             values['tx'].set(got[0])
             values['ty'].set(got[1])
 
-    def refresh_preview(*_):
+    def refresh_preview(*_ignored):
         try:
             kind_now = TYPES[kind.get()]
             if kind_now not in ('text', 'choice') or extra[0] is None:
@@ -308,9 +317,9 @@ def edit(a, p, old=None):
             try:
                 number = int(raw)
             except ValueError:
-                raise ValueError(label + ': нужно целое число')
+                raise ValueError(_('{0}: нужно целое число').format(label))
             if not low <= number <= high:
-                raise ValueError(label + ': от ' + str(low) + ' до ' + str(high))
+                raise ValueError(_('{0}: от {1} до {2}').format(label, str(low), str(high)))
             result[key] = number
         return result
 
@@ -331,7 +340,7 @@ def edit(a, p, old=None):
         cast_ui['box'] = box
         box.pack(anchor='w', fill='x', pady=(10, 0))
         fresh = []
-        window = ttk.LabelFrame(box, text='Окно этой реплики (пусто — как в проекте)', padding=6)
+        window = ttk.LabelFrame(box, text=_('Окно этой реплики (пусто — как в проекте)'), padding=6)
         window.pack(fill='x')
         override = c.get('style') or {}
         for i, (key, label, low, high) in enumerate(WINDOW_FIELDS):
@@ -340,11 +349,11 @@ def edit(a, p, old=None):
             values['st_' + key] = var
             fresh.append(var)
             ttk.Entry(window, textvariable=var, width=7).grid(row=i, column=1, padx=6, pady=2)
-        cast = ttk.LabelFrame(box, text='Кто на сцене (крупные спрайты)', padding=6)
+        cast = ttk.LabelFrame(box, text=_('Кто на сцене (крупные спрайты)'), padding=6)
         cast.pack(fill='x', pady=(8, 0))
         if not chars:
-            ttk.Label(cast, text='Персонажей пока нет.').pack(anchor='w')
-            ttk.Button(cast, text='Крупные спрайты…', command=open_library).pack(anchor='w', pady=4)
+            ttk.Label(cast, text=_('Персонажей пока нет.')).pack(anchor='w')
+            ttk.Button(cast, text=_('Крупные спрайты…'), command=open_library).pack(anchor='w', pady=4)
         else:
             mode_var = tk.StringVar(value=CAST_MODES[cast_state['mode']])
             values['cast_mode'] = mode_var
@@ -354,11 +363,11 @@ def edit(a, p, old=None):
             holder.grid(row=1, column=0, columnspan=2, sticky='w', pady=4)
             buttons = ttk.Frame(cast)
             buttons.grid(row=2, column=0, columnspan=2, sticky='w')
-            library_button = ttk.Button(buttons, text='Крупные спрайты…', command=open_library)
+            library_button = ttk.Button(buttons, text=_('Крупные спрайты…'), command=open_library)
             library_button.pack(side='left')
-            adder = ttk.Button(buttons, text='Добавить участника')
+            adder = ttk.Button(buttons, text=_('Добавить участника'))
             adder.pack(side='left', padx=(0, 6), before=library_button)
-            ttk.Label(cast, text='Говорит').grid(row=3, column=0, sticky='w', pady=(6, 0))
+            ttk.Label(cast, text=_('Говорит')).grid(row=3, column=0, sticky='w', pady=(6, 0))
             chosen = kept.get('speaker')
             if chosen not in names + [NO_SPEAKER]:
                 chosen = next((ch['name'] for k, ch in chars.items() if k == c.get('speaker')), NO_SPEAKER)
@@ -415,7 +424,7 @@ def edit(a, p, old=None):
                     resize_for('text')
                     refresh_preview()
 
-            def mode_changed(*_):
+            def mode_changed(*_ignored):
                 cast_state['mode'] = next(k for k, label in CAST_MODES.items() if label == mode_var.get())
                 if cast_state['mode'] == 'set' and not cast_state['rows']:
                     new_row()
@@ -442,10 +451,10 @@ def edit(a, p, old=None):
 
     def toggle_else():
         if not else_on.get() and c.get('else'):
-            if not messagebox.askyesno('Команда', 'В ветке «ИНАЧЕ» есть команды. Убрать ветку вместе с ними?', parent=w):
+            if not messagebox.askyesno(_('Команда'), _('В ветке «ИНАЧЕ» есть команды. Убрать ветку вместе с ними?'), parent=w):
                 else_on.set(True)
 
-    def rebuild(*_):
+    def rebuild(*_ignored):
         for child in body.winfo_children():
             child.destroy()
         values.clear()
@@ -457,18 +466,18 @@ def edit(a, p, old=None):
         t = TYPES[kind.get()]
         if t in ('text', 'comment'):
             if t == 'text':
-                field(0, 'name', 'Имя', c.get('name', ''))
-            ttk.Label(body, text='Текст' if t == 'text' else 'Заметка').grid(row=1, column=0, sticky='nw', pady=6, padx=(0, 8))
+                field(0, 'name', _('Имя'), shown_text(c.get('name', '')))
+            ttk.Label(body, text=_('Текст') if t == 'text' else _('Заметка')).grid(row=1, column=0, sticky='nw', pady=6, padx=(0, 8))
             text = tk.Text(body, width=56, height=14, wrap='word', font=('Segoe UI', 11))
             text.grid(row=1, column=1, columnspan=2, pady=6, sticky='w')
-            text.insert('1.0', c.get('text', ''))
+            text.insert('1.0', shown_text(c.get('text', '')))
             extra[0] = text
             if t == 'text':
                 face_fields(2)
                 style_fields(5)
                 side_blocks()
             else:
-                ttk.Label(body, text='Заметка для автора: в игре не показывается и ничего не делает. Нужна, чтобы подписать кусок события (например, «Здесь начинается квест»).', wraplength=520, justify='left').grid(row=2, column=0, columnspan=3, sticky='w', pady=6)
+                ttk.Label(body, text=_('Заметка для автора: в игре не показывается и ничего не делает. Нужна, чтобы подписать кусок события (например, «Здесь начинается квест»).'), wraplength=520, justify='left').grid(row=2, column=0, columnspan=3, sticky='w', pady=6)
         elif t == 'show_portrait':
             chars = p.get('portraits', {})
             names = [ch['name'] for ch in chars.values()]
@@ -479,109 +488,109 @@ def edit(a, p, old=None):
             def pose_names(name):
                 ch = next((x for x in chars.values() if x['name'] == name), None)
                 return [POSE_MAIN] + ([s['name'] for s in ch['poses']] if ch else [])
-            field(0, 'pchar', 'Персонаж', first, names)
+            field(0, 'pchar', _('Персонаж'), first, names)
             chosen = next((s['name'] for s in (current or {}).get('poses', []) if s['id'] == ref.get('pose')), POSE_MAIN)
-            pose_widget = field(1, 'ppose', 'Спрайт', chosen, pose_names(first))
-            field(2, 'ppreset', 'Фильтр на время показа', PRESET_LABELS.get(c.get('preset') or '', PRESET_LABELS['']), list(PRESET_LABELS.values()))
-            ttk.Label(body, text='Персонажи и спрайты создаются в меню Ресурсы → Крупные спрайты…  Повторная команда для того же персонажа меняет его спрайт. Если спрайт не выбран, показывается основной.', wraplength=520, justify='left').grid(row=3, column=0, columnspan=3, sticky='w', pady=6)
+            pose_widget = field(1, 'ppose', _('Спрайт'), chosen, pose_names(first))
+            field(2, 'ppreset', _('Фильтр на время показа'), PRESET_LABELS.get(c.get('preset') or '', PRESET_LABELS['']), list(PRESET_LABELS.values()))
+            ttk.Label(body, text=_('Персонажи и спрайты создаются в меню Ресурсы → Крупные спрайты…  Повторная команда для того же персонажа меняет его спрайт. Если спрайт не выбран, показывается основной.'), wraplength=520, justify='left').grid(row=3, column=0, columnspan=3, sticky='w', pady=6)
 
-            def update_poses(*_):
+            def update_poses(*_ignored):
                 pose_widget['values'] = pose_names(values['pchar'].get())
                 values['ppose'].set(POSE_MAIN)
             values['pchar'].trace_add('write', update_poses)
         elif t == 'hide_portrait':
             chars = p.get('portraits', {})
             current = chars.get(c.get('char'))
-            field(0, 'pchar', 'Кого убрать', current['name'] if current else ALL_PORTRAITS, [ALL_PORTRAITS] + [ch['name'] for ch in chars.values()])
+            field(0, 'pchar', _('Кого убрать'), current['name'] if current else ALL_PORTRAITS, [ALL_PORTRAITS] + [ch['name'] for ch in chars.values()])
         elif t == 'choice':
-            field(0, 'name', 'Имя', c.get('name', ''))
-            ttk.Label(body, text='Вопрос или реплика').grid(row=1, column=0, sticky='nw', pady=6, padx=(0, 8))
+            field(0, 'name', _('Имя'), shown_text(c.get('name', '')))
+            ttk.Label(body, text=_('Вопрос или реплика')).grid(row=1, column=0, sticky='nw', pady=6, padx=(0, 8))
             text = tk.Text(body, width=56, height=7, wrap='word', font=('Segoe UI', 11))
             text.grid(row=1, column=1, columnspan=2, pady=6, sticky='w')
-            text.insert('1.0', c.get('text', ''))
+            text.insert('1.0', shown_text(c.get('text', '')))
             extra[0] = text
-            ttk.Label(body, text='Варианты ответа').grid(row=3, column=0, sticky='nw', pady=6, padx=(0, 8))
+            ttk.Label(body, text=_('Варианты ответа')).grid(row=3, column=0, sticky='nw', pady=6, padx=(0, 8))
             holder = ttk.Frame(body)
             holder.grid(row=3, column=1, sticky='w', pady=2)
             controls = ttk.Frame(body)
             controls.grid(row=4, column=1, sticky='w', pady=6)
             draw_rows(holder, controls)
-            ttk.Checkbutton(body, text='Можно отменить (Escape)', variable=cancel['on']).grid(row=5, column=0, columnspan=3, sticky='w', pady=4)
-            ttk.Label(body, text='Команды каждого варианта добавляются в списке команд под самим выбором: выберите строку «ВАРИАНТ …» и нажмите «Добавить». Чтобы запомнить выбор, включите в варианте локальный или общий переключатель.', wraplength=520, justify='left').grid(row=6, column=0, columnspan=3, sticky='w', pady=6)
+            ttk.Checkbutton(body, text=_('Можно отменить (Escape)'), variable=cancel['on']).grid(row=5, column=0, columnspan=3, sticky='w', pady=4)
+            ttk.Label(body, text=_('Команды каждого варианта добавляются в списке команд под самим выбором: выберите строку «ВАРИАНТ …» и нажмите «Добавить». Чтобы запомнить выбор, включите в варианте локальный или общий переключатель.'), wraplength=520, justify='left').grid(row=6, column=0, columnspan=3, sticky='w', pady=6)
             face_fields(7)
             style_fields(10)
         elif t == 'separator':
-            ttk.Label(body, text='Визуальная разделительная строка. Ничего не выполняет.').pack(pady=12)
+            ttk.Label(body, text=_('Визуальная разделительная строка. Ничего не выполняет.')).pack(pady=12)
         elif t in ('switch', 'self_switch'):
             choices = options(p)[1:] if t == 'switch' else ['A', 'B', 'C', 'D']
             value = label(p, c.get('flag', '')) if t == 'switch' else c.get('flag', 'A')
-            field(0, 'flag', 'Переключатель', value if value in choices else choices[0] if choices else '', choices)
-            field(1, 'operation', 'Действие', {'on': 'Включить', 'off': 'Выключить', 'toggle': 'Переключить'}.get(c.get('operation'), 'Включить'), ['Включить', 'Выключить', 'Переключить'])
+            field(0, 'flag', _('Переключатель'), value if value in choices else choices[0] if choices else '', choices)
+            field(1, 'operation', _('Действие'), {'on': _('Включить'), 'off': _('Выключить'), 'toggle': _('Переключить')}.get(c.get('operation'), _('Включить')), [_('Включить'), _('Выключить'), _('Переключить')])
         elif t == 'variable':
             choices = var_options(p)[1:]
             value = var_label(p, c.get('var', ''))
-            field(0, 'var', 'Переменная', value if value in choices else choices[0] if choices else '', choices)
-            field(1, 'operation', 'Действие', {'set': 'Установить', 'add': 'Прибавить', 'sub': 'Вычесть'}.get(c.get('operation'), 'Установить'), ['Установить', 'Прибавить', 'Вычесть'])
-            field(2, 'amount', 'Число', c.get('value', 0))
-            ttk.Label(body, text='Переменные создаются в меню Сцена → Переменные…').grid(row=3, column=0, columnspan=2, sticky='w', pady=8)
+            field(0, 'var', _('Переменная'), value if value in choices else choices[0] if choices else '', choices)
+            field(1, 'operation', _('Действие'), {'set': _('Установить'), 'add': _('Прибавить'), 'sub': _('Вычесть')}.get(c.get('operation'), _('Установить')), [_('Установить'), _('Прибавить'), _('Вычесть')])
+            field(2, 'amount', _('Число'), c.get('value', 0))
+            ttk.Label(body, text=_('Переменные создаются в меню Сцена → Переменные…')).grid(row=3, column=0, columnspan=2, sticky='w', pady=8)
         elif t in ('give_item', 'take_item'):
             choices = item_options(p)[1:]
             current = item_label(p, c.get('item', ''))
-            field(0, 'item', 'Предмет', current if current in choices else choices[0] if choices else '', choices)
-            field(1, 'count', 'Количество', c.get('count', 1))
-            ttk.Label(body, text='Предметы создаются в меню Ресурсы → Предметы…').grid(row=2, column=0, columnspan=2, sticky='w', pady=8)
+            field(0, 'item', _('Предмет'), current if current in choices else choices[0] if choices else '', choices)
+            field(1, 'count', _('Количество'), c.get('count', 1))
+            ttk.Label(body, text=_('Предметы создаются в меню Ресурсы → Предметы…')).grid(row=2, column=0, columnspan=2, sticky='w', pady=8)
         elif t == 'transfer':
-            field(0, 'target', 'Карта', c.get('target', a.world.map_id), list(p['maps']))
-            field(1, 'tx', 'Клетка X', c.get('tx', 1))
-            field(2, 'ty', 'Клетка Y', c.get('ty', 1))
-            field(3, 'direction', 'Направление 0↓1←2→3↑', c.get('direction', 0), ['0', '1', '2', '3'])
-            field(4, 'fade', 'Переход', 'Затемнение' if c.get('fade', True) else 'Без эффекта', ['Затемнение', 'Без эффекта'])
-            ttk.Button(body, text='Выбрать точку на карте…', command=pick_point).grid(row=5, column=1, sticky='w', pady=6)
+            field(0, 'target', _('Карта'), c.get('target', a.world.map_id), list(p['maps']))
+            field(1, 'tx', _('Клетка X'), c.get('tx', 1))
+            field(2, 'ty', _('Клетка Y'), c.get('ty', 1))
+            field(3, 'direction', _('Направление 0↓1←2→3↑'), c.get('direction', 0), ['0', '1', '2', '3'])
+            field(4, 'fade', _('Переход'), _('Затемнение') if c.get('fade', True) else _('Без эффекта'), [_('Затемнение'), _('Без эффекта')])
+            ttk.Button(body, text=_('Выбрать точку на карте…'), command=pick_point).grid(row=5, column=1, sticky='w', pady=6)
         elif t == 'sound':
-            file_field(0, 'file', 'Файл WAV', c.get('file', ''), [('WAV-звук', '*.wav')])
-            field(1, 'volume', 'Громкость 0–100', c.get('volume', 100))
+            file_field(0, 'file', _('Файл WAV'), c.get('file', ''), [(_('WAV-звук'), '*.wav')])
+            field(1, 'volume', _('Громкость 0–100'), c.get('volume', 100))
         elif t == 'show_image':
-            file_field(0, 'file', 'Картинка или GIF', c.get('file', ''), [('Картинка или GIF', '*.png *.jpg *.jpeg *.gif')])
-            field(1, 'transition', 'Появление', 'Плавно' if c.get('transition', 'fade') == 'fade' else 'Сразу', ['Плавно', 'Сразу'])
-            field(2, 'duration', 'Длительность перехода, сек', c.get('duration', 0.5))
-            field(3, 'fit', 'Размещение', FIT_NAMES.get(c.get('fit', 'auto'), FIT_NAMES['auto']), list(FIT_NAMES.values()))
-            ttk.Label(body, text='Авто: если пропорции картинки близки к экрану, она заполняет его (края чуть обрезаются), иначе вписывается целиком.', wraplength=520, justify='left').grid(row=4, column=0, columnspan=3, sticky='w', pady=6)
+            file_field(0, 'file', _('Картинка или GIF'), c.get('file', ''), [(_('Картинка или GIF'), '*.png *.jpg *.jpeg *.gif')])
+            field(1, 'transition', _('Появление'), _('Плавно') if c.get('transition', 'fade') == 'fade' else _('Сразу'), [_('Плавно'), _('Сразу')])
+            field(2, 'duration', _('Длительность перехода, сек'), c.get('duration', 0.5))
+            field(3, 'fit', _('Размещение'), FIT_NAMES.get(c.get('fit', 'auto'), FIT_NAMES['auto']), list(FIT_NAMES.values()))
+            ttk.Label(body, text=_('Авто: если пропорции картинки близки к экрану, она заполняет его (края чуть обрезаются), иначе вписывается целиком.'), wraplength=520, justify='left').grid(row=4, column=0, columnspan=3, sticky='w', pady=6)
         elif t == 'show_video':
-            file_field(0, 'file', 'Видео MP4/WebM', c.get('file', ''), [('Видео', '*.mp4 *.webm *.avi')])
-            field(1, 'transition', 'Появление', 'Плавно' if c.get('transition', 'fade') == 'fade' else 'Сразу', ['Плавно', 'Сразу'])
-            field(2, 'duration', 'Длительность перехода, сек', c.get('duration', 0.5))
-            field(3, 'fit', 'Размещение', FIT_NAMES.get(c.get('fit', 'auto'), FIT_NAMES['auto']), list(FIT_NAMES.values()))
-            ttk.Label(body, text='Авто: если пропорции видео близки к экрану, оно заполняет его (края чуть обрезаются), иначе вписывается целиком.', wraplength=520, justify='left').grid(row=4, column=0, columnspan=3, sticky='w', pady=6)
+            file_field(0, 'file', _('Видео MP4/WebM'), c.get('file', ''), [(_('Видео'), '*.mp4 *.webm *.avi')])
+            field(1, 'transition', _('Появление'), _('Плавно') if c.get('transition', 'fade') == 'fade' else _('Сразу'), [_('Плавно'), _('Сразу')])
+            field(2, 'duration', _('Длительность перехода, сек'), c.get('duration', 0.5))
+            field(3, 'fit', _('Размещение'), FIT_NAMES.get(c.get('fit', 'auto'), FIT_NAMES['auto']), list(FIT_NAMES.values()))
+            ttk.Label(body, text=_('Авто: если пропорции видео близки к экрану, оно заполняет его (края чуть обрезаются), иначе вписывается целиком.'), wraplength=520, justify='left').grid(row=4, column=0, columnspan=3, sticky='w', pady=6)
         elif t == 'interactive':
-            file_field(0, 'file', 'Фон (картинка)', c.get('background', ''), [('Картинка', '*.png *.jpg *.jpeg *.webp')])
-            field(1, 'auto', 'Закрыть, когда слоёв не осталось', 'Да' if c.get('auto_close') else 'Нет', ['Нет', 'Да'])
-            ttk.Button(body, text='Слои и команды…', command=open_layers).grid(row=2, column=1, sticky='w', pady=8)
-            ttk.Label(body, text='Фон и слои-PNG показываются поверх карты. Мышь выделяет предмет по его контуру, клик запускает команды слоя, Esc закрывает картинку. Пока она открыта, событие ждёт.', wraplength=520, justify='left').grid(row=3, column=0, columnspan=3, sticky='w', pady=6)
+            file_field(0, 'file', _('Фон (картинка)'), c.get('background', ''), [(_('Картинка'), '*.png *.jpg *.jpeg *.webp')])
+            field(1, 'auto', _('Закрыть, когда слоёв не осталось'), _('Да') if c.get('auto_close') else _('Нет'), [_('Нет'), _('Да')])
+            ttk.Button(body, text=_('Слои и команды…'), command=open_layers).grid(row=2, column=1, sticky='w', pady=8)
+            ttk.Label(body, text=_('Фон и слои-PNG показываются поверх карты. Мышь выделяет предмет по его контуру, клик запускает команды слоя, Esc закрывает картинку. Пока она открыта, событие ждёт.'), wraplength=520, justify='left').grid(row=3, column=0, columnspan=3, sticky='w', pady=6)
         elif t == 'hide_image':
-            ttk.Label(body, text='Убирает последнюю показанную картинку или видео.').pack(pady=12)
+            ttk.Label(body, text=_('Убирает последнюю показанную картинку или видео.')).pack(pady=12)
         elif t in ('hide_hero', 'show_hero'):
-            field(0, 'seconds', 'Длительность, сек (0 — мгновенно)', c.get('seconds', 1.0))
-            ttk.Label(body, text='Герой плавно исчезнет за указанное время и перестанет двигаться.' if t == 'hide_hero' else 'Герой плавно появится за указанное время.', wraplength=500).grid(row=1, column=0, columnspan=2, sticky='w', pady=8)
+            field(0, 'seconds', _('Длительность, сек (0 — мгновенно)'), c.get('seconds', 1.0))
+            ttk.Label(body, text=_('Герой плавно исчезнет за указанное время и перестанет двигаться.') if t == 'hide_hero' else _('Герой плавно появится за указанное время.'), wraplength=500).grid(row=1, column=0, columnspan=2, sticky='w', pady=8)
         elif t == 'save_game':
-            field(0, 'mode', 'Как сохранять', 'Сразу в слот' if c.get('mode') == 'auto' else 'Окно выбора слота', ['Окно выбора слота', 'Сразу в слот'])
-            field(1, 'slot', 'Слот для «Сразу в слот» (1–30)', c.get('slot', 1))
-            ttk.Label(body, text='Игра ставится на паузу: откроется окно выбора слота или сохранение пройдёт тихо. После этого событие продолжится. После загрузки событие заново не запускается, поэтому ставьте сохранение в конце события. Для работы нужно включить меню игры.', wraplength=520, justify='left').grid(row=2, column=0, columnspan=3, sticky='w', pady=8)
+            field(0, 'mode', _('Как сохранять'), _('Сразу в слот') if c.get('mode') == 'auto' else _('Окно выбора слота'), [_('Окно выбора слота'), _('Сразу в слот')])
+            field(1, 'slot', _('Слот для «Сразу в слот» (1–30)'), c.get('slot', 1))
+            ttk.Label(body, text=_('Игра ставится на паузу: откроется окно выбора слота или сохранение пройдёт тихо. После этого событие продолжится. После загрузки событие заново не запускается, поэтому ставьте сохранение в конце события. Для работы нужно включить меню игры.'), wraplength=520, justify='left').grid(row=2, column=0, columnspan=3, sticky='w', pady=8)
         elif t == 'wait':
-            field(0, 'seconds', 'Длительность, сек', c.get('seconds', 1.0))
-            ttk.Label(body, text='Пауза перед следующей командой. Например: «Скрыть героя» → «Ожидание 1 с» → «Показать героя».', wraplength=500).grid(row=1, column=0, columnspan=2, sticky='w', pady=8)
+            field(0, 'seconds', _('Длительность, сек'), c.get('seconds', 1.0))
+            ttk.Label(body, text=_('Пауза перед следующей командой. Например: «Скрыть героя» → «Ожидание 1 с» → «Показать героя».'), wraplength=500).grid(row=1, column=0, columnspan=2, sticky='w', pady=8)
         elif t in ('fade_out', 'fade_in'):
-            field(0, 'seconds', 'Длительность, сек (0 — мгновенно)', c.get('seconds', 0.5))
-            ttk.Label(body, text='Затемнение держится, пока вы не добавите «Осветлить экран / вспышка» или не закончится событие.' if t == 'fade_out' else 'Если экран уже затемнён — плавно возвращает картинку. Если нет — делает белую вспышку.', wraplength=500).grid(row=1, column=0, columnspan=2, sticky='w', pady=8)
+            field(0, 'seconds', _('Длительность, сек (0 — мгновенно)'), c.get('seconds', 0.5))
+            ttk.Label(body, text=_('Затемнение держится, пока вы не добавите «Осветлить экран / вспышка» или не закончится событие.') if t == 'fade_out' else _('Если экран уже затемнён — плавно возвращает картинку. Если нет — делает белую вспышку.'), wraplength=500).grid(row=1, column=0, columnspan=2, sticky='w', pady=8)
         elif t == 'parallel':
-            ttk.Label(body, text='Блок «Одновременно» запускает все команды внутри разом, не нужно ставить «И» между ними.\n\nПосле «ОК» выберите строку «ВНУТРИ БЛОКА…» в списке команд и добавляйте команды как обычно. Можно класть: текст или выбор (только один), звук, картинку, видео, скрыть/показать героя, затемнение, переключатели и переменные.\n\nПереключатели и переменные меняются сразу, остальное начинается одновременно.', wraplength=520, justify='left').pack(pady=12)
+            ttk.Label(body, text=_('Блок «Одновременно» запускает все команды внутри разом, не нужно ставить «И» между ними.\n\nПосле «ОК» выберите строку «ВНУТРИ БЛОКА…» в списке команд и добавляйте команды как обычно. Можно класть: текст или выбор (только один), звук, картинку, видео, скрыть/показать героя, затемнение, переключатели и переменные.\n\nПереключатели и переменные меняются сразу, остальное начинается одновременно.'), wraplength=520, justify='left').pack(pady=12)
         elif t == 'and':
-            ttk.Label(body, text='«Одновременно (И)» связывает команду НАД ней с командой ПОД ней: они выполняются в один момент.\n\nПримеры:\nПоказать текст → И → Показать картинку\nПоказать картинку → И → Показать текст\nПоказать текст → И → Проиграть звук\nЗатемнить экран → И → Скрыть героя\nОсветлить экран → И → Показать героя\n\nКартинка, показанная вместе с текстом, остаётся на следующих репликах до команды «Скрыть картинку» или до конца события.', wraplength=560, justify='left').pack(pady=12)
+            ttk.Label(body, text=_('«Одновременно (И)» связывает команду НАД ней с командой ПОД ней: они выполняются в один момент.\n\nПримеры:\nПоказать текст → И → Показать картинку\nПоказать картинку → И → Показать текст\nПоказать текст → И → Проиграть звук\nЗатемнить экран → И → Скрыть героя\nОсветлить экран → И → Показать героя\n\nКартинка, показанная вместе с текстом, остаётся на следующих репликах до команды «Скрыть картинку» или до конца события.'), wraplength=560, justify='left').pack(pady=12)
         else:
             cond = Condition(body, p, c.get('condition', {}))
             cond.frame.pack(fill='x')
             extra[0] = cond
-            ttk.Checkbutton(body, text='Добавить ветку «ИНАЧЕ» (если условие не выполнено)', variable=else_on, command=toggle_else).pack(anchor='w', pady=(10, 4))
-            ttk.Label(body, text='Без ветки «ИНАЧЕ» при невыполненном условии ничего не произойдёт.', wraplength=440, justify='left').pack(anchor='w')
+            ttk.Checkbutton(body, text=_('Добавить ветку «ИНАЧЕ» (если условие не выполнено)'), variable=else_on, command=toggle_else).pack(anchor='w', pady=(10, 4))
+            ttk.Label(body, text=_('Без ветки «ИНАЧЕ» при невыполненном условии ничего не произойдёт.'), wraplength=440, justify='left').pack(anchor='w')
         if t in ('text', 'choice'):
             preview_frame.pack(side='right', anchor='n')
             for var in values.values():
@@ -592,6 +601,36 @@ def edit(a, p, old=None):
         else:
             preview_frame.pack_forget()
         resize_for(t)
+    def edit_language():
+        from support.i18n import current_language
+        from project import translations as tr_mod
+        return tr_mod.editing_language(p, current_language())
+
+    def shown_text(value):
+        code = edit_language()
+        if not code or c.get('type') not in ('text', 'choice'):
+            return value
+        from project import translations as tr_mod
+        return tr_mod.translate(p, code, value)
+
+    def put_text(field_name, value, node):
+        code = edit_language()
+        original = c.get(field_name, '')
+        if not code or c.get('type') not in ('text', 'choice') or node.get('type') != c.get('type') or not original:
+            return value
+        from project import translations as tr_mod
+        tr_mod.store(p, code, original, value)
+        return original
+
+    def keep_label(value, row):
+        code = edit_language()
+        original = row.get('orig', '')
+        if not code or c.get('type') != 'choice' or not original:
+            return value
+        from project import translations as tr_mod
+        tr_mod.store(p, code, original, value)
+        return original
+
     kind.trace_add('write', rebuild)
     rebuild()
 
@@ -600,9 +639,9 @@ def edit(a, p, old=None):
             t = TYPES[kind.get()]
             n = dict(type=t)
             if t in ('text', 'comment'):
-                n.update(text=extra[0].get('1.0', 'end-1c'))
+                n.update(text=put_text('text', extra[0].get('1.0', 'end-1c'), n))
                 if t == 'text':
-                    n['name'] = values['name'].get()
+                    n['name'] = put_text('name', values['name'].get(), n)
                     face = read_face()
                     if face:
                         n['face'] = face
@@ -612,7 +651,7 @@ def edit(a, p, old=None):
                     if cast_state['mode'] == 'set':
                         members = cast_members(p, cast_state['rows'])
                         if not members:
-                            raise ValueError('Добавьте хотя бы одного участника или выберите «Убрать всех»')
+                            raise ValueError(_('Добавьте хотя бы одного участника или выберите «Убрать всех»'))
                         n['cast'] = members
                     elif cast_state['mode'] == 'clear':
                         n['cast'] = []
@@ -623,12 +662,12 @@ def edit(a, p, old=None):
             elif t == 'choice':
                 labels = [row['var'].get().strip() for row in rows]
                 if not 2 <= len(labels) <= MAX_CHOICES:
-                    raise ValueError('Нужно от 2 до ' + str(MAX_CHOICES) + ' вариантов')
+                    raise ValueError(_('Нужно от 2 до {0} вариантов').format(str(MAX_CHOICES)))
                 if any((not text for text in labels)):
-                    raise ValueError('Заполните названия всех вариантов')
+                    raise ValueError(_('Заполните названия всех вариантов'))
                 if any((len(text) > 60 for text in labels)):
-                    raise ValueError('Название варианта длиннее 60 символов')
-                n.update(name=values['name'].get(), text=extra[0].get('1.0', 'end-1c'), options=[dict(label=text, commands=row['commands']) for text, row in zip(labels, rows)])
+                    raise ValueError(_('Название варианта длиннее 60 символов'))
+                n.update(name=put_text('name', values['name'].get(), n), text=put_text('text', extra[0].get('1.0', 'end-1c'), n), options=[dict(label=keep_label(text, row), commands=row['commands']) for text, row in zip(labels, rows)])
                 if cancel['on'].get():
                     n['cancel'] = cancel['commands']
                 face = read_face()
@@ -641,7 +680,7 @@ def edit(a, p, old=None):
                 chars = p.get('portraits', {})
                 cid = next((k for k, ch in chars.items() if ch['name'] == values['pchar'].get()), None)
                 if cid is None:
-                    raise ValueError('Сначала создайте персонажа: Ресурсы → Крупные спрайты…')
+                    raise ValueError(_('Сначала создайте персонажа: Ресурсы → Крупные спрайты…'))
                 ref = dict(id=cid)
                 pose = next((s['id'] for s in chars[cid]['poses'] if s['name'] == values['ppose'].get()), None)
                 if pose:
@@ -658,62 +697,62 @@ def edit(a, p, old=None):
             elif t in ('switch', 'self_switch'):
                 flag = get_key(values['flag'].get()) if t == 'switch' else values['flag'].get()
                 if not flag:
-                    raise ValueError('Сначала создайте переключатель кнопкой в редакторе события')
-                n.update(flag=flag, operation={'Включить': 'on', 'Выключить': 'off', 'Переключить': 'toggle'}[values['operation'].get()])
+                    raise ValueError(_('Сначала создайте переключатель кнопкой в редакторе события'))
+                n.update(flag=flag, operation={_('Включить'): 'on', _('Выключить'): 'off', _('Переключить'): 'toggle'}[values['operation'].get()])
             elif t == 'variable':
                 key = get_key(values['var'].get())
                 if not key:
-                    raise ValueError('Сначала создайте переменную: Сцена → Переменные…')
-                n.update(var=key, operation={'Установить': 'set', 'Прибавить': 'add', 'Вычесть': 'sub'}[values['operation'].get()], value=int(values['amount'].get().strip()))
+                    raise ValueError(_('Сначала создайте переменную: Сцена → Переменные…'))
+                n.update(var=key, operation={_('Установить'): 'set', _('Прибавить'): 'add', _('Вычесть'): 'sub'}[values['operation'].get()], value=int(values['amount'].get().strip()))
             elif t in ('give_item', 'take_item'):
                 key = get_key(values['item'].get())
                 if not key:
-                    raise ValueError('Сначала создайте предмет: Ресурсы → Предметы…')
+                    raise ValueError(_('Сначала создайте предмет: Ресурсы → Предметы…'))
                 count = int(values['count'].get().strip())
                 if not 1 <= count <= 999:
-                    raise ValueError('Количество должно быть от 1 до 999')
+                    raise ValueError(_('Количество должно быть от 1 до 999'))
                 n.update(item=key, count=count)
             elif t == 'transfer':
                 n.update(target=values['target'].get(), tx=int(values['tx'].get()), ty=int(values['ty'].get()), direction=int(values['direction'].get()))
-                n['fade'] = values['fade'].get() == 'Затемнение'
+                n['fade'] = values['fade'].get() == _('Затемнение')
                 m = p['maps'][n['target']]
                 if not (0 <= n['tx'] < m['width'] and 0 <= n['ty'] < m['height']):
-                    raise ValueError('Точка вне карты')
+                    raise ValueError(_('Точка вне карты'))
             elif t == 'sound':
                 file = values['file'].get().strip()
                 if not file:
-                    raise ValueError('Выберите WAV-файл')
+                    raise ValueError(_('Выберите WAV-файл'))
                 volume = int(values['volume'].get())
                 if not 0 <= volume <= 100:
-                    raise ValueError('Громкость должна быть от 0 до 100')
+                    raise ValueError(_('Громкость должна быть от 0 до 100'))
                 n.update(file=file, volume=volume)
             elif t in ('show_image', 'show_video'):
                 file = values['file'].get().strip()
                 if not file:
-                    raise ValueError('Выберите файл')
+                    raise ValueError(_('Выберите файл'))
                 duration = float(values['duration'].get())
                 if not 0.05 <= duration <= 5:
-                    raise ValueError('Длительность перехода должна быть от 0,05 до 5 секунд')
-                n.update(file=file, transition='fade' if values['transition'].get() == 'Плавно' else 'none', duration=duration, fit=next((k for k, v in FIT_NAMES.items() if v == values['fit'].get()), 'auto'))
+                    raise ValueError(_('Длительность перехода должна быть от 0,05 до 5 секунд'))
+                n.update(file=file, transition='fade' if values['transition'].get() == _('Плавно') else 'none', duration=duration, fit=next((k for k, v in FIT_NAMES.items() if v == values['fit'].get()), 'auto'))
             elif t == 'save_game':
                 slot = int(values['slot'].get())
                 if not 1 <= slot <= 30:
-                    raise ValueError('Слот должен быть от 1 до 30')
-                n.update(mode='auto' if values['mode'].get() == 'Сразу в слот' else 'window', slot=slot)
+                    raise ValueError(_('Слот должен быть от 1 до 30'))
+                n.update(mode='auto' if values['mode'].get() == _('Сразу в слот') else 'window', slot=slot)
             elif t in ('hide_hero', 'show_hero', 'wait', 'fade_out', 'fade_in'):
                 seconds = float(values['seconds'].get().replace(',', '.'))
                 if not 0 <= seconds <= 10:
-                    raise ValueError('Длительность должна быть от 0 до 10 секунд')
+                    raise ValueError(_('Длительность должна быть от 0 до 10 секунд'))
                 n['seconds'] = seconds
             elif t == 'parallel':
                 n['commands'] = copy.deepcopy(c.get('commands', []))
             elif t == 'interactive':
                 background = values['file'].get().strip()
                 if not background:
-                    raise ValueError('Выберите фоновую картинку')
+                    raise ValueError(_('Выберите фоновую картинку'))
                 if not scene_state['layers']:
-                    raise ValueError('Добавьте хотя бы один слой: кнопка «Слои и команды…»')
-                n.update(background=background, auto_close=values['auto'].get() == 'Да', layers=copy.deepcopy(scene_state['layers']))
+                    raise ValueError(_('Добавьте хотя бы один слой: кнопка «Слои и команды…»'))
+                n.update(background=background, auto_close=values['auto'].get() == _('Да'), layers=copy.deepcopy(scene_state['layers']))
             elif t in ('hide_image', 'and'):
                 pass
             else:
@@ -721,8 +760,8 @@ def edit(a, p, old=None):
             result[0] = n
             w.destroy()
         except Exception as exc:
-            messagebox.showerror('Команда', str(exc), parent=w)
-    ttk.Button(footer, text='ОК', command=save).pack(side='left')
-    ttk.Button(footer, text='Отмена', command=w.destroy).pack(side='right')
+            messagebox.showerror(_('Команда'), str(exc), parent=w)
+    ttk.Button(footer, text=_('ОК'), command=save).pack(side='left')
+    ttk.Button(footer, text=_('Отмена'), command=w.destroy).pack(side='right')
     wait(a, w)
     return result[0]

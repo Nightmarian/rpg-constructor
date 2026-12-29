@@ -3,9 +3,10 @@ import tkinter as tk
 from tkinter import ttk
 from PIL import Image, ImageDraw
 from engine.passage import inside_polygon
+from support.i18n import _
 
-RECT = 'Прямоугольник (2 клика по углам)'
-POLY = 'Многоугольник (клики по углам)'
+RECT = _('Прямоугольник (2 клика по углам)')
+POLY = _('Многоугольник (клики по углам)')
 CLOSE_PX = 14
 EDGE_PX = 8
 TOOLS = ('wall', 'reach')
@@ -20,14 +21,14 @@ def add_toolbar(a):
     a.wall_snap = tk.BooleanVar(value=False)
     if not hasattr(a, 'reach_view'):
         a.reach_view = tk.BooleanVar(value=True)
-    a.reach_view.trace_add('write', lambda *_: a.invalidate())
-    bar = page(a, 'Свободные препятствия')
-    ttk.Radiobutton(bar, text='Свободные препятствия', variable=a.tool, value='wall').pack(side='left', padx=5)
-    ttk.Radiobutton(bar, text='Рамка досягаемости', variable=a.tool, value='reach').pack(side='left', padx=5)
+    a.reach_view.trace_add('write', lambda *_ignored: a.invalidate())
+    bar = page(a, _('Свободные препятствия'))
+    ttk.Radiobutton(bar, text=_('Свободные препятствия'), variable=a.tool, value='wall').pack(side='left', padx=5)
+    ttk.Radiobutton(bar, text=_('Рамка досягаемости'), variable=a.tool, value='reach').pack(side='left', padx=5)
     ttk.Combobox(bar, textvariable=a.wall_mode, values=[RECT, POLY], state='readonly', width=34).pack(side='left', padx=5)
-    ttk.Checkbutton(bar, text='Привязка к 1/4 клетки', variable=a.wall_snap).pack(side='left', padx=5)
-    ttk.Button(bar, text='Замкнуть', command=lambda: finish(a)).pack(side='left', padx=4)
-    ttk.Button(bar, text='Отмена', command=lambda: cancel(a)).pack(side='left', padx=4)
+    ttk.Checkbutton(bar, text=_('Привязка к 1/4 клетки'), variable=a.wall_snap).pack(side='left', padx=5)
+    ttk.Button(bar, text=_('Замкнуть'), command=lambda: finish(a)).pack(side='left', padx=4)
+    ttk.Button(bar, text=_('Отмена'), command=lambda: cancel(a)).pack(side='left', padx=4)
     original = a.paint
 
     def paint(e, erase, drag):
@@ -39,8 +40,8 @@ def add_toolbar(a):
         paint_wall(a, e.x / a.zoom + a.cx, e.y / a.zoom + a.cy, erase, drag)
         return None
     a.paint = paint
-    a.tool.trace_add('write', lambda *_: on_tool(a))
-    a.wall_mode.trace_add('write', lambda *_: cancel(a) if a.wall_draft else None)
+    a.tool.trace_add('write', lambda *_ignored: on_tool(a))
+    a.wall_mode.trace_add('write', lambda *_ignored: cancel(a) if a.wall_draft else None)
 
 def on_tool(a):
     if a.wall_draft:
@@ -64,18 +65,18 @@ def add_wall(a, points):
     a.world.map.setdefault(storage_key(a), []).append({'points': [list(p) for p in points]})
     a.wall_draft.clear()
     a.dirty = True
-    a.status.set('Рамка досягаемости добавлена. ПКМ рядом с ней — удалить.' if reach else 'Свободное препятствие добавлено. ПКМ по нему — удалить.')
+    a.status.set(_('Рамка досягаемости добавлена. ПКМ рядом с ней — удалить.') if reach else _('Свободное препятствие добавлено. ПКМ по нему — удалить.'))
     a.invalidate()
 
 def finish(a):
     if len(a.wall_draft) < 3:
-        a.status.set('Нужно минимум 3 угла.')
+        a.status.set(_('Нужно минимум 3 угла.'))
         return
     add_wall(a, a.wall_draft)
 
 def cancel(a):
     a.wall_draft.clear()
-    a.status.set('Рисование препятствия отменено.')
+    a.status.set(_('Рисование препятствия отменено.'))
     a.invalidate()
 
 def near_polygon(poly, x, y, tolerance):
@@ -103,14 +104,14 @@ def paint_wall(a, x, y, erase, drag):
     if erase:
         if draft:
             draft.pop()
-            a.status.set('Последний угол убран.')
+            a.status.set(_('Последний угол убран.'))
         else:
             for wall in reversed(walls):
                 hit = near_polygon(wall['points'], x, y, EDGE_PX / a.zoom) if reach else inside_polygon(wall['points'], x, y)
                 if hit:
                     walls.remove(wall)
                     a.dirty = True
-                    a.status.set('Рамка досягаемости удалена.' if reach else 'Свободное препятствие удалено.')
+                    a.status.set(_('Рамка досягаемости удалена.') if reach else _('Свободное препятствие удалено.'))
                     break
         a.invalidate()
         return
@@ -118,12 +119,12 @@ def paint_wall(a, x, y, erase, drag):
     if a.wall_mode.get() == RECT:
         if not draft:
             draft.append(p)
-            a.status.set('Первый угол поставлен. Щёлкните противоположный угол.')
+            a.status.set(_('Первый угол поставлен. Щёлкните противоположный угол.'))
         else:
             x1, y1 = draft[0]
             x2, y2 = p
             if abs(x2 - x1) < 2 or abs(y2 - y1) < 2:
-                a.status.set('Слишком маленький прямоугольник, выберите другой угол.')
+                a.status.set(_('Слишком маленький прямоугольник, выберите другой угол.'))
                 return
             add_wall(a, [[x1, y1], [x2, y1], [x2, y2], [x1, y2]])
             return
@@ -132,7 +133,7 @@ def paint_wall(a, x, y, erase, drag):
             finish(a)
             return
         draft.append(p)
-        a.status.set(f'Углов: {len(draft)}. Щёлкните первый угол или «Замкнуть», чтобы закончить.')
+        a.status.set(_('Углов: {0}. Щёлкните первый угол или «Замкнуть», чтобы закончить.').format(len(draft)))
     a.invalidate()
 
 def render(a, image, polygons, draft, fill, edge, inner, edge_width, inner_width):

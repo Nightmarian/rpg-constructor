@@ -1,5 +1,6 @@
+from support.i18n import _
 LIMIT = 15
-ACTIONS = {'give_item': 'команда «Дать предмет»', 'take_item': 'команда «Забрать предмет»'}
+ACTIONS = {'give_item': _('команда «Дать предмет»'), 'take_item': _('команда «Забрать предмет»')}
 
 
 def _walk(node, where, found):
@@ -19,28 +20,28 @@ def find_usage(project, key):
     for map_id, m in project.get('maps', {}).items():
         for event in m.get('events', []):
             title = str(event.get('name') or event.get('id', '?'))
-            spot = 'Карта «%s», событие «%s» (%s, %s)' % (map_id, title, event.get('x', '?'), event.get('y', '?'))
+            spot = _('Карта «%s», событие «%s» (%s, %s)') % (map_id, title, event.get('x', '?'), event.get('y', '?'))
             for number, page in enumerate(event.get('pages', []), 1):
                 hits = []
                 _walk(page, None, hits)
-                for _, node in hits:
+                for _ignored, node in hits:
                     if node.get('item') == key:
-                        places.append('%s, страница %d: %s' % (spot, number, ACTIONS.get(node.get('type'), 'условие «есть предмет»')))
+                        places.append(_('%s, страница %d: %s') % (spot, number, ACTIONS.get(node.get('type'), _('условие «есть предмет»'))))
     for other, item in project.get('items', {}).items():
         if other == key:
             continue
         hits = []
         _walk(item.get('on_use', []), None, hits)
-        for _, node in hits:
+        for _ignored, node in hits:
             if node.get('item') == key:
-                places.append('Предмет «%s», использование: %s' % (item.get('name', other), ACTIONS.get(node.get('type'), 'условие «есть предмет»')))
+                places.append(_('Предмет «%s», использование: %s') % (item.get('name', other), ACTIONS.get(node.get('type'), _('условие «есть предмет»'))))
     return places
 
 
 def describe_usage(name, places):
-    lines = ['Предмет «%s» используется:' % name, '']
+    lines = [_('Предмет «%s» используется:') % name, '']
     lines += ['• ' + text for text in places[:LIMIT]]
     if len(places) > LIMIT:
-        lines.append('…и ещё %d.' % (len(places) - LIMIT))
-    lines += ['', 'Если удалить его, проект не сохранится, пока вы не уберёте эти команды и условия. Всё равно удалить?']
+        lines.append(_('…и ещё %d.') % (len(places) - LIMIT))
+    lines += ['', _('Если удалить его, проект не сохранится, пока вы не уберёте эти команды и условия. Всё равно удалить?')]
     return '\n'.join(lines)

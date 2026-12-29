@@ -6,16 +6,17 @@ from pathlib import Path
 from tkinter import ttk, filedialog, messagebox, simpledialog
 from PIL import Image, ImageTk
 from engine.layers import ensure, new_layer
+from support.i18n import _
 
-BLEND_NAMES = [('normal', 'Обычное'), ('multiply', 'Умножение (тени)'), ('screen', 'Экран (свет)'), ('add', 'Сложение (свечение)')]
-REPEATS = [('none', 'Не повторять'), ('x', 'По горизонтали'), ('y', 'По вертикали'), ('both', 'В обе стороны')]
-FIELDS = [('name', 'Название'), ('scroll_x', 'Движение по X (px/с)'), ('scroll_y', 'Движение по Y (px/с)'), ('offset_x', 'Сдвиг X (px карты)'), ('offset_y', 'Сдвиг Y (px карты)'), ('scale', 'Масштаб'), ('frames', 'Кадров в ряду'), ('fps', 'Скорость анимации (кадров/с)')]
+BLEND_NAMES = [('normal', _('Обычное')), ('multiply', _('Умножение (тени)')), ('screen', _('Экран (свет)')), ('add', _('Сложение (свечение)'))]
+REPEATS = [('none', _('Не повторять')), ('x', _('По горизонтали')), ('y', _('По вертикали')), ('both', _('В обе стороны'))]
+FIELDS = [('name', _('Название')), ('scroll_x', _('Движение по X (px/с)')), ('scroll_y', _('Движение по Y (px/с)')), ('offset_x', _('Сдвиг X (px карты)')), ('offset_y', _('Сдвиг Y (px карты)')), ('scale', _('Масштаб')), ('frames', _('Кадров в ряду')), ('fps', _('Скорость анимации (кадров/с)'))]
 
 def add_toolbar(a):
     from editor.toolbar_tabs import page
-    bar = page(a, 'Слои')
-    ttk.Button(bar, text='Слои карты…', command=lambda: show(a)).pack(side='left', padx=5)
-    ttk.Label(bar, text='Небо, облака, туман и другие картинки позади или поверх героя.').pack(side='left', padx=8)
+    bar = page(a, _('Слои'))
+    ttk.Button(bar, text=_('Слои карты…'), command=lambda: show(a)).pack(side='left', padx=5)
+    ttk.Label(bar, text=_('Небо, облака, туман и другие картинки позади или поверх героя.')).pack(side='left', padx=8)
 
 def changed(a):
     a.dirty = True
@@ -33,7 +34,7 @@ def show(a):
     w.minsize(1020, 620)
     a.layers_window = w
     state = {'map': None, 'photo': None, 'scale': 1.0, 'origin': (0, 0), 'drag': None, 'job': None}
-    vars = {key: tk.StringVar() for key, _ in FIELDS}
+    vars = {key: tk.StringVar() for key, _ignored in FIELDS}
     vars['parallax'] = tk.StringVar(value='0.9')
     v_follow = tk.BooleanVar(value=True)
     v_opacity = tk.DoubleVar(value=100.0)
@@ -53,7 +54,7 @@ def show(a):
 
     view = ttk.Frame(w, padding=8)
     view.pack(side='left', fill='both', expand=True)
-    ttk.Label(view, text='Предпросмотр карты. Выберите слой в списке и тяните его мышью. Стрелки — на 1 px, Shift + стрелки — на 10 px.', wraplength=520, justify='left').pack(side='top', anchor='w', pady=(0, 6))
+    ttk.Label(view, text=_('Предпросмотр карты. Выберите слой в списке и тяните его мышью. Стрелки — на 1 px, Shift + стрелки — на 10 px.'), wraplength=520, justify='left').pack(side='top', anchor='w', pady=(0, 6))
     preview = tk.Canvas(view, bg='#161a22', highlightthickness=1, highlightbackground='#444', takefocus=1)
     preview.pack(side='top', fill='both', expand=True)
 
@@ -73,10 +74,10 @@ def show(a):
     def caption(layer):
         mark = '[x] ' if layer.get('visible', True) else '[ ] '
         if layer['kind'] == 'actors':
-            return '▶ Герой и объекты'
+            return _('▶ Герой и объекты')
         if layer['kind'] == 'background':
-            return mark + 'Фон карты'
-        return mark + layer.get('name', 'Слой')
+            return _('{0}Фон карты').format(mark)
+        return mark + layer.get('name', _('Слой'))
 
     def schedule():
         if state['job'] is None and w.winfo_exists():
@@ -114,7 +115,7 @@ def show(a):
                 y0 = oy + float(layer.get('offset_y', 0.0)) * factor
                 preview.create_rectangle(x0, y0, x0 + tile.width * scale * factor, y0 + tile.height * scale * factor, outline='#33c8ff', dash=(5, 3), width=2)
 
-    def sync_follow(*_):
+    def sync_follow(*_ignored):
         layer = selected()
         if layer is None or layer['kind'] != 'image':
             return
@@ -130,7 +131,7 @@ def show(a):
 
     def refresh(choose=None):
         state['map'] = a.world.map_id
-        w.title('Слои карты — ' + a.world.map_id)
+        w.title(_('Слои карты — {0}').format(a.world.map_id))
         items = rows()
         box.delete(0, 'end')
         for layer in items:
@@ -141,7 +142,7 @@ def show(a):
             box.selection_set(0)
         load()
 
-    def load(*_):
+    def load(*_ignored):
         layer = selected()
         is_image = layer is not None and layer['kind'] == 'image'
         for widget in form_widgets:
@@ -151,10 +152,10 @@ def show(a):
                 pass
         schedule()
         if not is_image:
-            info.config(text='Служебная строка. Её можно двигать вверх и вниз: всё выше неё рисуется над героем, всё ниже — под ним.' if layer is not None and layer['kind'] == 'actors' else 'Фон карты. Его можно скрыть и двигать, чтобы поставить небо позади него. Для неба фон должен быть PNG с прозрачными местами.')
+            info.config(text=_('Служебная строка. Её можно двигать вверх и вниз: всё выше неё рисуется над героем, всё ниже — под ним.') if layer is not None and layer['kind'] == 'actors' else _('Фон карты. Его можно скрыть и двигать, чтобы поставить небо позади него. Для неба фон должен быть PNG с прозрачными местами.'))
             return
         info.config(text='')
-        for key, _ in FIELDS:
+        for key, _ignored in FIELDS:
             vars[key].set(str(layer.get(key, '')))
         value = float(layer.get('parallax', 1.0))
         v_follow.set(value >= 0.999)
@@ -170,7 +171,7 @@ def show(a):
         if layer is None or layer['kind'] != 'image':
             return
         try:
-            layer['name'] = vars['name'].get().strip() or 'Слой'
+            layer['name'] = vars['name'].get().strip() or _('Слой')
             for key in ('scroll_x', 'scroll_y', 'offset_x', 'offset_y', 'scale', 'fps'):
                 layer[key] = float(vars[key].get().replace(',', '.'))
             frames = int(vars['frames'].get())
@@ -185,7 +186,7 @@ def show(a):
                     raise ValueError('depth')
                 layer['parallax'] = depth
         except ValueError:
-            messagebox.showerror('Слой', 'Проверьте числа: масштаб, скорость и кадры должны быть больше нуля, а глубина — от 0 до 1.', parent=w)
+            messagebox.showerror(_('Слой'), _('Проверьте числа: масштаб, скорость и кадры должны быть больше нуля, а глубина — от 0 до 1.'), parent=w)
             return
         layer['opacity'] = round(max(0.0, min(100.0, v_opacity.get())) / 100, 2)
         blend = [k for k, t in BLEND_NAMES if t == v_blend.get()]
@@ -214,7 +215,7 @@ def show(a):
         refresh(layer)
 
     def add():
-        source = filedialog.askopenfilename(parent=w, title='Картинка слоя', filetypes=[('Изображения', '*.png *.webp *.gif *.jpg *.jpeg *.bmp')])
+        source = filedialog.askopenfilename(parent=w, title=_('Картинка слоя'), filetypes=[(_('Изображения'), '*.png *.webp *.gif *.jpg *.jpeg *.bmp')])
         if not source:
             return
         try:
@@ -222,17 +223,17 @@ def show(a):
             animated = getattr(image, 'is_animated', False)
             frames = 1
             if not animated:
-                frames = simpledialog.askinteger('Кадры', 'Сколько кадров в одной строке картинки?\n1 — обычная картинка (небо, туман).', initialvalue=1, minvalue=1, maxvalue=200, parent=w)
+                frames = simpledialog.askinteger(_('Кадры'), _('Сколько кадров в одной строке картинки?\n1 — обычная картинка (небо, туман).'), initialvalue=1, minvalue=1, maxvalue=200, parent=w)
                 if frames is None:
                     return
                 if image.width % frames:
-                    raise ValueError('Ширина картинки ' + str(image.width) + ' px не делится на ' + str(frames) + ' кадров поровну.')
+                    raise ValueError(_('Ширина картинки {0} px не делится на {1} кадров поровну.').format(str(image.width), str(frames)))
             folder = a.root / 'assets' / 'imported'
             folder.mkdir(parents=True, exist_ok=True)
             dest = folder / ('layer_' + uuid.uuid4().hex[:12] + Path(source).suffix.lower())
             shutil.copyfile(source, dest)
         except Exception as exc:
-            messagebox.showerror('Слой', str(exc), parent=w)
+            messagebox.showerror(_('Слой'), str(exc), parent=w)
             return
         layer = new_layer(str(dest.resolve()), Path(source).stem, frames)
         items = layers()
@@ -245,7 +246,7 @@ def show(a):
         layer = selected()
         if layer is None or layer['kind'] != 'image':
             return
-        source = filedialog.askopenfilename(parent=w, title='Новая картинка слоя', filetypes=[('Изображения', '*.png *.webp *.gif *.jpg *.jpeg *.bmp')])
+        source = filedialog.askopenfilename(parent=w, title=_('Новая картинка слоя'), filetypes=[(_('Изображения'), '*.png *.webp *.gif *.jpg *.jpeg *.bmp')])
         if not source:
             return
         folder = a.root / 'assets' / 'imported'
@@ -263,7 +264,7 @@ def show(a):
         items = layers()
         copy_ = copy.deepcopy(layer)
         copy_['id'] = 'layer_' + uuid.uuid4().hex[:8]
-        copy_['name'] = layer.get('name', 'Слой') + ' (копия)'
+        copy_['name'] = _('{0} (копия)').format(layer.get('name', _('Слой')))
         items.insert(items.index(layer) + 1, copy_)
         changed(a)
         refresh(copy_)
@@ -272,7 +273,7 @@ def show(a):
         layer = selected()
         if layer is None or layer['kind'] != 'image':
             return
-        if not messagebox.askyesno('Удалить слой', 'Удалить слой «' + layer.get('name', '') + '»? Файл картинки останется на диске.', parent=w):
+        if not messagebox.askyesno(_('Удалить слой'), _('Удалить слой «{0}»? Файл картинки останется на диске.').format(layer.get('name', '')), parent=w):
             return
         layers().remove(layer)
         changed(a)
@@ -344,7 +345,7 @@ def show(a):
         changed(a)
         return 'break'
 
-    for text, fn in (('Добавить картинку…', add), ('Копия', duplicate), ('Удалить', delete), ('Вверх (ближе к зрителю)', lambda: move(1)), ('Вниз (дальше)', lambda: move(-1)), ('Показать / скрыть', toggle)):
+    for text, fn in ((_('Добавить картинку…'), add), (_('Копия'), duplicate), (_('Удалить'), delete), (_('Вверх (ближе к зрителю)'), lambda: move(1)), (_('Вниз (дальше)'), lambda: move(-1)), (_('Показать / скрыть'), toggle)):
         ttk.Button(buttons, text=text, command=fn).pack(fill='x', pady=2)
 
     form_widgets = []
@@ -358,45 +359,45 @@ def show(a):
         form_widgets.append(entry)
         row += 1
         if key_name == 'name':
-            follow = ttk.Checkbutton(right, text='Двигается вместе с картой', variable=v_follow, command=sync_follow)
+            follow = ttk.Checkbutton(right, text=_('Двигается вместе с картой'), variable=v_follow, command=sync_follow)
             follow.grid(row=row, column=0, columnspan=2, sticky='w', pady=3)
             form_widgets.append(follow)
             row += 1
-            ttk.Label(right, text='Глубина (0 = на экране, 0.9 = далеко)').grid(row=row, column=0, sticky='w', pady=3)
+            ttk.Label(right, text=_('Глубина (0 = на экране, 0.9 = далеко)')).grid(row=row, column=0, sticky='w', pady=3)
             parallax_entry = ttk.Entry(right, textvariable=vars['parallax'], width=16)
             parallax_entry.grid(row=row, column=1, sticky='w', pady=3, padx=(8, 0))
             row += 1
-    ttk.Label(right, text='Прозрачность, %').grid(row=row, column=0, sticky='w', pady=3)
+    ttk.Label(right, text=_('Прозрачность, %')).grid(row=row, column=0, sticky='w', pady=3)
     scale = ttk.Scale(right, from_=0, to=100, variable=v_opacity, length=160)
     scale.grid(row=row, column=1, sticky='w', pady=3, padx=(8, 0))
     form_widgets.append(scale)
     row += 1
-    ttk.Label(right, text='Наложение').grid(row=row, column=0, sticky='w', pady=3)
-    blend_box = ttk.Combobox(right, textvariable=v_blend, values=[t for _, t in BLEND_NAMES], state='readonly', width=18)
+    ttk.Label(right, text=_('Наложение')).grid(row=row, column=0, sticky='w', pady=3)
+    blend_box = ttk.Combobox(right, textvariable=v_blend, values=[t for _ignored, t in BLEND_NAMES], state='readonly', width=18)
     blend_box.grid(row=row, column=1, sticky='w', pady=3, padx=(8, 0))
     form_widgets.append(blend_box)
     row += 1
-    ttk.Label(right, text='Повторять картинку').grid(row=row, column=0, sticky='w', pady=3)
-    repeat_box = ttk.Combobox(right, textvariable=v_repeat, values=[t for _, t in REPEATS], state='readonly', width=18)
+    ttk.Label(right, text=_('Повторять картинку')).grid(row=row, column=0, sticky='w', pady=3)
+    repeat_box = ttk.Combobox(right, textvariable=v_repeat, values=[t for _ignored, t in REPEATS], state='readonly', width=18)
     repeat_box.grid(row=row, column=1, sticky='w', pady=3, padx=(8, 0))
     form_widgets.append(repeat_box)
     row += 1
-    ttk.Label(right, text='Файл').grid(row=row, column=0, sticky='w', pady=3)
+    ttk.Label(right, text=_('Файл')).grid(row=row, column=0, sticky='w', pady=3)
     ttk.Label(right, textvariable=v_file, wraplength=150).grid(row=row, column=1, sticky='w', pady=3, padx=(8, 0))
     row += 1
-    replace = ttk.Button(right, text='Заменить картинку…', command=replace_file)
+    replace = ttk.Button(right, text=_('Заменить картинку…'), command=replace_file)
     replace.grid(row=row, column=1, sticky='w', pady=3, padx=(8, 0))
     form_widgets.append(replace)
     row += 1
-    fit_button = ttk.Button(right, text='Растянуть на всю карту', command=fit_map)
+    fit_button = ttk.Button(right, text=_('Растянуть на всю карту'), command=fit_map)
     fit_button.grid(row=row, column=1, sticky='w', pady=3, padx=(8, 0))
     form_widgets.append(fit_button)
     row += 1
-    apply_button = ttk.Button(right, text='Применить', command=apply)
+    apply_button = ttk.Button(right, text=_('Применить'), command=apply)
     apply_button.grid(row=row, column=1, sticky='w', pady=8, padx=(8, 0))
     form_widgets.append(apply_button)
     row += 1
-    ttk.Label(right, wraplength=360, justify='left', text='Слои выше строки «Герой и объекты» рисуются над героем, ниже — под ним. Чтобы небо было видно сквозь фон, фон карты должен быть PNG с прозрачными местами, а слой неба стоять под фоном. Если галочка «Двигается вместе с картой» снята, слой смещается медленнее карты (глубина меньше 1).').grid(row=row, column=0, columnspan=2, sticky='w', pady=8)
+    ttk.Label(right, wraplength=360, justify='left', text=_('Слои выше строки «Герой и объекты» рисуются над героем, ниже — под ним. Чтобы небо было видно сквозь фон, фон карты должен быть PNG с прозрачными местами, а слой неба стоять под фоном. Если галочка «Двигается вместе с картой» снята, слой смещается медленнее карты (глубина меньше 1).')).grid(row=row, column=0, columnspan=2, sticky='w', pady=8)
 
     box.bind('<<ListboxSelect>>', load)
     preview.bind('<Button-1>', press)

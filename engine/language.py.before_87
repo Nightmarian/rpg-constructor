@@ -1,0 +1,49 @@
+import os
+from project.translations import choose
+
+LANGUAGES = (('auto', 'Авто'), ('ru', 'Русский'), ('en', 'English'), ('uk', 'Українська'))
+FILE = 'language.txt'
+
+
+def folder():
+    try:
+        from engine import saves
+        return saves.PLAYER.get('folder')
+    except Exception:
+        return None
+
+
+def title(code):
+    return dict(LANGUAGES).get(code, LANGUAGES[0][1])
+
+
+def read():
+    path = folder()
+    if path:
+        try:
+            with open(os.path.join(str(path), FILE), encoding='utf-8') as handle:
+                code = handle.read().strip()
+            if code in dict(LANGUAGES):
+                return code
+        except OSError:
+            pass
+    return 'auto'
+
+
+def write(code):
+    path = folder()
+    if not path:
+        return
+    try:
+        os.makedirs(str(path), exist_ok=True)
+        with open(os.path.join(str(path), FILE), 'w', encoding='utf-8') as handle:
+            handle.write(code)
+    except OSError:
+        pass
+
+
+def apply(world, project, code):
+    language = choose(project, code)
+    world.language = language
+    type(world).default_language = language
+    return language

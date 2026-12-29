@@ -81,6 +81,13 @@ class PlayerApp:
         saves.PLAYER['folder'] = saves_folder(self.game_dir, str(self.meta.get('game_id') or 'game'))
         self.scene = Scene(self.root, self.project)
         self.world = World(self.root, self.project)
+        from project.translations import choose as choose_language
+        from engine import language as game_language
+        self.world.language = game_language.resolve(self.project, game_language.read())
+        game_language.set_current(self.world.language)
+        type(self.world).default_language = self.world.language
+        log.info('Язык игры: %s', self.world.language)
+        log.info('tr-тест: %s | %s | %s', self.world.language, list((self.world.project.get('translations') or {}).keys()), self.world.tr('Да'))
         self.collisions = Flag(True)
         self.gpu = None
         log.info('Игра: %s | id=%s | сохранения: %s', self.title, self.meta.get('game_id'), saves.PLAYER['folder'])

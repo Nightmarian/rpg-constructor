@@ -480,11 +480,11 @@ class Menu:
         top = max(0, min(getattr(self, 'inv_scroll', 0), max(0, len(rows) - shown)))
         self.inv_scroll = top
         chunk = rows[top:top + shown]
-        data = dict(rows=[dict(id=key, name=item.get('name', key), count=count, icon=item.get('icon', ''), kind=item.get('kind', 'item'), chosen=key == chosen) for key, item, count in chunk], top=top, total=len(rows), shown=shown)
+        data = dict(rows=[dict(id=key, name=self.world.tr(item.get('name', key)), count=count, icon=item.get('icon', ''), kind=item.get('kind', 'item'), chosen=key == chosen) for key, item, count in chunk], top=top, total=len(rows), shown=shown)
         if chosen:
             item = self.project['items'][chosen]
             hint = 'Можно использовать' if item.get('on_use') else 'Использовать нельзя'
-            data['desc'] = dict(name=item.get('name', chosen), text=item.get('description', ''), icon=item.get('icon', ''), scroll=getattr(self, 'inv_desc', 0), extra='В наличии: %d. %s.' % (int(self.world.flags.get('item:' + chosen, 0)), hint))
+            data['desc'] = dict(name=self.world.tr(item.get('name', chosen)), text=self.world.tr(item.get('description', '')), icon=item.get('icon', ''), scroll=getattr(self, 'inv_desc', 0), extra='В наличии: %d. %s.' % (int(self.world.flags.get('item:' + chosen, 0)), hint))
         return self.view.items('items', data)
 
     def inventory_shortcut(self):
@@ -987,8 +987,20 @@ class Menu:
             size = host.default_resolution() if height == 0 else next(s for s in self.resolutions() if s[1] == height)
             host.set_resolution(*size)
             self.store()
+        elif key == 'language':
+            self.cycle_language(direction)
         self.sound('click')
         self.changed()
+
+    def cycle_language(self, direction):
+        from engine import language
+        codes = [code for code, name in language.choices(self.project)]
+        now = getattr(self, 'language_code', None) or language.read()
+        index = codes.index(now) if now in codes else 0
+        self.language_code = codes[(index + direction) % len(codes)]
+        language.write(self.language_code)
+        language.apply(self.world, self.project, self.language_code)
+        self.view.language_title = language.title(self.language_code)
 
     def back(self):
         if self.screen in ('audio', 'video', 'keys'):

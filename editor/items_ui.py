@@ -6,8 +6,9 @@ from PIL import Image, ImageTk
 from editor.conditions import options, var_options, get_key, label, var_label
 from editor.modal import wait
 from editor.scroll_panel import ScrollPanel, fit_dialog
+from support.i18n import _
 
-KINDS = {'Обычный': 'item', 'Ключевой (нельзя потерять)': 'key'}
+KINDS = {_('Обычный'): 'item', _('Ключевой (нельзя потерять)'): 'key'}
 
 
 def simple_use(commands):
@@ -53,7 +54,7 @@ def show(a):
     p = a.project
     items = p.setdefault('items', {})
     w = tk.Toplevel(a.window)
-    w.title('Предметы')
+    w.title(_('Предметы'))
     fit_dialog(w, 960, 720)
     footer = ttk.Frame(w, padding=8)
     footer.pack(side='bottom', fill='x')
@@ -72,58 +73,58 @@ def show(a):
     form = scroll.content
     name = tk.StringVar()
     icon = tk.StringVar()
-    kind = tk.StringVar(value='Обычный')
+    kind = tk.StringVar(value=_('Обычный'))
     stack = tk.StringVar(value='99')
     consume = tk.BooleanVar(value=True)
-    switch = tk.StringVar(value='— нет —')
-    variable = tk.StringVar(value='— нет —')
+    switch = tk.StringVar(value=_('— нет —'))
+    variable = tk.StringVar(value=_('— нет —'))
     amount = tk.StringVar(value='1')
     state = {'key': None, 'custom': None}
 
     def row(r, text):
         ttk.Label(form, text=text).grid(row=r, column=0, sticky='nw', pady=4, padx=(0, 8))
-    row(0, 'Название')
+    row(0, _('Название'))
     ttk.Entry(form, textvariable=name, width=44).grid(row=0, column=1, columnspan=2, sticky='w')
-    row(1, 'Описание')
+    row(1, _('Описание'))
     description = tk.Text(form, width=44, height=4, wrap='word')
     description.grid(row=1, column=1, columnspan=2, sticky='w', pady=4)
-    row(2, 'Иконка (PNG)')
+    row(2, _('Иконка (PNG)'))
     ttk.Entry(form, textvariable=icon, width=44).grid(row=2, column=1, sticky='w')
 
     def choose_icon():
-        file = filedialog.askopenfilename(parent=w, filetypes=[('Картинка', '*.png *.jpg *.jpeg *.gif *.webp')])
+        file = filedialog.askopenfilename(parent=w, filetypes=[(_('Картинка'), '*.png *.jpg *.jpeg *.gif *.webp')])
         if file:
             icon.set(file)
-    ttk.Button(form, text='Выбрать…', command=choose_icon).grid(row=2, column=2, padx=4)
+    ttk.Button(form, text=_('Выбрать…'), command=choose_icon).grid(row=2, column=2, padx=4)
     preview = tk.Label(form, bd=1, relief='solid')
     preview.grid(row=0, column=3, rowspan=4, padx=12, sticky='n')
 
-    def show_preview(*_):
+    def show_preview(*_ignored):
         image = thumb(icon.get().strip(), 96)
         previews[:] = [image]
         preview.configure(image=image)
     icon.trace_add('write', show_preview)
     show_preview()
-    row(3, 'Тип')
+    row(3, _('Тип'))
     ttk.Combobox(form, textvariable=kind, values=list(KINDS), state='readonly', width=30).grid(row=3, column=1, sticky='w')
-    row(4, 'Макс. в стопке')
+    row(4, _('Макс. в стопке'))
     ttk.Entry(form, textvariable=stack, width=10).grid(row=4, column=1, sticky='w')
-    ttk.Checkbutton(form, text='Расходуется при использовании', variable=consume).grid(row=5, column=1, columnspan=2, sticky='w', pady=4)
-    use_box = ttk.LabelFrame(form, text='Что происходит при использовании', padding=6)
+    ttk.Checkbutton(form, text=_('Расходуется при использовании'), variable=consume).grid(row=5, column=1, columnspan=2, sticky='w', pady=4)
+    use_box = ttk.LabelFrame(form, text=_('Что происходит при использовании'), padding=6)
     use_box.grid(row=6, column=0, columnspan=3, sticky='we', pady=8)
-    ttk.Label(use_box, text='Сообщение').grid(row=0, column=0, sticky='nw')
+    ttk.Label(use_box, text=_('Сообщение')).grid(row=0, column=0, sticky='nw')
     message = tk.Text(use_box, width=40, height=3, wrap='word')
     message.grid(row=0, column=1, columnspan=2, sticky='w', pady=2)
-    ttk.Label(use_box, text='Включить переключатель').grid(row=1, column=0, sticky='w')
+    ttk.Label(use_box, text=_('Включить переключатель')).grid(row=1, column=0, sticky='w')
     switch_box = ttk.Combobox(use_box, textvariable=switch, values=options(p), state='readonly', width=36)
     switch_box.grid(row=1, column=1, columnspan=2, sticky='w', pady=2)
-    ttk.Label(use_box, text='Прибавить к переменной').grid(row=2, column=0, sticky='w')
+    ttk.Label(use_box, text=_('Прибавить к переменной')).grid(row=2, column=0, sticky='w')
     var_box = ttk.Combobox(use_box, textvariable=variable, values=var_options(p), state='readonly', width=28)
     var_box.grid(row=2, column=1, sticky='w', pady=2)
     ttk.Entry(use_box, textvariable=amount, width=6).grid(row=2, column=2, sticky='w', padx=4)
     custom_label = ttk.Label(use_box, text='', wraplength=420, foreground='#a05000')
     custom_label.grid(row=3, column=0, columnspan=3, sticky='w')
-    hint = ttk.Label(form, text='Без сообщения, переключателя и переменной предмет нельзя использовать из инвентаря.', wraplength=520)
+    hint = ttk.Label(form, text=_('Без сообщения, переключателя и переменной предмет нельзя использовать из инвентаря.'), wraplength=520)
     hint.grid(row=7, column=0, columnspan=3, sticky='w')
 
     def refresh(select=None):
@@ -146,7 +147,7 @@ def show(a):
         state['key'] = key
         name.set(item.get('name', ''))
         icon.set(item.get('icon', ''))
-        kind.set(next((k for k, v in KINDS.items() if v == item.get('kind', 'item')), 'Обычный'))
+        kind.set(next((k for k, v in KINDS.items() if v == item.get('kind', 'item')), _('Обычный')))
         stack.set(str(item.get('stack', 99)))
         consume.set(item.get('consume', True))
         description.delete('1.0', 'end')
@@ -158,7 +159,7 @@ def show(a):
         amount.set('1')
         if parsed is None:
             state['custom'] = item.get('on_use', [])
-            custom_label.configure(text='Команды использования сложные (%d шт.) и сохранятся как есть. Чтобы заменить их простыми, заполните поля выше и поставьте галочку ниже.' % len(item.get('on_use', [])))
+            custom_label.configure(text=_('Команды использования сложные (%d шт.) и сохранятся как есть. Чтобы заменить их простыми, заполните поля выше и поставьте галочку ниже.') % len(item.get('on_use', [])))
         else:
             state['custom'] = None
             custom_label.configure(text='')
@@ -170,7 +171,7 @@ def show(a):
                 amount.set(str(var[1]))
     box.bind('<<TreeviewSelect>>', load)
     replace = tk.BooleanVar(value=False)
-    ttk.Checkbutton(use_box, text='Заменить сложные команды простыми', variable=replace).grid(row=4, column=0, columnspan=3, sticky='w')
+    ttk.Checkbutton(use_box, text=_('Заменить сложные команды простыми'), variable=replace).grid(row=4, column=0, columnspan=3, sticky='w')
 
     def apply():
         key = state['key']
@@ -179,10 +180,10 @@ def show(a):
         try:
             title = name.get().strip()
             if not title:
-                raise ValueError('Введите название предмета')
+                raise ValueError(_('Введите название предмета'))
             limit = int(stack.get().strip())
             if not 1 <= limit <= 999:
-                raise ValueError('Стопка должна быть от 1 до 999')
+                raise ValueError(_('Стопка должна быть от 1 до 999'))
             item = items[key]
             item.update(name=title, description=description.get('1.0', 'end-1c').strip(), icon=icon.get().strip(), kind=KINDS[kind.get()], stack=limit, consume=bool(consume.get()))
             if state['custom'] is None or replace.get():
@@ -195,13 +196,13 @@ def show(a):
             refresh(key)
             load()
         except Exception as exc:
-            messagebox.showerror('Предмет', str(exc), parent=w)
+            messagebox.showerror(_('Предмет'), str(exc), parent=w)
 
     def add():
         number = 1
         while 'item_%03d' % number in items:
             number += 1
-        title = simpledialog.askstring('Новый предмет', 'Название:', parent=w)
+        title = simpledialog.askstring(_('Новый предмет'), _('Название:'), parent=w)
         if title and title.strip():
             key = 'item_%03d' % number
             items[key] = dict(name=title.strip(), description='', icon='', kind='item', stack=99, consume=True, on_use=[])
@@ -217,7 +218,7 @@ def show(a):
         key = sel[0]
         from editor.item_usage import find_usage, describe_usage
         places = find_usage(p, key)
-        if places and not messagebox.askyesno('Предмет', describe_usage(items[key].get('name', key), places), icon='warning', default='no', parent=w):
+        if places and not messagebox.askyesno(_('Предмет'), describe_usage(items[key].get('name', key), places), icon='warning', default='no', parent=w):
             return
         del items[key]
         a.dirty = True
@@ -225,11 +226,11 @@ def show(a):
         refresh()
 
     controls = {}
-    for text, command in (('Применить', apply), ('Добавить предмет', add), ('Удалить', remove), ('Закрыть', w.destroy)):
+    for text, command in ((_('Применить'), apply), (_('Добавить предмет'), add), (_('Удалить'), remove), (_('Закрыть'), w.destroy)):
         controls[text] = ttk.Button(footer, text=text, command=command)
         controls[text].pack(side='left', padx=4)
     base_hint = hint.cget('text')
-    empty_note = ttk.Label(outer, text='Предметов пока нет.\nНажмите «Добавить предмет» внизу.', justify='center', anchor='center')
+    empty_note = ttk.Label(outer, text=_('Предметов пока нет.\nНажмите «Добавить предмет» внизу.'), justify='center', anchor='center')
 
     def lock(widget, off):
         for child in widget.winfo_children():
@@ -249,14 +250,14 @@ def show(a):
                 text_widget.delete('1.0', 'end')
             for var, value in ((name, ''), (icon, ''), (stack, '99'), (amount, '1')):
                 var.set(value)
-            kind.set('Обычный')
+            kind.set(_('Обычный'))
             consume.set(True)
             replace.set(False)
             switch.set(label(p, ''))
             variable.set(var_label(p, ''))
             custom_label.configure(text='')
         lock(form, empty)
-        for title in ('Применить', 'Удалить'):
+        for title in (_('Применить'), _('Удалить')):
             controls[title].state(['disabled' if empty else '!disabled'])
         if empty:
             scroll.pack_forget()

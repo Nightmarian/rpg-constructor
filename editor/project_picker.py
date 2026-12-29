@@ -7,6 +7,7 @@ from pathlib import Path
 from tkinter import ttk, filedialog, messagebox
 from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageTk
 from editor.scroll_panel import ScrollPanel
+from support.i18n import _
 
 RECENT = 'recent_projects.json'
 MAX_RECENT = 8
@@ -115,7 +116,7 @@ def choose_project(root, parent):
         demo = root / 'assets' / 'demo_project.json'
     result = [None]
     window = tk.Toplevel(parent)
-    window.title('Выбор проекта')
+    window.title(_('Выбор проекта'))
     window.geometry('960x660')
     window.minsize(760, 520)
     window.transient(parent)
@@ -124,15 +125,15 @@ def choose_project(root, parent):
     outer.pack(fill='both', expand=True)
     outer.columnconfigure(0, weight=1)
     outer.rowconfigure(2, weight=1)
-    ttk.Label(outer, text='Какой проект открыть?', font=('Segoe UI', 16, 'bold')).grid(row=0, column=0, sticky='w', pady=(0, 6))
-    ttk.Label(outer, text='Выберите проект из списка или откройте файл проекта.').grid(row=1, column=0, sticky='w', pady=(0, 14))
+    ttk.Label(outer, text=_('Какой проект открыть?'), font=('Segoe UI', 16, 'bold')).grid(row=0, column=0, sticky='w', pady=(0, 6))
+    ttk.Label(outer, text=_('Выберите проект из списка или откройте файл проекта.')).grid(row=1, column=0, sticky='w', pady=(0, 14))
     panel = ScrollPanel(outer)
     panel.grid(row=2, column=0, sticky='nsew')
     status = tk.StringVar(value='')
     ttk.Label(outer, textvariable=status, wraplength=880, justify='left').grid(row=3, column=0, sticky='w', pady=(10, 0))
     items = []
     if demo.exists():
-        items.append(('Мини-гайд по движку', demo))
+        items.append((_('Мини-гайд по движку'), demo))
     for path in recent:
         if path != demo and Path(path).name != 'demo_project.json':
             items.append((None, path))
@@ -161,7 +162,7 @@ def choose_project(root, parent):
             paint(state['index'], False)
         state['index'] = i
         paint(i, True)
-        status.set('Путь: ' + str(items[i][1]))
+        status.set(_('Путь: {0}').format(str(items[i][1])))
         if scroll:
             window.update_idletasks()
             total = max(1, panel.content.winfo_height())
@@ -180,7 +181,7 @@ def choose_project(root, parent):
             bind_card(child, i)
 
     if not items:
-        ttk.Label(panel.content, text='Проекты пока не открывались. Нажмите «Обзор…», чтобы выбрать файл проекта.', padding=20).pack(anchor='w')
+        ttk.Label(panel.content, text=_('Проекты пока не открывались. Нажмите «Обзор…», чтобы выбрать файл проекта.'), padding=20).pack(anchor='w')
     for i, (title, path) in enumerate(items):
         info = read_info(path)
         name = title or info['title']
@@ -195,11 +196,11 @@ def choose_project(root, parent):
         head.grid(row=0, column=1, sticky='ew')
         details = []
         try:
-            details.append('Изменён ' + datetime.fromtimestamp(Path(path).stat().st_mtime).strftime('%d.%m.%Y %H:%M'))
+            details.append(_('Изменён {0}').format(datetime.fromtimestamp(Path(path).stat().st_mtime).strftime('%d.%m.%Y %H:%M')))
         except OSError:
             pass
         if info['maps']:
-            details.append('Карт: ' + str(info['maps']))
+            details.append(_('Карт: {0}').format(str(info['maps'])))
         sub = tk.Label(frame, text='  ·  '.join(details), font=('Segoe UI', 10), anchor='w', bg=base_bg)
         sub.grid(row=1, column=1, sticky='ew')
         where = tk.Label(frame, text=short_path(path), font=('Segoe UI', 9), anchor='w', bg=base_bg)
@@ -232,7 +233,7 @@ def choose_project(root, parent):
     right.grid(row=0, column=1, sticky='e')
 
     def browse():
-        path = filedialog.askopenfilename(parent=window, title='Открыть проект', filetypes=[('Проект RPG Constructor', '*.json'), ('Все файлы', '*.*')], initialdir=str(root / 'projects'))
+        path = filedialog.askopenfilename(parent=window, title=_('Открыть проект'), filetypes=[(_('Проект RPG Constructor'), '*.json'), (_('Все файлы'), '*.*')], initialdir=str(root / 'projects'))
         if path:
             result[0] = Path(path)
             window.destroy()
@@ -242,11 +243,11 @@ def choose_project(root, parent):
             result[0] = demo
             window.destroy()
         else:
-            messagebox.showinfo('Демо-проект', 'Мини-гайд не найден: запустите tools/make_guide.py.', parent=window)
-    ttk.Button(left, text='Открыть', width=14, command=use_selected).pack(side='left')
-    ttk.Button(left, text='Обзор…', width=14, command=browse).pack(side='left', padx=(10, 0))
-    ttk.Button(left, text='Демо-проект', width=16, command=demo_project).pack(side='left', padx=(10, 0))
-    ttk.Button(right, text='Выход', width=12, command=window.destroy).pack(side='right')
+            messagebox.showinfo(_('Демо-проект'), _('Мини-гайд не найден: запустите tools/make_guide.py.'), parent=window)
+    ttk.Button(left, text=_('Открыть'), width=14, command=use_selected).pack(side='left')
+    ttk.Button(left, text=_('Обзор…'), width=14, command=browse).pack(side='left', padx=(10, 0))
+    ttk.Button(left, text=_('Демо-проект'), width=16, command=demo_project).pack(side='left', padx=(10, 0))
+    ttk.Button(right, text=_('Выход'), width=12, command=window.destroy).pack(side='right')
     window.protocol('WM_DELETE_WINDOW', window.destroy)
     parent.wait_window(window)
     if result[0] is not None:

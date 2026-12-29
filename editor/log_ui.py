@@ -1,4 +1,5 @@
 import tkinter as tk
+from support.i18n import _
 
 def show(a):
     if a.log_window and a.log_window.winfo_exists():
@@ -6,7 +7,7 @@ def show(a):
         return
     from tkinter.scrolledtext import ScrolledText
     w = tk.Toplevel(a.window)
-    w.title('Журнал')
+    w.title(_('Журнал'))
     w.geometry('1000x500')
     a.log_window = w
     text = ScrolledText(w, wrap='none')

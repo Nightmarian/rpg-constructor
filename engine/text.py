@@ -3,7 +3,8 @@ from engine.dialogue_style import resolve
 from engine.faces import resolve as resolve_face
 
 def path(root, p):
-    return p.get('font') or str(root / 'assets' / 'DejaVuSans.ttf')
+    from engine import language
+    return language.font_for(p) or p.get('font') or str(root / 'assets' / 'DejaVuSans.ttf')
 
 def pages(root, p, name, text, override=None, face=None):
     style = resolve(p, override)

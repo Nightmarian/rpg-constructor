@@ -9,6 +9,7 @@ from datetime import datetime
 from pathlib import Path
 from PIL import Image, ImageTk
 from support.keys import normalize
+from support.i18n import _
 
 BASE = Path(__file__).resolve().parent.parent
 DEBUG = BASE / 'icon_debug.txt'
@@ -22,7 +23,7 @@ def debug_write(text):
 
 def prepare_icon():
     debug_write('BASE=' + str(BASE))
-    for name in ('Иконка', 'иконка'):
+    for name in (_('Иконка'), _('иконка')):
         folder = BASE / name
         debug_write('CHECK=' + str(folder) + ' exists=' + str(folder.is_dir()))
         if not folder.is_dir():
@@ -84,7 +85,7 @@ class GameWindow:
         height = min(height, a.window.winfo_screenheight() - 140)
         self.base_size = (width, height)
         self.window = tk.Toplevel(a.window)
-        self.window.title('Игра')
+        self.window.title(_('Игра'))
         self.window.geometry(f'{width}x{height}')
         self.window.resizable(False, False)
         apply_icon(self.window)
@@ -96,15 +97,15 @@ class GameWindow:
         self.item = self.canvas.create_image(0, 0, anchor='nw')
         self.bar = ttk.Frame(self.window, padding=4)
         self.bar.pack(side='bottom', fill='x')
-        self.status = tk.StringVar(value='WASD/стрелки — движение, Пробел/Enter — действие, F11 — полный экран, Escape — выход')
+        self.status = tk.StringVar(value=_('WASD/стрелки — движение, Пробел/Enter — действие, F11 — полный экран, Escape — выход'))
         ttk.Label(self.bar, textvariable=self.status, anchor='w').pack(side='left', fill='x', expand=True)
-        self.record_button = ttk.Button(self.bar, text='Запись', command=self.start_record)
+        self.record_button = ttk.Button(self.bar, text=_('Запись'), command=self.start_record)
         self.record_button.pack(side='right', padx=3)
-        self.stop_button = ttk.Button(self.bar, text='Стоп', command=self.stop_record, state='disabled')
+        self.stop_button = ttk.Button(self.bar, text=_('Стоп'), command=self.stop_record, state='disabled')
         self.stop_button.pack(side='right', padx=3)
         self.mp4_button = ttk.Button(self.bar, text='MP4', command=self.export_mp4, state='disabled')
         self.mp4_button.pack(side='right', padx=3)
-        self.screen_record_button = ttk.Button(self.bar, text='Запись экрана', command=self.open_screen_recorder)
+        self.screen_record_button = ttk.Button(self.bar, text=_('Запись экрана'), command=self.open_screen_recorder)
         self.screen_record_button.pack(side='right', padx=3)
         self.canvas.focus_set()
         self.window.protocol('WM_DELETE_WINDOW', self.close)
@@ -224,13 +225,13 @@ class GameWindow:
             self.window.after(1500, lambda: self.check_recorder(process))
         except Exception:
             self.a.log.exception('Screen recorder')
-            messagebox.showerror('Запись экрана', 'Не удалось открыть запись экрана. Смотри журнал.', parent=self.window)
+            messagebox.showerror(_('Запись экрана'), _('Не удалось открыть запись экрана. Смотри журнал.'), parent=self.window)
 
     def check_recorder(self, process):
         code = process.poll()
         if code is not None and code != 0:
             self.a.log.error('Screen recorder exited with code %s', code)
-            messagebox.showerror('Запись экрана', 'Запись экрана закрылась с ошибкой (код ' + str(code) + '). Запусти run_debug.bat и посмотри текст ошибки.', parent=self.window)
+            messagebox.showerror(_('Запись экрана'), _('Запись экрана закрылась с ошибкой (код {0}). Запусти run_debug.bat и посмотри текст ошибки.').format(str(code)), parent=self.window)
 
     def toggle_fullscreen(self):
         self.fullscreen = not self.fullscreen
@@ -272,7 +273,7 @@ class GameWindow:
             self.video = VideoWindow(self.a, file, self.a.world.video_finished, parent=self.window, canvas=self.canvas, controller=self, fit=fit)
         except Exception:
             self.a.log.exception('Game video')
-            messagebox.showerror('Видео', 'Не удалось открыть видео. Смотри журнал.', parent=self.window)
+            messagebox.showerror(_('Видео'), _('Не удалось открыть видео. Смотри журнал.'), parent=self.window)
             self.video_active = False
             self.a.world.video_finished()
 
@@ -377,19 +378,19 @@ class GameWindow:
         path.write_text(json.dumps(dict(take_version=4, project=self.a.project, samples=self.samples), ensure_ascii=False), encoding='utf-8')
         self.a.take = (copy.deepcopy(self.samples), copy.deepcopy(self.a.project), copy.copy(self.a.scene))
         self.mp4_button.config(state='normal')
-        self.status.set('Дубль готов: ' + path.name + ' | Нажми MP4')
+        self.status.set(_('Дубль готов: {0} | Нажми MP4').format(path.name))
         self.a.log.info('Game capture saved %s', path)
 
     def export_mp4(self):
         if not self.a.take:
-            messagebox.showinfo('MP4', 'Сначала сделай запись и нажми «Стоп».', parent=self.window)
+            messagebox.showinfo('MP4', _('Сначала сделай запись и нажми «Стоп».'), parent=self.window)
             return
         try:
             from editor.export_ui import start
             start(self.a)
         except Exception:
             self.a.log.exception('MP4 export')
-            messagebox.showerror('MP4', 'Ошибка экспорта. Смотри журнал.', parent=self.window)
+            messagebox.showerror('MP4', _('Ошибка экспорта. Смотри журнал.'), parent=self.window)
 
     def close(self):
         if self.recording:
@@ -467,7 +468,7 @@ class GameWindow:
                 frame = menu.apply_fx(frame, fx)
             self.show_frame(frame, width, height)
             if self.recording:
-                self.status.set(f'ЗАПИСЬ {started - self.record_start:.1f} с | Стоп → MP4')
+                self.status.set(_('ЗАПИСЬ {0:.1f} с | Стоп → MP4').format(started - self.record_start))
         except Exception:
             self.a.log.exception('Game window')
             self.close()

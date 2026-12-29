@@ -1,0 +1,4550 @@
+msgid ""
+msgstr "Project-Id-Version: RPG Constructor\nLanguage: \nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n"
+
+#: editor/actions.py:41
+msgid "Отмена экспорта; закройте после завершения"
+msgstr ""
+
+#: editor/actions.py:44
+msgid "Сначала Стоп"
+msgstr ""
+
+#: editor/actions.py:47 editor/actions.py:74
+msgid "Изменения"
+msgstr ""
+
+#: editor/actions.py:47 editor/actions.py:74
+msgid "Отбросить несохранённые изменения?"
+msgstr ""
+
+#: editor/actions.py:49 editor/actions.py:97
+msgid "Проект"
+msgstr ""
+
+#: editor/actions.py:67
+msgid "Преобразовано. Сохранение в новый файл: {0}"
+msgstr ""
+
+#: editor/actions.py:76
+msgid "Новый проект"
+msgstr ""
+
+#: editor/actions.py:76
+msgid "Имя первой локации:"
+msgstr ""
+
+#: editor/actions.py:76
+msgid "Локация 1"
+msgstr ""
+
+#: editor/actions.py:80
+msgid "Фон первой локации"
+msgstr ""
+
+#: editor/actions.py:80 editor/actions.py:112
+msgid "Фон"
+msgstr ""
+
+#: editor/actions.py:83 editor/actions.py:115
+msgid "Клетка"
+msgstr ""
+
+#: editor/actions.py:83 editor/actions.py:115
+msgid "Размер клетки:"
+msgstr ""
+
+#: editor/actions.py:92
+msgid "Создан пустой проект. Добавьте события и сохраните его."
+msgstr ""
+
+#: editor/actions.py:104
+msgid "Сохранено"
+msgstr ""
+
+#: editor/actions.py:107 editor/actions.py:141 editor/actions.py:152
+msgid "Локация"
+msgstr ""
+
+#: editor/actions.py:107
+msgid "Уникальное имя:"
+msgstr ""
+
+#: editor/actions.py:118
+msgid "Замена"
+msgstr ""
+
+#: editor/actions.py:118
+msgid "Удалить события и разметку текущей карты при замене?"
+msgstr ""
+
+#: editor/actions.py:135
+msgid "Переименовать локацию"
+msgstr ""
+
+#: editor/actions.py:135
+msgid "Новое имя локации «{0}»:"
+msgstr ""
+
+#: editor/actions.py:144
+msgid "Локация «{0}» переименована в «{1}»{2}"
+msgstr ""
+
+#: editor/actions.py:144
+msgid "; обновлено переходов: {0}"
+msgstr ""
+
+#: editor/actions.py:152
+msgid "Нужна хотя бы одна локация. Последнюю удалить нельзя."
+msgstr ""
+
+#: editor/actions.py:155
+msgid "Удалить локацию «{0}» вместе со всеми её событиями?"
+msgstr ""
+
+#: editor/actions.py:157
+msgid "\n\nНа неё ссылаются команды перехода ({0}) в локациях: {1}.\nЭти команды перехода тоже будут удалены."
+msgstr ""
+
+#: editor/actions.py:158
+msgid "Удалить локацию"
+msgstr ""
+
+#: editor/actions.py:161
+msgid "Локация «{0}» удалена{1}"
+msgstr ""
+
+#: editor/actions.py:161
+msgid "; убрано переходов: {0}"
+msgstr ""
+
+#: editor/actions.py:195
+msgid "Общие и локальные состояния сброшены"
+msgstr ""
+
+#: editor/actions.py:215
+msgid "Дубль готов: MP4"
+msgstr ""
+
+#: editor/actions.py:230 editor/menus.py:91 editor/project_picker.py:250
+msgid "Выход"
+msgstr ""
+
+#: editor/actions.py:230
+msgid "Дубль только в текущем сеансе. Выйти?"
+msgstr ""
+
+#: editor/ambient.py:109 editor/ambient.py:278
+msgid "♪ выкл"
+msgstr ""
+
+#: editor/ambient.py:129
+msgid "не удалось сохранить настройки"
+msgstr ""
+
+#: editor/ambient.py:152
+msgid "miniaudio недоступен (%s)"
+msgstr ""
+
+#: editor/ambient.py:161
+msgid "звук недоступен (%s)"
+msgstr ""
+
+#: editor/ambient.py:187
+msgid "pygame не открыл %s (%s)"
+msgstr ""
+
+#: editor/ambient.py:194
+msgid "не удалось открыть %s (%s)"
+msgstr ""
+
+#: editor/ambient.py:213
+msgid "не удалось подготовить %s (%s)"
+msgstr ""
+
+#: editor/ambient.py:277
+msgid "↻ повтор трека: вкл"
+msgstr ""
+
+#: editor/ambient.py:277
+msgid "↻ повтор трека: выкл"
+msgstr ""
+
+#: editor/ambient.py:278
+msgid "♪ вкл"
+msgstr ""
+
+#: editor/ambient.py:308 editor/map_music_ui.py:7 editor/map_music_ui.py:67 editor/map_music_ui.py:73
+msgid "Музыка"
+msgstr ""
+
+#: editor/ambient.py:314
+msgid "Треков нет. Положи файлы wav, mp3, ogg или flac\nв папку assets/ambient."
+msgstr ""
+
+#: editor/ambient.py:316
+msgid "Трек"
+msgstr ""
+
+#: editor/ambient.py:321
+msgid "Громкость"
+msgstr ""
+
+#: editor/app.py:63
+msgid "Двойной щелчок по событию — страницы. Щелчок — выбрать, тянуть — переместить, голубые квадраты по углам — растянуть. Ctrl+C / Ctrl+V / Ctrl+D — копировать, вставить, дублировать. Delete — удалить."
+msgstr ""
+
+#: editor/app.py:94 editor/play_settings.py:102
+msgid "Играть"
+msgstr ""
+
+#: editor/app.py:189
+msgid "Ошибка: Вид → Журнал"
+msgstr ""
+
+#: editor/app.py:259 editor/app.py:281 editor/app.py:298 editor/app.py:661
+msgid "Выберите событие одним щелчком инструментом «Событие / выбор»."
+msgstr ""
+
+#: editor/app.py:263
+msgid "Размер события"
+msgstr ""
+
+#: editor/app.py:264
+msgid "Ширина и высота в клетках, например 3x2:"
+msgstr ""
+
+#: editor/app.py:275 editor/app.py:418
+msgid "Размер события: {0}×{1} клеток."
+msgstr ""
+
+#: editor/app.py:284
+msgid "Скопировано: {0}. Ctrl+V — вставить."
+msgstr ""
+
+#: editor/app.py:289
+msgid "Сначала скопируйте событие (Ctrl+C)."
+msgstr ""
+
+#: editor/app.py:303 editor/event_ui.py:172
+msgid "Событие"
+msgstr ""
+
+#: editor/app.py:308
+msgid "Создано событие «{0}» в клетке ({1}, {2})."
+msgstr ""
+
+#: editor/app.py:324
+msgid "Размер события изменён."
+msgstr ""
+
+#: editor/app.py:326
+msgid "Событие перемещено."
+msgstr ""
+
+#: editor/app.py:463
+msgid "Рамка события: %.2f×%.2f клетки (свободно)."
+msgstr ""
+
+#: editor/app.py:561
+msgid "Тяните голубой квадрат, чтобы изменить размер события. С зажатым Ctrl — свободно, не по клеткам."
+msgstr ""
+
+#: editor/app.py:581
+msgid "Выбрано: {0}. Тяните — переместить, голубые квадраты — размер, двойной щелчок — редактор."
+msgstr ""
+
+#: editor/app.py:581
+msgid "пустая клетка"
+msgstr ""
+
+#: editor/app.py:660 editor/menu_ui.py:557 editor/objects_ui.py:369 editor/objects_ui.py:475 editor/profiles_ui.py:127 editor/profiles_ui.py:129
+msgid "Удаление"
+msgstr ""
+
+#: editor/app.py:667 editor/command_tree.py:24 editor/conditions.py:175 editor/event_ui.py:139 editor/event_ui.py:175 editor/faces_ui.py:280 editor/faces_ui.py:286 editor/items_ui.py:229 editor/items_ui.py:260 editor/layers_ui.py:348 editor/movement_ui.py:104 editor/objects_ui.py:403 editor/objects_ui.py:477 editor/portraits_ui.py:386 editor/portraits_ui.py:388 editor/profiles_ui.py:136
+msgid "Удалить"
+msgstr ""
+
+#: editor/app.py:668
+msgid "Удалить {0}?"
+msgstr ""
+
+#: editor/assets_ui.py:9
+msgid "Статичный персонаж"
+msgstr ""
+
+#: editor/assets_ui.py:10
+msgid "Персонаж: 4 строки ↓ ← → ↑"
+msgstr ""
+
+#: editor/assets_ui.py:11
+msgid "Персонаж 3/4: 6 или 8 строк ↓ ← → ↑ ↘ ↗ (↙ ↖)"
+msgstr ""
+
+#: editor/assets_ui.py:12
+msgid "Объект: кадры в одной строке"
+msgstr ""
+
+#: editor/assets_ui.py:13
+msgid "Анимация без движения (костёр, вода, свеча)"
+msgstr ""
+
+#: editor/assets_ui.py:16
+msgid "Одна картинка. Подойдёт для обычного персонажа без анимации ходьбы."
+msgstr ""
+
+#: editor/assets_ui.py:17
+msgid "Лист персонажа: 4 строки (вниз, влево, вправо, вверх), в каждой строке свои кадры."
+msgstr ""
+
+#: editor/assets_ui.py:18
+msgid "Лист героя: 6 строк (вниз, влево, вправо, вверх, вниз-вправо, вверх-вправо), диагонали влево получатся зеркальным отражением. Или 8 строк: 7-я — вниз-влево, 8-я — вверх-влево, нарисованные отдельно (для несимметричных персонажей)."
+msgstr ""
+
+#: editor/assets_ui.py:19
+msgid "Один PNG, состояния слева направо.\nНапример два кадра 96×112: лист 192×112, количество 2."
+msgstr ""
+
+#: editor/assets_ui.py:20
+msgid "Для костра, воды, свечи.\nКартинка: все кадры в один ряд. Впишите только число кадров,\nразмер кадра программа посчитает сама."
+msgstr ""
+
+#: editor/assets_ui.py:22
+msgid "вниз"
+msgstr ""
+
+#: editor/assets_ui.py:22
+msgid "влево"
+msgstr ""
+
+#: editor/assets_ui.py:22
+msgid "вправо"
+msgstr ""
+
+#: editor/assets_ui.py:22
+msgid "вверх"
+msgstr ""
+
+#: editor/assets_ui.py:22
+msgid "вниз-вправо"
+msgstr ""
+
+#: editor/assets_ui.py:22
+msgid "вверх-вправо"
+msgstr ""
+
+#: editor/assets_ui.py:22
+msgid "вниз-влево"
+msgstr ""
+
+#: editor/assets_ui.py:22
+msgid "вверх-влево"
+msgstr ""
+
+#: editor/assets_ui.py:33
+msgid "Один рисунок или лист PNG"
+msgstr ""
+
+#: editor/assets_ui.py:33 editor/game_export_ui.py:50 editor/layers_ui.py:218 editor/layers_ui.py:249 editor/objects_ui.py:62 editor/profiles_ui.py:95
+msgid "Изображения"
+msgstr ""
+
+#: editor/assets_ui.py:38
+msgid "Добавить графику"
+msgstr ""
+
+#: editor/assets_ui.py:41
+msgid "Моя графика"
+msgstr ""
+
+#: editor/assets_ui.py:54
+msgid "Что вы добавляете?"
+msgstr ""
+
+#: editor/assets_ui.py:56
+msgid "Размер вашей картинки: {0} × {1} px"
+msgstr ""
+
+#: editor/assets_ui.py:59 editor/conditions.py:115 editor/conditions.py:154 editor/door_ui.py:28 editor/hotspots_ui.py:76 editor/items_ui.py:86 editor/layers_ui.py:13 editor/objects_ui.py:70 editor/objects_ui.py:115 editor/profiles_ui.py:26
+msgid "Название"
+msgstr ""
+
+#: editor/assets_ui.py:63
+msgid "Сколько кадров в ряду"
+msgstr ""
+
+#: editor/assets_ui.py:65
+msgid "   Скорость, кадр/с"
+msgstr ""
+
+#: editor/assets_ui.py:69 editor/faces_ui.py:169
+msgid "Строк в листе"
+msgstr ""
+
+#: editor/assets_ui.py:70
+msgid "6 (диагонали влево — зеркалом)"
+msgstr ""
+
+#: editor/assets_ui.py:73
+msgid "Кадров в каждой строке"
+msgstr ""
+
+#: editor/assets_ui.py:86
+msgid "Во всех строках одинаково:"
+msgstr ""
+
+#: editor/assets_ui.py:92 editor/dialogue_ui.py:102 editor/graphics_ui.py:86 editor/items_ui.py:229 editor/items_ui.py:260 editor/layers_ui.py:396 editor/movement_ui.py:123 editor/objects_ui.py:467 editor/settings.py:80
+msgid "Применить"
+msgstr ""
+
+#: editor/assets_ui.py:95
+msgid "Размер кадра считать автоматически (ширина и высота листа ÷ число кадров)"
+msgstr ""
+
+#: editor/assets_ui.py:96
+msgid "Ширина кадра"
+msgstr ""
+
+#: editor/assets_ui.py:99
+msgid "Высота кадра"
+msgstr ""
+
+#: editor/assets_ui.py:106
+msgid "Опора X (пусто = центр)"
+msgstr ""
+
+#: editor/assets_ui.py:108
+msgid "Опора Y (пусто = низ)"
+msgstr ""
+
+#: editor/assets_ui.py:143
+msgid "ширина {0} px не делится на {1} поровну (остаётся {2} px)"
+msgstr ""
+
+#: editor/assets_ui.py:145
+msgid "высота {0} px не делится на {1} поровну (остаётся {2} px)"
+msgstr ""
+
+#: editor/assets_ui.py:146
+msgid "Столбцов: {0}, рядов: {1}. Размер кадра: {2} × {3} px."
+msgstr ""
+
+#: editor/assets_ui.py:148
+msgid "\nВнимание: {0}. Кадры могут сместиться — проверьте размер листа."
+msgstr ""
+
+#: editor/assets_ui.py:160
+msgid "Кадров"
+msgstr ""
+
+#: editor/assets_ui.py:188 editor/profile_tools.py:20
+msgid "Введите название"
+msgstr ""
+
+#: editor/assets_ui.py:198
+msgid "Ширина картинки {0} px не делится на {1} кадров поровну. Проверьте число кадров."
+msgstr ""
+
+#: editor/assets_ui.py:201
+msgid "Скорость: от 0 до 60 кадров в секунду"
+msgstr ""
+
+#: editor/assets_ui.py:213
+msgid "Лист не соответствует размерам или числу кадров"
+msgstr ""
+
+#: editor/assets_ui.py:217
+msgid "Опора за пределами кадра"
+msgstr ""
+
+#: editor/assets_ui.py:231
+msgid "Импорт"
+msgstr ""
+
+#: editor/assets_ui.py:234 editor/command_tree.py:24 editor/faces_ui.py:280 editor/movement_ui.py:101 editor/portraits_ui.py:386
+msgid "Добавить"
+msgstr ""
+
+#: editor/assets_ui.py:235 editor/assets_ui.py:442 editor/command_ui.py:727 editor/dialogue_ui.py:104 editor/door_ui.py:84 editor/event_ui.py:180 editor/export_ui.py:31 editor/faces_ui.py:201 editor/hotspots_ui.py:254 editor/map_music_ui.py:92 editor/movement_ui.py:124 editor/play_settings.py:103 editor/point_picker.py:229 editor/settings.py:81 editor/templates.py:73 editor/wall_tools.py:31
+msgid "Отмена"
+msgstr ""
+
+#: editor/assets_ui.py:241
+msgid "Изображение и кадр"
+msgstr ""
+
+#: editor/assets_ui.py:253
+msgid "Выберите графику, затем щёлкните кадр"
+msgstr ""
+
+#: editor/assets_ui.py:259 editor/menus.py:127
+msgid "Вписать"
+msgstr ""
+
+#: editor/assets_ui.py:263
+msgid "Ctrl + колесо — масштаб"
+msgstr ""
+
+#: editor/assets_ui.py:358
+msgid "Загрузка…"
+msgstr ""
+
+#: editor/assets_ui.py:371
+msgid "Авто "
+msgstr ""
+
+#: editor/assets_ui.py:395
+msgid " (серые строки — диагонали героя, их выбирать не нужно)"
+msgstr ""
+
+#: editor/assets_ui.py:396
+msgid "{0} — щёлкните нужный кадр{1}"
+msgstr ""
+
+#: editor/assets_ui.py:409 editor/event_ui.py:87
+msgid "Без изображения"
+msgstr ""
+
+#: editor/assets_ui.py:440
+msgid "Добавить свою графику…"
+msgstr ""
+
+#: editor/assets_ui.py:441
+msgid "Выбрать"
+msgstr ""
+
+#: editor/command_tree.py:9
+msgid "◆   (двойной щелчок — добавить команду)"
+msgstr ""
+
+#: editor/command_tree.py:24 editor/command_tree.py:45
+msgid "Изменить"
+msgstr ""
+
+#: editor/command_tree.py:24
+msgid "Копировать"
+msgstr ""
+
+#: editor/command_tree.py:24
+msgid "Вырезать"
+msgstr ""
+
+#: editor/command_tree.py:24
+msgid "Вставить"
+msgstr ""
+
+#: editor/command_tree.py:24 editor/movement_ui.py:104
+msgid "Выше"
+msgstr ""
+
+#: editor/command_tree.py:24 editor/movement_ui.py:104
+msgid "Ниже"
+msgstr ""
+
+#: editor/command_tree.py:45
+msgid "Вставить команду…  (Enter)"
+msgstr ""
+
+#: editor/command_tree.py:45
+msgid "Вырезать  (Ctrl+X)"
+msgstr ""
+
+#: editor/command_tree.py:45
+msgid "Копировать  (Ctrl+C)"
+msgstr ""
+
+#: editor/command_tree.py:45
+msgid "Вставить  (Ctrl+V)"
+msgstr ""
+
+#: editor/command_tree.py:45
+msgid "Удалить  (Delete)"
+msgstr ""
+
+#: editor/command_tree.py:182
+msgid "В блок «Одновременно» нельзя класть «Если», «Ожидание», «Переход», другой блок и «И». Можно: текст или выбор, звук, картинку, видео, героя, затемнение, переключатели, переменные."
+msgstr ""
+
+#: editor/command_tree.py:185
+msgid "В блоке «Одновременно» может быть только один текст или выбор."
+msgstr ""
+
+#: editor/command_tree.py:189 editor/command_ui.py:59
+msgid "Блок «Одновременно»"
+msgstr ""
+
+#: editor/command_tree.py:282 editor/command_tree.py:286
+msgid "Вставка"
+msgstr ""
+
+#: editor/command_tree.py:282
+msgid "Вариант ответа вставляется после выбранной строки «ВАРИАНТ …»."
+msgstr ""
+
+#: editor/command_tree.py:286
+msgid "В выборе может быть не больше {0} вариантов."
+msgstr ""
+
+#: editor/command_ui.py:14
+msgid "Авто (по пропорциям экрана)"
+msgstr ""
+
+#: editor/command_ui.py:14 editor/menu_ui.py:12
+msgid "Вписать целиком"
+msgstr ""
+
+#: editor/command_ui.py:14
+msgid "Заполнить экран (края обрежутся)"
+msgstr ""
+
+#: editor/command_ui.py:14
+msgid "Растянуть на весь экран"
+msgstr ""
+
+#: editor/command_ui.py:15 editor/dialogue_ui.py:10
+msgid "Снизу"
+msgstr ""
+
+#: editor/command_ui.py:15 editor/dialogue_ui.py:10 editor/portraits_ui.py:396
+msgid "По центру"
+msgstr ""
+
+#: editor/command_ui.py:15 editor/dialogue_ui.py:10
+msgid "Сверху"
+msgstr ""
+
+#: editor/command_ui.py:16 editor/dialogue_ui.py:11 editor/portraits_ui.py:396
+msgid "Слева"
+msgstr ""
+
+#: editor/command_ui.py:16 editor/dialogue_ui.py:11 editor/portraits_ui.py:396
+msgid "Справа"
+msgstr ""
+
+#: editor/command_ui.py:17
+msgid "Как у спрайта"
+msgstr ""
+
+#: editor/command_ui.py:17 editor/portraits_ui.py:12
+msgid "Чёрно-белый"
+msgstr ""
+
+#: editor/command_ui.py:17 editor/portraits_ui.py:12
+msgid "Сепия"
+msgstr ""
+
+#: editor/command_ui.py:17
+msgid "Тёмный"
+msgstr ""
+
+#: editor/command_ui.py:17
+msgid "Красноватый (гнев)"
+msgstr ""
+
+#: editor/command_ui.py:17
+msgid "Синеватый (холод)"
+msgstr ""
+
+#: editor/command_ui.py:17
+msgid "Полупрозрачный (призрак)"
+msgstr ""
+
+#: editor/command_ui.py:18
+msgid "(основной спрайт)"
+msgstr ""
+
+#: editor/command_ui.py:19
+msgid "Все портреты"
+msgstr ""
+
+#: editor/command_ui.py:20
+msgid "Никто (без подсветки)"
+msgstr ""
+
+#: editor/command_ui.py:22
+msgid "Прозрачность фона, %"
+msgstr ""
+
+#: editor/command_ui.py:22
+msgid "Высота окна"
+msgstr ""
+
+#: editor/command_ui.py:22
+msgid "Отступ от краёв (ширина окна)"
+msgstr ""
+
+#: editor/command_ui.py:23
+msgid "Не менять (оставить как было)"
+msgstr ""
+
+#: editor/command_ui.py:23
+msgid "Задать состав"
+msgstr ""
+
+#: editor/command_ui.py:23
+msgid "Убрать всех"
+msgstr ""
+
+#: editor/command_ui.py:46
+msgid "Выберите персонажа в каждой строке состава или удалите пустую строку"
+msgstr ""
+
+#: editor/command_ui.py:48
+msgid "Персонаж «{0}» указан в составе дважды"
+msgstr ""
+
+#: editor/command_ui.py:59 editor/conditions.py:47 editor/door_ui.py:30
+msgid "Общий переключатель"
+msgstr ""
+
+#: editor/command_ui.py:59 editor/conditions.py:52
+msgid "Локальный переключатель"
+msgstr ""
+
+#: editor/command_ui.py:59 editor/conditions.py:57
+msgid "Переменная (число)"
+msgstr ""
+
+#: editor/command_ui.py:59
+msgid "Дать предмет"
+msgstr ""
+
+#: editor/command_ui.py:59
+msgid "Забрать предмет"
+msgstr ""
+
+#: editor/command_ui.py:59
+msgid "Показать текст"
+msgstr ""
+
+#: editor/command_ui.py:59
+msgid "Выбор (варианты ответа)"
+msgstr ""
+
+#: editor/command_ui.py:59
+msgid "Если / Иначе"
+msgstr ""
+
+#: editor/command_ui.py:59
+msgid "Перейти на локацию"
+msgstr ""
+
+#: editor/command_ui.py:59 editor/movement_ui.py:65
+msgid "Ожидание"
+msgstr ""
+
+#: editor/command_ui.py:59
+msgid "Проиграть звук"
+msgstr ""
+
+#: editor/command_ui.py:59
+msgid "Показать картинку"
+msgstr ""
+
+#: editor/command_ui.py:59
+msgid "Показать видео"
+msgstr ""
+
+#: editor/command_ui.py:59
+msgid "Скрыть картинку"
+msgstr ""
+
+#: editor/command_ui.py:59 editor/command_view_model.py:96
+msgid "Скрыть героя"
+msgstr ""
+
+#: editor/command_ui.py:59 editor/command_view_model.py:98
+msgid "Показать героя"
+msgstr ""
+
+#: editor/command_ui.py:59
+msgid "Затемнить экран"
+msgstr ""
+
+#: editor/command_ui.py:59
+msgid "Осветлить экран / вспышка"
+msgstr ""
+
+#: editor/command_ui.py:59
+msgid "Сохранить игру"
+msgstr ""
+
+#: editor/command_ui.py:59 editor/command_view_model.py:108
+msgid "Одновременно (И)"
+msgstr ""
+
+#: editor/command_ui.py:59
+msgid "Интерактивная картинка"
+msgstr ""
+
+#: editor/command_ui.py:59
+msgid "Показать портрет"
+msgstr ""
+
+#: editor/command_ui.py:59
+msgid "Убрать портрет"
+msgstr ""
+
+#: editor/command_ui.py:59
+msgid "Комментарий"
+msgstr ""
+
+#: editor/command_ui.py:59
+msgid "Разделитель"
+msgstr ""
+
+#: editor/command_ui.py:66 editor/command_ui.py:446 editor/command_ui.py:725
+msgid "Команда"
+msgstr ""
+
+#: editor/command_ui.py:77
+msgid "Так будет выглядеть окно"
+msgstr ""
+
+#: editor/command_ui.py:81
+msgid "Вставить значение переменной в текст:"
+msgstr ""
+
+#: editor/command_ui.py:91
+msgid "Вставить в текст"
+msgstr ""
+
+#: editor/command_ui.py:92
+msgid "В игре {var_001} заменится текущим числом."
+msgstr ""
+
+#: editor/command_ui.py:99 editor/command_ui.py:558 editor/command_ui.py:558 editor/command_ui.py:717 editor/dialogue_ui.py:73
+msgid "Да"
+msgstr ""
+
+#: editor/command_ui.py:99 editor/command_ui.py:115 editor/command_ui.py:115 editor/command_ui.py:134 editor/command_ui.py:135 editor/command_ui.py:558 editor/command_ui.py:558 editor/dialogue_ui.py:73 editor/menu_ui.py:291
+msgid "Нет"
+msgstr ""
+
+#: editor/command_ui.py:115 editor/faces_ui.py:124 editor/faces_ui.py:128 editor/faces_ui.py:139 editor/faces_ui.py:143 editor/faces_ui.py:154 editor/faces_ui.py:156
+msgid "Аватарка"
+msgstr ""
+
+#: editor/command_ui.py:118 editor/faces_ui.py:164 editor/faces_ui.py:199 editor/faces_ui.py:208 editor/faces_ui.py:221 editor/faces_ui.py:228 editor/faces_ui.py:275
+msgid "Эмоция"
+msgstr ""
+
+#: editor/command_ui.py:119
+msgid "Аватарки и эмоции создаются в меню Ресурсы → Аватарки и эмоции…"
+msgstr ""
+
+#: editor/command_ui.py:139
+msgid "Редактировать…"
+msgstr ""
+
+#: editor/command_ui.py:149
+msgid "Выберите эмоцию аватарки (добавьте её в Ресурсы → Аватарки и эмоции…)"
+msgstr ""
+
+#: editor/command_ui.py:154
+msgid "Окно этой реплики (пусто — как в настройках проекта)"
+msgstr ""
+
+#: editor/command_ui.py:155
+msgid "Положение окна"
+msgstr ""
+
+#: editor/command_ui.py:155 editor/command_ui.py:155 editor/command_ui.py:156 editor/command_ui.py:156
+msgid "Как в проекте"
+msgstr ""
+
+#: editor/command_ui.py:156 editor/dialogue_ui.py:33
+msgid "Сторона аватарки"
+msgstr ""
+
+#: editor/command_ui.py:157
+msgid "Цвет текста, #rrggbb"
+msgstr ""
+
+#: editor/command_ui.py:158
+msgid "Цвет имени, #rrggbb"
+msgstr ""
+
+#: editor/command_ui.py:159
+msgid "Печать, символов/с"
+msgstr ""
+
+#: editor/command_ui.py:167 editor/command_ui.py:196 editor/dialogue_ui.py:51 editor/faces_ui.py:178 editor/game_export_ui.py:44 editor/game_export_ui.py:53 editor/items_ui.py:98 editor/map_music_ui.py:44 editor/portraits_ui.py:414 editor/translations_ui.py:137
+msgid "Выбрать…"
+msgstr ""
+
+#: editor/command_ui.py:208
+msgid "Добавить вариант"
+msgstr ""
+
+#: editor/command_ui.py:210
+msgid "  (от 2 до {0})"
+msgstr ""
+
+#: editor/command_ui.py:227 editor/command_ui.py:229
+msgid "Выбор"
+msgstr ""
+
+#: editor/command_ui.py:227
+msgid "Нужно минимум два варианта."
+msgstr ""
+
+#: editor/command_ui.py:229
+msgid "У этого варианта есть команды. Удалить вариант вместе с ними?"
+msgstr ""
+
+#: editor/command_ui.py:312
+msgid "{0}: нужно целое число"
+msgstr ""
+
+#: editor/command_ui.py:314
+msgid "{0}: от {1} до {2}"
+msgstr ""
+
+#: editor/command_ui.py:335
+msgid "Окно этой реплики (пусто — как в проекте)"
+msgstr ""
+
+#: editor/command_ui.py:344
+msgid "Кто на сцене (крупные спрайты)"
+msgstr ""
+
+#: editor/command_ui.py:347
+msgid "Персонажей пока нет."
+msgstr ""
+
+#: editor/command_ui.py:348 editor/command_ui.py:358 editor/menus.py:123
+msgid "Крупные спрайты…"
+msgstr ""
+
+#: editor/command_ui.py:360
+msgid "Добавить участника"
+msgstr ""
+
+#: editor/command_ui.py:362
+msgid "Говорит"
+msgstr ""
+
+#: editor/command_ui.py:446
+msgid "В ветке «ИНАЧЕ» есть команды. Убрать ветку вместе с ними?"
+msgstr ""
+
+#: editor/command_ui.py:461 editor/command_ui.py:498 editor/dialogue_ui.py:72
+msgid "Имя"
+msgstr ""
+
+#: editor/command_ui.py:462 editor/menu_ui.py:13 editor/menu_ui.py:58
+msgid "Текст"
+msgstr ""
+
+#: editor/command_ui.py:462
+msgid "Заметка"
+msgstr ""
+
+#: editor/command_ui.py:472
+msgid "Заметка для автора: в игре не показывается и ничего не делает. Нужна, чтобы подписать кусок события (например, «Здесь начинается квест»)."
+msgstr ""
+
+#: editor/command_ui.py:483 editor/portraits_ui.py:229 editor/portraits_ui.py:233 editor/portraits_ui.py:244 editor/portraits_ui.py:248 editor/portraits_ui.py:260 editor/portraits_ui.py:262 editor/profiles_ui.py:9
+msgid "Персонаж"
+msgstr ""
+
+#: editor/command_ui.py:485 editor/portraits_ui.py:24 editor/portraits_ui.py:291 editor/portraits_ui.py:295 editor/portraits_ui.py:310
+msgid "Спрайт"
+msgstr ""
+
+#: editor/command_ui.py:486
+msgid "Фильтр на время показа"
+msgstr ""
+
+#: editor/command_ui.py:487
+msgid "Персонажи и спрайты создаются в меню Ресурсы → Крупные спрайты…  Повторная команда для того же персонажа меняет его спрайт. Если спрайт не выбран, показывается основной."
+msgstr ""
+
+#: editor/command_ui.py:496
+msgid "Кого убрать"
+msgstr ""
+
+#: editor/command_ui.py:499 editor/templates.py:52
+msgid "Вопрос или реплика"
+msgstr ""
+
+#: editor/command_ui.py:504
+msgid "Варианты ответа"
+msgstr ""
+
+#: editor/command_ui.py:510 editor/templates.py:59
+msgid "Можно отменить (Escape)"
+msgstr ""
+
+#: editor/command_ui.py:511
+msgid "Команды каждого варианта добавляются в списке команд под самим выбором: выберите строку «ВАРИАНТ …» и нажмите «Добавить». Чтобы запомнить выбор, включите в варианте локальный или общий переключатель."
+msgstr ""
+
+#: editor/command_ui.py:515
+msgid "Визуальная разделительная строка. Ничего не выполняет."
+msgstr ""
+
+#: editor/command_ui.py:519 editor/conditions.py:102
+msgid "Переключатель"
+msgstr ""
+
+#: editor/command_ui.py:520 editor/command_ui.py:525
+msgid "Действие"
+msgstr ""
+
+#: editor/command_ui.py:520 editor/command_ui.py:520 editor/command_ui.py:520 editor/command_ui.py:663
+msgid "Включить"
+msgstr ""
+
+#: editor/command_ui.py:520 editor/command_ui.py:520 editor/command_ui.py:663
+msgid "Выключить"
+msgstr ""
+
+#: editor/command_ui.py:520 editor/command_ui.py:520 editor/command_ui.py:663
+msgid "Переключить"
+msgstr ""
+
+#: editor/command_ui.py:524 editor/conditions.py:140 editor/conditions.py:166
+msgid "Переменная"
+msgstr ""
+
+#: editor/command_ui.py:525 editor/command_ui.py:525 editor/command_ui.py:525 editor/command_ui.py:668
+msgid "Установить"
+msgstr ""
+
+#: editor/command_ui.py:525 editor/command_ui.py:525 editor/command_ui.py:668
+msgid "Прибавить"
+msgstr ""
+
+#: editor/command_ui.py:525 editor/command_ui.py:525 editor/command_ui.py:668
+msgid "Вычесть"
+msgstr ""
+
+#: editor/command_ui.py:526
+msgid "Число"
+msgstr ""
+
+#: editor/command_ui.py:527
+msgid "Переменные создаются в меню Сцена → Переменные…"
+msgstr ""
+
+#: editor/command_ui.py:531 editor/items_ui.py:199 editor/items_ui.py:221
+msgid "Предмет"
+msgstr ""
+
+#: editor/command_ui.py:532
+msgid "Количество"
+msgstr ""
+
+#: editor/command_ui.py:533
+msgid "Предметы создаются в меню Ресурсы → Предметы…"
+msgstr ""
+
+#: editor/command_ui.py:535
+msgid "Карта"
+msgstr ""
+
+#: editor/command_ui.py:536 editor/door_ui.py:32
+msgid "Клетка X"
+msgstr ""
+
+#: editor/command_ui.py:537 editor/door_ui.py:33
+msgid "Клетка Y"
+msgstr ""
+
+#: editor/command_ui.py:538
+msgid "Направление 0↓1←2→3↑"
+msgstr ""
+
+#: editor/command_ui.py:539
+msgid "Переход"
+msgstr ""
+
+#: editor/command_ui.py:539 editor/command_ui.py:539 editor/command_ui.py:679 editor/menu_ui.py:291 editor/menu_ui.py:295
+msgid "Затемнение"
+msgstr ""
+
+#: editor/command_ui.py:539 editor/command_ui.py:539
+msgid "Без эффекта"
+msgstr ""
+
+#: editor/command_ui.py:540
+msgid "Выбрать точку на карте…"
+msgstr ""
+
+#: editor/command_ui.py:542
+msgid "Файл WAV"
+msgstr ""
+
+#: editor/command_ui.py:542
+msgid "WAV-звук"
+msgstr ""
+
+#: editor/command_ui.py:543
+msgid "Громкость 0–100"
+msgstr ""
+
+#: editor/command_ui.py:545 editor/command_ui.py:545
+msgid "Картинка или GIF"
+msgstr ""
+
+#: editor/command_ui.py:546 editor/command_ui.py:552
+msgid "Появление"
+msgstr ""
+
+#: editor/command_ui.py:546 editor/command_ui.py:546 editor/command_ui.py:552 editor/command_ui.py:552 editor/command_ui.py:698
+msgid "Плавно"
+msgstr ""
+
+#: editor/command_ui.py:546 editor/command_ui.py:546 editor/command_ui.py:552 editor/command_ui.py:552
+msgid "Сразу"
+msgstr ""
+
+#: editor/command_ui.py:547 editor/command_ui.py:553
+msgid "Длительность перехода, сек"
+msgstr ""
+
+#: editor/command_ui.py:548 editor/command_ui.py:554 editor/menu_ui.py:307 editor/portraits_ui.py:73
+msgid "Размещение"
+msgstr ""
+
+#: editor/command_ui.py:549
+msgid "Авто: если пропорции картинки близки к экрану, она заполняет его (края чуть обрезаются), иначе вписывается целиком."
+msgstr ""
+
+#: editor/command_ui.py:551
+msgid "Видео MP4/WebM"
+msgstr ""
+
+#: editor/command_ui.py:551 editor/game_window.py:276
+msgid "Видео"
+msgstr ""
+
+#: editor/command_ui.py:555
+msgid "Авто: если пропорции видео близки к экрану, оно заполняет его (края чуть обрезаются), иначе вписывается целиком."
+msgstr ""
+
+#: editor/command_ui.py:557
+msgid "Фон (картинка)"
+msgstr ""
+
+#: editor/command_ui.py:557 editor/faces_ui.py:175 editor/items_ui.py:95 editor/menu_ui.py:303 editor/objects_ui.py:68
+msgid "Картинка"
+msgstr ""
+
+#: editor/command_ui.py:558
+msgid "Закрыть, когда слоёв не осталось"
+msgstr ""
+
+#: editor/command_ui.py:559
+msgid "Слои и команды…"
+msgstr ""
+
+#: editor/command_ui.py:560
+msgid "Фон и слои-PNG показываются поверх карты. Мышь выделяет предмет по его контуру, клик запускает команды слоя, Esc закрывает картинку. Пока она открыта, событие ждёт."
+msgstr ""
+
+#: editor/command_ui.py:562
+msgid "Убирает последнюю показанную картинку или видео."
+msgstr ""
+
+#: editor/command_ui.py:564 editor/command_ui.py:574
+msgid "Длительность, сек (0 — мгновенно)"
+msgstr ""
+
+#: editor/command_ui.py:565
+msgid "Герой плавно исчезнет за указанное время и перестанет двигаться."
+msgstr ""
+
+#: editor/command_ui.py:565
+msgid "Герой плавно появится за указанное время."
+msgstr ""
+
+#: editor/command_ui.py:567
+msgid "Как сохранять"
+msgstr ""
+
+#: editor/command_ui.py:567 editor/command_ui.py:567 editor/command_ui.py:703
+msgid "Сразу в слот"
+msgstr ""
+
+#: editor/command_ui.py:567 editor/command_ui.py:567
+msgid "Окно выбора слота"
+msgstr ""
+
+#: editor/command_ui.py:568
+msgid "Слот для «Сразу в слот» (1–30)"
+msgstr ""
+
+#: editor/command_ui.py:569
+msgid "Игра ставится на паузу: откроется окно выбора слота или сохранение пройдёт тихо. После этого событие продолжится. После загрузки событие заново не запускается, поэтому ставьте сохранение в конце события. Для работы нужно включить меню игры."
+msgstr ""
+
+#: editor/command_ui.py:571 editor/menu_ui.py:298
+msgid "Длительность, сек"
+msgstr ""
+
+#: editor/command_ui.py:572
+msgid "Пауза перед следующей командой. Например: «Скрыть героя» → «Ожидание 1 с» → «Показать героя»."
+msgstr ""
+
+#: editor/command_ui.py:575
+msgid "Затемнение держится, пока вы не добавите «Осветлить экран / вспышка» или не закончится событие."
+msgstr ""
+
+#: editor/command_ui.py:575
+msgid "Если экран уже затемнён — плавно возвращает картинку. Если нет — делает белую вспышку."
+msgstr ""
+
+#: editor/command_ui.py:577
+msgid "Блок «Одновременно» запускает все команды внутри разом, не нужно ставить «И» между ними.\n\nПосле «ОК» выберите строку «ВНУТРИ БЛОКА…» в списке команд и добавляйте команды как обычно. Можно класть: текст или выбор (только один), звук, картинку, видео, скрыть/показать героя, затемнение, переключатели и переменные.\n\nПереключатели и переменные меняются сразу, остальное начинается одновременно."
+msgstr ""
+
+#: editor/command_ui.py:579
+msgid "«Одновременно (И)» связывает команду НАД ней с командой ПОД ней: они выполняются в один момент.\n\nПримеры:\nПоказать текст → И → Показать картинку\nПоказать картинку → И → Показать текст\nПоказать текст → И → Проиграть звук\nЗатемнить экран → И → Скрыть героя\nОсветлить экран → И → Показать героя\n\nКартинка, показанная вместе с текстом, остаётся на следующих репликах до команды «Скрыть картинку» или до конца события."
+msgstr ""
+
+#: editor/command_ui.py:584
+msgid "Добавить ветку «ИНАЧЕ» (если условие не выполнено)"
+msgstr ""
+
+#: editor/command_ui.py:585
+msgid "Без ветки «ИНАЧЕ» при невыполненном условии ничего не произойдёт."
+msgstr ""
+
+#: editor/command_ui.py:616
+msgid "Добавьте хотя бы одного участника или выберите «Убрать всех»"
+msgstr ""
+
+#: editor/command_ui.py:627
+msgid "Нужно от 2 до {0} вариантов"
+msgstr ""
+
+#: editor/command_ui.py:629
+msgid "Заполните названия всех вариантов"
+msgstr ""
+
+#: editor/command_ui.py:631
+msgid "Название варианта длиннее 60 символов"
+msgstr ""
+
+#: editor/command_ui.py:645
+msgid "Сначала создайте персонажа: Ресурсы → Крупные спрайты…"
+msgstr ""
+
+#: editor/command_ui.py:662
+msgid "Сначала создайте переключатель кнопкой в редакторе события"
+msgstr ""
+
+#: editor/command_ui.py:667
+msgid "Сначала создайте переменную: Сцена → Переменные…"
+msgstr ""
+
+#: editor/command_ui.py:672
+msgid "Сначала создайте предмет: Ресурсы → Предметы…"
+msgstr ""
+
+#: editor/command_ui.py:675
+msgid "Количество должно быть от 1 до 999"
+msgstr ""
+
+#: editor/command_ui.py:682
+msgid "Точка вне карты"
+msgstr ""
+
+#: editor/command_ui.py:686
+msgid "Выберите WAV-файл"
+msgstr ""
+
+#: editor/command_ui.py:689
+msgid "Громкость должна быть от 0 до 100"
+msgstr ""
+
+#: editor/command_ui.py:694 editor/faces_ui.py:190
+msgid "Выберите файл"
+msgstr ""
+
+#: editor/command_ui.py:697
+msgid "Длительность перехода должна быть от 0,05 до 5 секунд"
+msgstr ""
+
+#: editor/command_ui.py:702
+msgid "Слот должен быть от 1 до 30"
+msgstr ""
+
+#: editor/command_ui.py:707
+msgid "Длительность должна быть от 0 до 10 секунд"
+msgstr ""
+
+#: editor/command_ui.py:714
+msgid "Выберите фоновую картинку"
+msgstr ""
+
+#: editor/command_ui.py:716
+msgid "Добавьте хотя бы один слой: кнопка «Слои и команды…»"
+msgstr ""
+
+#: editor/command_ui.py:726 editor/faces_ui.py:200 editor/hotspots_ui.py:253 editor/point_picker.py:227
+msgid "ОК"
+msgstr ""
+
+#: editor/command_view_model.py:32
+msgid "СЛОЙ {0}: {1}"
+msgstr ""
+
+#: editor/command_view_model.py:35
+msgid "ВНУТРИ БЛОКА — всё запускается одновременно"
+msgstr ""
+
+#: editor/command_view_model.py:37
+msgid "ТО — условие выполнено"
+msgstr ""
+
+#: editor/command_view_model.py:39
+msgid "ИНАЧЕ — условие не выполнено"
+msgstr ""
+
+#: editor/command_view_model.py:41
+msgid "ВАРИАНТ {0}: {1}"
+msgstr ""
+
+#: editor/command_view_model.py:43
+msgid "ОТМЕНА (Escape)"
+msgstr ""
+
+#: editor/command_view_model.py:48
+msgid "мгновенно"
+msgstr ""
+
+#: editor/command_view_model.py:66
+msgid "   [на сцене: {0}]"
+msgstr ""
+
+#: editor/command_view_model.py:66
+msgid "никого"
+msgstr ""
+
+#: editor/command_view_model.py:67
+msgid "Показать текст: {0} — {1}{2}"
+msgstr ""
+
+#: editor/command_view_model.py:71
+msgid "основной"
+msgstr ""
+
+#: editor/command_view_model.py:72
+msgid "Показать портрет: {0} / {1}{2}"
+msgstr ""
+
+#: editor/command_view_model.py:72
+msgid " [фильтр: {0}]"
+msgstr ""
+
+#: editor/command_view_model.py:74
+msgid "Убрать портрет: {0}"
+msgstr ""
+
+#: editor/command_view_model.py:74
+msgid "все"
+msgstr ""
+
+#: editor/command_view_model.py:76
+msgid "Комментарий: {0}"
+msgstr ""
+
+#: editor/command_view_model.py:80
+msgid "Ожидание: {0}"
+msgstr ""
+
+#: editor/command_view_model.py:82 editor/conditions.py:41 editor/conditions.py:43 editor/conditions.py:50 editor/conditions.py:55 editor/conditions.py:77 editor/conditions.py:77 editor/event_ui.py:79 editor/event_ui.py:81
+msgid "ВКЛ"
+msgstr ""
+
+#: editor/command_view_model.py:82 editor/conditions.py:41 editor/conditions.py:43 editor/conditions.py:50 editor/conditions.py:55 editor/event_ui.py:79 editor/event_ui.py:81
+msgid "ВЫКЛ"
+msgstr ""
+
+#: editor/command_view_model.py:82
+msgid "переключить"
+msgstr ""
+
+#: editor/command_view_model.py:82
+msgid "Общий: {0}"
+msgstr ""
+
+#: editor/command_view_model.py:82
+msgid "Локальный: {0}"
+msgstr ""
+
+#: editor/command_view_model.py:84
+msgid "Переменная: {0} {1} {2}"
+msgstr ""
+
+#: editor/command_view_model.py:86
+msgid "Переход: {0} ({1}, {2})"
+msgstr ""
+
+#: editor/command_view_model.py:88
+msgid "Проиграть звук: {0}"
+msgstr ""
+
+#: editor/command_view_model.py:90
+msgid "Показать картинку/GIF: {0}"
+msgstr ""
+
+#: editor/command_view_model.py:92
+msgid "Показать видео: {0}"
+msgstr ""
+
+#: editor/command_view_model.py:94
+msgid "Скрыть картинку или видео"
+msgstr ""
+
+#: editor/command_view_model.py:100
+msgid "Затемнить экран: {0}"
+msgstr ""
+
+#: editor/command_view_model.py:102
+msgid "Осветлить экран / вспышка: {0}"
+msgstr ""
+
+#: editor/command_view_model.py:104
+msgid "Сохранить игру: {0}"
+msgstr ""
+
+#: editor/command_view_model.py:104
+msgid "окно выбора слота"
+msgstr ""
+
+#: editor/command_view_model.py:104
+msgid "сразу в слот {0}"
+msgstr ""
+
+#: editor/command_view_model.py:106
+msgid "Дать предмет: "
+msgstr ""
+
+#: editor/command_view_model.py:106
+msgid "Забрать предмет: "
+msgstr ""
+
+#: editor/command_view_model.py:110
+msgid "Блок «Одновременно»: {0} шт."
+msgstr ""
+
+#: editor/command_view_model.py:112
+msgid "Интерактивная картинка: {0} (слоёв: {1})"
+msgstr ""
+
+#: editor/command_view_model.py:116
+msgid "Выбор: {0}{1} [{2}]{3}"
+msgstr ""
+
+#: editor/command_view_model.py:116
+msgid " (Escape — отмена)"
+msgstr ""
+
+#: editor/command_view_model.py:120 editor/command_view_model.py:122
+msgid " = ВКЛ"
+msgstr ""
+
+#: editor/command_view_model.py:120 editor/command_view_model.py:122
+msgid " = ВЫКЛ"
+msgstr ""
+
+#: editor/command_view_model.py:122
+msgid "Локальный {0}{1}"
+msgstr ""
+
+#: editor/command_view_model.py:126
+msgid "Предмет {0} {1} {2}"
+msgstr ""
+
+#: editor/command_view_model.py:127
+msgid "Если {0}"
+msgstr ""
+
+#: editor/command_view_model.py:127
+msgid "всегда"
+msgstr ""
+
+#: editor/command_view_model.py:133
+msgid "— нет команды"
+msgstr ""
+
+#: editor/command_view_model.py:134
+msgid "— НЕТ СЛЕДУЮЩЕЙ КОМАНДЫ"
+msgstr ""
+
+#: editor/command_view_model.py:135
+msgid "ОДНОВРЕМЕННО (И): [{0}] + [{1}]"
+msgstr ""
+
+#: editor/conditions.py:10 editor/conditions.py:13 editor/conditions.py:16 editor/conditions.py:19 editor/conditions.py:23 editor/conditions.py:26 editor/conditions.py:30 editor/door_ui.py:30 editor/items_ui.py:79 editor/items_ui.py:80
+msgid "— нет —"
+msgstr ""
+
+#: editor/conditions.py:37
+msgid "Условия страницы"
+msgstr ""
+
+#: editor/conditions.py:68
+msgid "Предмет (количество)"
+msgstr ""
+
+#: editor/conditions.py:93
+msgid "Общие переключатели"
+msgstr ""
+
+#: editor/conditions.py:102 editor/conditions.py:140
+msgid "Понятное название:"
+msgstr ""
+
+#: editor/conditions.py:115 editor/conditions.py:154 editor/portraits_ui.py:291 editor/profiles_ui.py:59
+msgid "Новое название:"
+msgstr ""
+
+#: editor/conditions.py:122
+msgid "Добавить переключатель"
+msgstr ""
+
+#: editor/conditions.py:122 editor/conditions.py:175 editor/faces_ui.py:280 editor/portraits_ui.py:386 editor/portraits_ui.py:388 editor/profiles_ui.py:59 editor/profiles_ui.py:65 editor/profiles_ui.py:140
+msgid "Переименовать"
+msgstr ""
+
+#: editor/conditions.py:122 editor/conditions.py:175 editor/faces_ui.py:288 editor/game_export_ui.py:163 editor/items_ui.py:229 editor/menu_ui.py:705 editor/objects_ui.py:409 editor/objects_ui.py:469 editor/profiles_ui.py:135 editor/translations_ui.py:174
+msgid "Закрыть"
+msgstr ""
+
+#: editor/conditions.py:130
+msgid "Переменные"
+msgstr ""
+
+#: editor/conditions.py:133
+msgid "Числовые переменные. В начале игры и после сброса исполнения все равны 0."
+msgstr ""
+
+#: editor/conditions.py:166
+msgid "Переменная используется в событиях. Сначала уберите её из команд и условий."
+msgstr ""
+
+#: editor/conditions.py:175
+msgid "Добавить переменную"
+msgstr ""
+
+#: editor/dialogue_ui.py:12
+msgid "Высота окна (из 540)"
+msgstr ""
+
+#: editor/dialogue_ui.py:12
+msgid "Отступ от края"
+msgstr ""
+
+#: editor/dialogue_ui.py:12 editor/menu_ui.py:316
+msgid "Толщина рамки"
+msgstr ""
+
+#: editor/dialogue_ui.py:12
+msgid "Скругление углов"
+msgstr ""
+
+#: editor/dialogue_ui.py:12
+msgid "Непрозрачность окна, %"
+msgstr ""
+
+#: editor/dialogue_ui.py:12
+msgid "Печать, символов/с (0 — сразу)"
+msgstr ""
+
+#: editor/dialogue_ui.py:12
+msgid "Размер аватарки (из 540)"
+msgstr ""
+
+#: editor/dialogue_ui.py:13
+msgid "Цвет окна"
+msgstr ""
+
+#: editor/dialogue_ui.py:13
+msgid "Цвет рамки"
+msgstr ""
+
+#: editor/dialogue_ui.py:13 editor/menu_ui.py:424
+msgid "Цвет текста"
+msgstr ""
+
+#: editor/dialogue_ui.py:13
+msgid "Цвет имени"
+msgstr ""
+
+#: editor/dialogue_ui.py:24 editor/dialogue_ui.py:99
+msgid "Окно диалога"
+msgstr ""
+
+#: editor/dialogue_ui.py:30
+msgid "Положение"
+msgstr ""
+
+#: editor/dialogue_ui.py:55
+msgid "Так будет выглядеть окно (пример с вариантами ответа; аватарка показывается, если в проекте есть хотя бы одна)."
+msgstr ""
+
+#: editor/dialogue_ui.py:72
+msgid "Пример текста диалога."
+msgstr ""
+
+#: editor/dialogue_ui.py:72
+msgid "Вторая строка."
+msgstr ""
+
+#: editor/dialogue_ui.py:73
+msgid "Позже"
+msgstr ""
+
+#: editor/dialogue_ui.py:103
+msgid "Как было по умолчанию"
+msgstr ""
+
+#: editor/door_ui.py:13 editor/door_ui.py:28 editor/door_ui.py:67 editor/door_ui.py:80
+msgid "Дверь"
+msgstr ""
+
+#: editor/door_ui.py:13
+msgid "Клетка занята событием"
+msgstr ""
+
+#: editor/door_ui.py:17 editor/door_ui.py:83
+msgid "Поставить дверь"
+msgstr ""
+
+#: editor/door_ui.py:29 editor/items_ui.py:108 editor/profiles_ui.py:27
+msgid "Тип"
+msgstr ""
+
+#: editor/door_ui.py:29 editor/door_ui.py:29 editor/door_ui.py:44 editor/door_ui.py:55
+msgid "Дверь по переключателю"
+msgstr ""
+
+#: editor/door_ui.py:29 editor/door_ui.py:53
+msgid "Обычный переход"
+msgstr ""
+
+#: editor/door_ui.py:29 editor/door_ui.py:46
+msgid "Открыть без перехода"
+msgstr ""
+
+#: editor/door_ui.py:31
+msgid "Куда ведёт"
+msgstr ""
+
+#: editor/door_ui.py:34
+msgid "Если закрыто"
+msgstr ""
+
+#: editor/door_ui.py:34
+msgid "Заперто."
+msgstr ""
+
+#: editor/door_ui.py:35
+msgid "Переключатель создайте заранее: Сцена → Общие переключатели.\nМастер создаёт обычные страницы и команды."
+msgstr ""
+
+#: editor/door_ui.py:45
+msgid "Выберите общий переключатель от рычага"
+msgstr ""
+
+#: editor/door_ui.py:47
+msgid "Точка появления вне карты"
+msgstr ""
+
+#: editor/door_ui.py:54
+msgid "Вход"
+msgstr ""
+
+#: editor/door_ui.py:56
+msgid "Заперто"
+msgstr ""
+
+#: editor/door_ui.py:58 editor/door_ui.py:64
+msgid "Открыто"
+msgstr ""
+
+#: editor/door_ui.py:62
+msgid "Закрыто"
+msgstr ""
+
+#: editor/event_list.py:30
+msgid "События текущей карты"
+msgstr ""
+
+#: editor/event_list.py:33
+msgid "Открыть выбранное"
+msgstr ""
+
+#: editor/event_tools.py:7
+msgid " (копия)"
+msgstr ""
+
+#: editor/event_tools.py:39
+msgid "Клетка за пределами карты"
+msgstr ""
+
+#: editor/event_tools.py:41
+msgid "Клетка занята другим событием"
+msgstr ""
+
+#: editor/event_tools.py:47
+msgid "Размер — целые числа от 1 до {0}"
+msgstr ""
+
+#: editor/event_tools.py:49
+msgid "Событие выходит за пределы карты"
+msgstr ""
+
+#: editor/event_tools.py:53
+msgid "Клетка с картинкой должна остаться внутри области"
+msgstr ""
+
+#: editor/event_tools.py:55
+msgid "Область пересекается с другим событием"
+msgstr ""
+
+#: editor/event_tools.py:82
+msgid "Введите ширину и высоту, например 3x2"
+msgstr ""
+
+#: editor/event_tools.py:109
+msgid "На карте нет свободных клеток"
+msgstr ""
+
+#: editor/event_ui.py:18
+msgid "Новое событие"
+msgstr ""
+
+#: editor/event_ui.py:18
+msgid "Основное"
+msgstr ""
+
+#: editor/event_ui.py:22
+msgid "Событие ({0}, {1})"
+msgstr ""
+
+#: editor/event_ui.py:30 editor/items_ui.py:205
+msgid "Название:"
+msgstr ""
+
+#: editor/event_ui.py:40 editor/event_ui.py:137
+msgid "Страница"
+msgstr ""
+
+#: editor/event_ui.py:41
+msgid "Изображение"
+msgstr ""
+
+#: editor/event_ui.py:49
+msgid "Название страницы"
+msgstr ""
+
+#: editor/event_ui.py:54
+msgid "Запуск"
+msgstr ""
+
+#: editor/event_ui.py:55 editor/event_ui.py:72 editor/event_ui.py:83
+msgid "Кнопка взаимодействия"
+msgstr ""
+
+#: editor/event_ui.py:55 editor/event_ui.py:83
+msgid "Наступить на клетку"
+msgstr ""
+
+#: editor/event_ui.py:57
+msgid "Событие преграждает путь"
+msgstr ""
+
+#: editor/event_ui.py:58
+msgid "Коллизии героя: меню «Сцена»."
+msgstr ""
+
+#: editor/event_ui.py:59
+msgid "Дотягивание героя, клеток (можно дробное, 0.1–10)"
+msgstr ""
+
+#: editor/event_ui.py:60 editor/event_ui.py:61 editor/event_ui.py:151
+msgid "как в проекте"
+msgstr ""
+
+#: editor/event_ui.py:87
+msgid "\nКадр {0}, размер {1}×{2} px, масштаб {3:g}"
+msgstr ""
+
+#: editor/event_ui.py:91
+msgid "Режим: {0}"
+msgstr ""
+
+#: editor/event_ui.py:91
+msgid "стоять"
+msgstr ""
+
+#: editor/event_ui.py:91
+msgid "случайное блуждание"
+msgstr ""
+
+#: editor/event_ui.py:91
+msgid "к герою"
+msgstr ""
+
+#: editor/event_ui.py:91
+msgid "по маршруту"
+msgstr ""
+
+#: editor/event_ui.py:126
+msgid "Выбрать изображение / кадр…"
+msgstr ""
+
+#: editor/event_ui.py:126
+msgid "Размер и точка опоры…"
+msgstr ""
+
+#: editor/event_ui.py:126
+msgid "Движение NPC…"
+msgstr ""
+
+#: editor/event_ui.py:126
+msgid "Переключатели…"
+msgstr ""
+
+#: editor/event_ui.py:131
+msgid "Новое состояние"
+msgstr ""
+
+#: editor/event_ui.py:137
+msgid "Нужна хотя бы одна страница"
+msgstr ""
+
+#: editor/event_ui.py:139
+msgid "Удалить страницу и команды?"
+msgstr ""
+
+#: editor/event_ui.py:143
+msgid "+ Страница"
+msgstr ""
+
+#: editor/event_ui.py:143 editor/layers_ui.py:348 editor/objects_ui.py:402
+msgid "Копия"
+msgstr ""
+
+#: editor/event_ui.py:143
+msgid "Удалить страницу"
+msgstr ""
+
+#: editor/event_ui.py:175
+msgid "Удалить событие целиком?"
+msgstr ""
+
+#: editor/event_ui.py:180
+msgid "Сохранить событие"
+msgstr ""
+
+#: editor/event_ui.py:180 editor/menus.py:139
+msgid "Удалить событие"
+msgstr ""
+
+#: editor/export_ui.py:10
+msgid "Нет дубля"
+msgstr ""
+
+#: editor/export_ui.py:10
+msgid "Записать → исполнить → Стоп."
+msgstr ""
+
+#: editor/export_ui.py:20
+msgid "Экспорт"
+msgstr ""
+
+#: editor/export_ui.py:22
+msgid "Подготовка…"
+msgstr ""
+
+#: editor/export_ui.py:30
+msgid "Отмена…"
+msgstr ""
+
+#: editor/export_ui.py:43
+msgid "Кадр {0} / {1}"
+msgstr ""
+
+#: editor/export_ui.py:47
+msgid "Отменено"
+msgstr ""
+
+#: editor/export_ui.py:47
+msgid "Видео готово: {0}"
+msgstr ""
+
+#: editor/export_ui.py:47
+msgid "Ошибка: {0}"
+msgstr ""
+
+#: editor/faces_ui.py:42
+msgid "Аватарки и эмоции"
+msgstr ""
+
+#: editor/faces_ui.py:56
+msgid "Аватарки (персонажи)"
+msgstr ""
+
+#: editor/faces_ui.py:59
+msgid "Эмоции аватарки"
+msgstr ""
+
+#: editor/faces_ui.py:62 editor/settings.py:23
+msgid "Предпросмотр"
+msgstr ""
+
+#: editor/faces_ui.py:63 editor/faces_ui.py:83
+msgid "Нет изображения"
+msgstr ""
+
+#: editor/faces_ui.py:98
+msgid "Не открывается: {0}"
+msgstr ""
+
+#: editor/faces_ui.py:124 editor/portraits_ui.py:229
+msgid "Имя персонажа:"
+msgstr ""
+
+#: editor/faces_ui.py:128 editor/faces_ui.py:143
+msgid "Такая аватарка уже есть."
+msgstr ""
+
+#: editor/faces_ui.py:139 editor/portraits_ui.py:244
+msgid "Новое имя:"
+msgstr ""
+
+#: editor/faces_ui.py:154
+msgid "Эта аватарка используется в командах. Сначала уберите её из реплик."
+msgstr ""
+
+#: editor/faces_ui.py:156
+msgid "Удалить аватарку «{0}» со всеми эмоциями?"
+msgstr ""
+
+#: editor/faces_ui.py:169
+msgid "Название эмоции"
+msgstr ""
+
+#: editor/faces_ui.py:169
+msgid "Файл картинки"
+msgstr ""
+
+#: editor/faces_ui.py:169
+msgid "Столбцов в листе"
+msgstr ""
+
+#: editor/faces_ui.py:169
+msgid "Номер лица (с 1)"
+msgstr ""
+
+#: editor/faces_ui.py:179
+msgid "Одиночная картинка: 1 столбец, 1 строка, номер 1. Лист: любое число столбцов и строк, номера идут слева направо и сверху вниз."
+msgstr ""
+
+#: editor/faces_ui.py:185
+msgid "Введите название эмоции"
+msgstr ""
+
+#: editor/faces_ui.py:188
+msgid "Такая эмоция уже есть у этой аватарки"
+msgstr ""
+
+#: editor/faces_ui.py:195
+msgid "Проверьте столбцы, строки и номер лица"
+msgstr ""
+
+#: editor/faces_ui.py:208 editor/faces_ui.py:221
+msgid "Сначала выберите или создайте аватарку."
+msgstr ""
+
+#: editor/faces_ui.py:223
+msgid "Лист лиц"
+msgstr ""
+
+#: editor/faces_ui.py:226 editor/faces_ui.py:227 editor/faces_ui.py:228
+msgid "Лист"
+msgstr ""
+
+#: editor/faces_ui.py:226
+msgid "Столбцов:"
+msgstr ""
+
+#: editor/faces_ui.py:227
+msgid "Строк:"
+msgstr ""
+
+#: editor/faces_ui.py:228
+msgid "Название эмоций (будет «Название 1», «Название 2» …):"
+msgstr ""
+
+#: editor/faces_ui.py:275
+msgid "Эта эмоция используется в командах. Сначала замените её в репликах."
+msgstr ""
+
+#: editor/faces_ui.py:286
+msgid "Добавить…"
+msgstr ""
+
+#: editor/faces_ui.py:286
+msgid "Из листа…"
+msgstr ""
+
+#: editor/faces_ui.py:286
+msgid "Изменить…"
+msgstr ""
+
+#: editor/faces_ui.py:286
+msgid "↑ Выше"
+msgstr ""
+
+#: editor/faces_ui.py:286
+msgid "↓ Ниже"
+msgstr ""
+
+#: editor/frame_loop.py:51 editor/game_window.py:471
+msgid "ЗАПИСЬ {0:.1f} с | Стоп → MP4"
+msgstr ""
+
+#: editor/frame_loop.py:53
+msgid "ПРОСМОТР {0} | кадр {1:.1f} мс | {2}×{3} | WASD/стрелки, Пробел, Escape"
+msgstr ""
+
+#: editor/frame_loop.py:59
+msgid "Ошибка кадра: журнал"
+msgstr ""
+
+#: editor/free_edges.py:9
+msgid "Свободные границы"
+msgstr ""
+
+#: editor/free_edges.py:20
+msgid "Граница ({0}, {1}), {2}: {3}"
+msgstr ""
+
+#: editor/free_edges.py:20
+msgid "открыта"
+msgstr ""
+
+#: editor/free_edges.py:20
+msgid "стена"
+msgstr ""
+
+#: editor/free_edges.py:20
+msgid "низ"
+msgstr ""
+
+#: editor/free_edges.py:20
+msgid "лево"
+msgstr ""
+
+#: editor/free_edges.py:20
+msgid "право"
+msgstr ""
+
+#: editor/free_edges.py:20
+msgid "верх"
+msgstr ""
+
+#: editor/game_export_ui.py:14
+msgid "%.1f МБ"
+msgstr ""
+
+#: editor/game_export_ui.py:25 editor/game_export_ui.py:102 editor/game_export_ui.py:129 editor/game_export_ui.py:140 editor/game_export_ui.py:145 editor/game_export_ui.py:149
+msgid "Экспорт игры"
+msgstr ""
+
+#: editor/game_export_ui.py:30
+msgid "Моя игра"
+msgstr ""
+
+#: editor/game_export_ui.py:35
+msgid "Название игры (имя папки и exe)"
+msgstr ""
+
+#: editor/game_export_ui.py:37
+msgid "Куда сохранить"
+msgstr ""
+
+#: editor/game_export_ui.py:46
+msgid "Иконка игры (png, ico, jpg; необязательно)"
+msgstr ""
+
+#: editor/game_export_ui.py:50
+msgid "Иконка игры"
+msgstr ""
+
+#: editor/game_export_ui.py:50 editor/map_music_ui.py:7 editor/menu_ui.py:14 editor/menu_ui.py:15 editor/menu_ui.py:286 editor/portraits_ui.py:13 editor/profiles_ui.py:95 editor/project_picker.py:236 editor/translations_ui.py:191
+msgid "Все файлы"
+msgstr ""
+
+#: editor/game_export_ui.py:54
+msgid "Запускать сразу в полном экране"
+msgstr ""
+
+#: editor/game_export_ui.py:56
+msgid "Положить рядом VLC для видео (скопируется установленный, много места)"
+msgstr ""
+
+#: editor/game_export_ui.py:56
+msgid "В игре есть видео, но VLC на этом компьютере не найден"
+msgstr ""
+
+#: editor/game_export_ui.py:61
+msgid "Файлов с графикой, звуком и видео: %d (%s)."
+msgstr ""
+
+#: editor/game_export_ui.py:63
+msgid "\nНе найдено файлов: %d (они не попадут в игру)."
+msgstr ""
+
+#: editor/game_export_ui.py:65
+msgid "\nБудет использован лёгкий плеер RPG-Player.exe."
+msgstr ""
+
+#: editor/game_export_ui.py:67
+msgid "\nЛёгкий плеер RPG-Player.exe не найден: в игру попадёт копия редактора (больше по размеру)."
+msgstr ""
+
+#: editor/game_export_ui.py:69
+msgid "\nРедактор запущен из Python: будет создана папка с данными и «Запустить (тест).bat». Готовый exe делается из exe-версии редактора."
+msgstr ""
+
+#: editor/game_export_ui.py:114
+msgid "Игра экспортирована:"
+msgstr ""
+
+#: editor/game_export_ui.py:114
+msgid "Файлов: %d (%s)"
+msgstr ""
+
+#: editor/game_export_ui.py:116
+msgid "Плеер: лёгкий RPG-Player."
+msgstr ""
+
+#: editor/game_export_ui.py:118
+msgid "Иконка не применена: {0}"
+msgstr ""
+
+#: editor/game_export_ui.py:120
+msgid "Иконка: окно игры{0}"
+msgstr ""
+
+#: editor/game_export_ui.py:120
+msgid " и файл exe."
+msgstr ""
+
+#: editor/game_export_ui.py:120
+msgid "; файл exe оставлен со значком по умолчанию."
+msgstr ""
+
+#: editor/game_export_ui.py:122
+msgid "Это тестовый экспорт: exe появится при экспорте из exe-версии редактора."
+msgstr ""
+
+#: editor/game_export_ui.py:126
+msgid "Не найдены файлы: {0}"
+msgstr ""
+
+#: editor/game_export_ui.py:128
+msgid "Открыть папку?"
+msgstr ""
+
+#: editor/game_export_ui.py:140
+msgid "Укажите название и папку."
+msgstr ""
+
+#: editor/game_export_ui.py:145
+msgid "Не удалось создать папку: {0}"
+msgstr ""
+
+#: editor/game_export_ui.py:149
+msgid "Файл иконки не найден."
+msgstr ""
+
+#: editor/game_export_ui.py:154
+msgid "Начинаю…"
+msgstr ""
+
+#: editor/game_export_ui.py:161
+msgid "Экспортировать"
+msgstr ""
+
+#: editor/game_window.py:26
+msgid "Иконка"
+msgstr ""
+
+#: editor/game_window.py:26
+msgid "иконка"
+msgstr ""
+
+#: editor/game_window.py:88
+msgid "Игра"
+msgstr ""
+
+#: editor/game_window.py:100
+msgid "WASD/стрелки — движение, Пробел/Enter — действие, F11 — полный экран, Escape — выход"
+msgstr ""
+
+#: editor/game_window.py:102 editor/menus.py:91
+msgid "Запись"
+msgstr ""
+
+#: editor/game_window.py:104 editor/menus.py:91 editor/menus.py:127
+msgid "Стоп"
+msgstr ""
+
+#: editor/game_window.py:108 editor/game_window.py:228 editor/game_window.py:234
+msgid "Запись экрана"
+msgstr ""
+
+#: editor/game_window.py:228
+msgid "Не удалось открыть запись экрана. Смотри журнал."
+msgstr ""
+
+#: editor/game_window.py:234
+msgid "Запись экрана закрылась с ошибкой (код {0}). Запусти run_debug.bat и посмотри текст ошибки."
+msgstr ""
+
+#: editor/game_window.py:276
+msgid "Не удалось открыть видео. Смотри журнал."
+msgstr ""
+
+#: editor/game_window.py:381
+msgid "Дубль готов: {0} | Нажми MP4"
+msgstr ""
+
+#: editor/game_window.py:386
+msgid "Сначала сделай запись и нажми «Стоп»."
+msgstr ""
+
+#: editor/game_window.py:393
+msgid "Ошибка экспорта. Смотри журнал."
+msgstr ""
+
+#: editor/graphics_ui.py:12
+msgid "Размер и опора ресурса"
+msgstr ""
+
+#: editor/graphics_ui.py:21
+msgid " — кадр {0}×{1} px\nНастройки общие для всех событий с этим ресурсом."
+msgstr ""
+
+#: editor/graphics_ui.py:22
+msgid "Масштаб (1 = исходный)"
+msgstr ""
+
+#: editor/graphics_ui.py:22
+msgid "Точка опоры X"
+msgstr ""
+
+#: editor/graphics_ui.py:22
+msgid "Точка опоры Y"
+msgstr ""
+
+#: editor/graphics_ui.py:22
+msgid "Автоанимация, кадров/с (0 = выкл)"
+msgstr ""
+
+#: editor/graphics_ui.py:29
+msgid "Автоанимация листает кадры сама, без движения (огонь, вода, свеча).\nХодьбу NPC и героя она не заменяет."
+msgstr ""
+
+#: editor/graphics_ui.py:41
+msgid "Масштаб 0.1–8; опора внутри кадра"
+msgstr ""
+
+#: editor/graphics_ui.py:43
+msgid "Автоанимация: от 0 до 60 кадров в секунду"
+msgstr ""
+
+#: editor/graphics_ui.py:61
+msgid "На карте: {0} × {1} px"
+msgstr ""
+
+#: editor/graphics_ui.py:83
+msgid "Размер"
+msgstr ""
+
+#: editor/hotspots_ui.py:15
+msgid "Контур"
+msgstr ""
+
+#: editor/hotspots_ui.py:15
+msgid "Осветление"
+msgstr ""
+
+#: editor/hotspots_ui.py:15
+msgid "Контур и осветление"
+msgstr ""
+
+#: editor/hotspots_ui.py:15
+msgid "Без выделения"
+msgstr ""
+
+#: editor/hotspots_ui.py:21
+msgid "Не удалось открыть картинку: {0}"
+msgstr ""
+
+#: editor/hotspots_ui.py:31 editor/hotspots_ui.py:213 editor/hotspots_ui.py:221 editor/layers_ui.py:17
+msgid "Слои"
+msgstr ""
+
+#: editor/hotspots_ui.py:31
+msgid "Сначала выберите фоновую картинку."
+msgstr ""
+
+#: editor/hotspots_ui.py:36
+msgid "Слои интерактивной картинки"
+msgstr ""
+
+#: editor/hotspots_ui.py:57
+msgid "Перетаскивайте предметы мышью. Нижний в списке лежит сверху."
+msgstr ""
+
+#: editor/hotspots_ui.py:76
+msgid "Масштаб (1 = как файл)"
+msgstr ""
+
+#: editor/hotspots_ui.py:76
+msgid "X на фоне, px"
+msgstr ""
+
+#: editor/hotspots_ui.py:76
+msgid "Y на фоне, px"
+msgstr ""
+
+#: editor/hotspots_ui.py:79
+msgid "Выделение при наведении"
+msgstr ""
+
+#: editor/hotspots_ui.py:81
+msgid "Скрыть после клика (запоминается в сохранении)"
+msgstr ""
+
+#: editor/hotspots_ui.py:82
+msgid "Показывать слой, только если:"
+msgstr ""
+
+#: editor/hotspots_ui.py:85
+msgid "Команды при клике на слой:"
+msgstr ""
+
+#: editor/hotspots_ui.py:206 editor/menu_ui.py:14 editor/portraits_ui.py:13
+msgid "Картинки"
+msgstr ""
+
+#: editor/hotspots_ui.py:221
+msgid "У слоя есть команды. Удалить слой вместе с ними?"
+msgstr ""
+
+#: editor/hotspots_ui.py:239
+msgid "Добавить PNG…"
+msgstr ""
+
+#: editor/hotspots_ui.py:239 editor/layers_ui.py:276
+msgid "Удалить слой"
+msgstr ""
+
+#: editor/hotspots_ui.py:239
+msgid "Ниже по списку"
+msgstr ""
+
+#: editor/hotspots_ui.py:239
+msgid "Выше по списку"
+msgstr ""
+
+#: editor/item_usage.py:3
+msgid "команда «Дать предмет»"
+msgstr ""
+
+#: editor/item_usage.py:3
+msgid "команда «Забрать предмет»"
+msgstr ""
+
+#: editor/item_usage.py:23
+msgid "Карта «%s», событие «%s» (%s, %s)"
+msgstr ""
+
+#: editor/item_usage.py:29
+msgid "%s, страница %d: %s"
+msgstr ""
+
+#: editor/item_usage.py:29 editor/item_usage.py:37
+msgid "условие «есть предмет»"
+msgstr ""
+
+#: editor/item_usage.py:37
+msgid "Предмет «%s», использование: %s"
+msgstr ""
+
+#: editor/item_usage.py:42
+msgid "Предмет «%s» используется:"
+msgstr ""
+
+#: editor/item_usage.py:45
+msgid "…и ещё %d."
+msgstr ""
+
+#: editor/item_usage.py:46
+msgid "Если удалить его, проект не сохранится, пока вы не уберёте эти команды и условия. Всё равно удалить?"
+msgstr ""
+
+#: editor/items_ui.py:11 editor/items_ui.py:76 editor/items_ui.py:150 editor/items_ui.py:253 editor/portraits_ui.py:12
+msgid "Обычный"
+msgstr ""
+
+#: editor/items_ui.py:11
+msgid "Ключевой (нельзя потерять)"
+msgstr ""
+
+#: editor/items_ui.py:57
+msgid "Предметы"
+msgstr ""
+
+#: editor/items_ui.py:88
+msgid "Описание"
+msgstr ""
+
+#: editor/items_ui.py:91
+msgid "Иконка (PNG)"
+msgstr ""
+
+#: editor/items_ui.py:110
+msgid "Макс. в стопке"
+msgstr ""
+
+#: editor/items_ui.py:112
+msgid "Расходуется при использовании"
+msgstr ""
+
+#: editor/items_ui.py:113
+msgid "Что происходит при использовании"
+msgstr ""
+
+#: editor/items_ui.py:115
+msgid "Сообщение"
+msgstr ""
+
+#: editor/items_ui.py:118
+msgid "Включить переключатель"
+msgstr ""
+
+#: editor/items_ui.py:121
+msgid "Прибавить к переменной"
+msgstr ""
+
+#: editor/items_ui.py:127
+msgid "Без сообщения, переключателя и переменной предмет нельзя использовать из инвентаря."
+msgstr ""
+
+#: editor/items_ui.py:162
+msgid "Команды использования сложные (%d шт.) и сохранятся как есть. Чтобы заменить их простыми, заполните поля выше и поставьте галочку ниже."
+msgstr ""
+
+#: editor/items_ui.py:174
+msgid "Заменить сложные команды простыми"
+msgstr ""
+
+#: editor/items_ui.py:183
+msgid "Введите название предмета"
+msgstr ""
+
+#: editor/items_ui.py:186
+msgid "Стопка должна быть от 1 до 999"
+msgstr ""
+
+#: editor/items_ui.py:205
+msgid "Новый предмет"
+msgstr ""
+
+#: editor/items_ui.py:229
+msgid "Добавить предмет"
+msgstr ""
+
+#: editor/items_ui.py:233
+msgid "Предметов пока нет.\nНажмите «Добавить предмет» внизу."
+msgstr ""
+
+#: editor/layer_drag.py:47
+msgid "Здесь нет слоя-картинки. Shift + мышь — двигать слой под курсором, Ctrl + Shift — слой ниже."
+msgstr ""
+
+#: editor/layer_drag.py:55
+msgid "Слой «{0}»: тяните мышью, не отпуская Shift."
+msgstr ""
+
+#: editor/layer_drag.py:70
+msgid "Слой «{0}»: смещение {1}, {2}. Окно «Слои карты» покажет новые значения после повторного открытия."
+msgstr ""
+
+#: editor/layers_ui.py:11 editor/objects_ui.py:16
+msgid "Обычное"
+msgstr ""
+
+#: editor/layers_ui.py:11
+msgid "Умножение (тени)"
+msgstr ""
+
+#: editor/layers_ui.py:11
+msgid "Экран (свет)"
+msgstr ""
+
+#: editor/layers_ui.py:11
+msgid "Сложение (свечение)"
+msgstr ""
+
+#: editor/layers_ui.py:12
+msgid "Не повторять"
+msgstr ""
+
+#: editor/layers_ui.py:12
+msgid "По горизонтали"
+msgstr ""
+
+#: editor/layers_ui.py:12
+msgid "По вертикали"
+msgstr ""
+
+#: editor/layers_ui.py:12
+msgid "В обе стороны"
+msgstr ""
+
+#: editor/layers_ui.py:13
+msgid "Движение по X (px/с)"
+msgstr ""
+
+#: editor/layers_ui.py:13
+msgid "Движение по Y (px/с)"
+msgstr ""
+
+#: editor/layers_ui.py:13
+msgid "Сдвиг X (px карты)"
+msgstr ""
+
+#: editor/layers_ui.py:13
+msgid "Сдвиг Y (px карты)"
+msgstr ""
+
+#: editor/layers_ui.py:13 editor/menu_ui.py:348
+msgid "Масштаб"
+msgstr ""
+
+#: editor/layers_ui.py:13
+msgid "Кадров в ряду"
+msgstr ""
+
+#: editor/layers_ui.py:13
+msgid "Скорость анимации (кадров/с)"
+msgstr ""
+
+#: editor/layers_ui.py:18
+msgid "Слои карты…"
+msgstr ""
+
+#: editor/layers_ui.py:19
+msgid "Небо, облака, туман и другие картинки позади или поверх героя."
+msgstr ""
+
+#: editor/layers_ui.py:57
+msgid "Предпросмотр карты. Выберите слой в списке и тяните его мышью. Стрелки — на 1 px, Shift + стрелки — на 10 px."
+msgstr ""
+
+#: editor/layers_ui.py:77
+msgid "▶ Герой и объекты"
+msgstr ""
+
+#: editor/layers_ui.py:79
+msgid "{0}Фон карты"
+msgstr ""
+
+#: editor/layers_ui.py:80 editor/layers_ui.py:174 editor/layers_ui.py:189 editor/layers_ui.py:236 editor/layers_ui.py:267 editor/objects_ui.py:122
+msgid "Слой"
+msgstr ""
+
+#: editor/layers_ui.py:134
+msgid "Слои карты — {0}"
+msgstr ""
+
+#: editor/layers_ui.py:155
+msgid "Служебная строка. Её можно двигать вверх и вниз: всё выше неё рисуется над героем, всё ниже — под ним."
+msgstr ""
+
+#: editor/layers_ui.py:155
+msgid "Фон карты. Его можно скрыть и двигать, чтобы поставить небо позади него. Для неба фон должен быть PNG с прозрачными местами."
+msgstr ""
+
+#: editor/layers_ui.py:189
+msgid "Проверьте числа: масштаб, скорость и кадры должны быть больше нуля, а глубина — от 0 до 1."
+msgstr ""
+
+#: editor/layers_ui.py:218
+msgid "Картинка слоя"
+msgstr ""
+
+#: editor/layers_ui.py:226 editor/play_settings.py:87
+msgid "Кадры"
+msgstr ""
+
+#: editor/layers_ui.py:226
+msgid "Сколько кадров в одной строке картинки?\n1 — обычная картинка (небо, туман)."
+msgstr ""
+
+#: editor/layers_ui.py:230
+msgid "Ширина картинки {0} px не делится на {1} кадров поровну."
+msgstr ""
+
+#: editor/layers_ui.py:249
+msgid "Новая картинка слоя"
+msgstr ""
+
+#: editor/layers_ui.py:267 editor/objects_ui.py:357
+msgid "{0} (копия)"
+msgstr ""
+
+#: editor/layers_ui.py:276
+msgid "Удалить слой «{0}»? Файл картинки останется на диске."
+msgstr ""
+
+#: editor/layers_ui.py:348
+msgid "Добавить картинку…"
+msgstr ""
+
+#: editor/layers_ui.py:348
+msgid "Вверх (ближе к зрителю)"
+msgstr ""
+
+#: editor/layers_ui.py:348
+msgid "Вниз (дальше)"
+msgstr ""
+
+#: editor/layers_ui.py:348 editor/menu_ui.py:580
+msgid "Показать / скрыть"
+msgstr ""
+
+#: editor/layers_ui.py:362
+msgid "Двигается вместе с картой"
+msgstr ""
+
+#: editor/layers_ui.py:366
+msgid "Глубина (0 = на экране, 0.9 = далеко)"
+msgstr ""
+
+#: editor/layers_ui.py:370
+msgid "Прозрачность, %"
+msgstr ""
+
+#: editor/layers_ui.py:375 editor/objects_ui.py:125
+msgid "Наложение"
+msgstr ""
+
+#: editor/layers_ui.py:380
+msgid "Повторять картинку"
+msgstr ""
+
+#: editor/layers_ui.py:385 editor/menus.py:91 editor/menus.py:97
+msgid "Файл"
+msgstr ""
+
+#: editor/layers_ui.py:388
+msgid "Заменить картинку…"
+msgstr ""
+
+#: editor/layers_ui.py:392
+msgid "Растянуть на всю карту"
+msgstr ""
+
+#: editor/layers_ui.py:400
+msgid "Слои выше строки «Герой и объекты» рисуются над героем, ниже — под ним. Чтобы небо было видно сквозь фон, фон карты должен быть PNG с прозрачными местами, а слой неба стоять под фоном. Если галочка «Двигается вместе с картой» снята, слой смещается медленнее карты (глубина меньше 1)."
+msgstr ""
+
+#: editor/log_ui.py:10 editor/menus.py:91
+msgid "Журнал"
+msgstr ""
+
+#: editor/map_music_ui.py:19
+msgid "Музыка локации «{0}»"
+msgstr ""
+
+#: editor/map_music_ui.py:26
+msgid "Не менять (продолжает играть то, что играло)"
+msgstr ""
+
+#: editor/map_music_ui.py:27
+msgid "Играть файл:"
+msgstr ""
+
+#: editor/map_music_ui.py:35
+msgid "Эта же музыка у локаций: {0} - при переходах между ними она не прерывается."
+msgstr ""
+
+#: editor/map_music_ui.py:39
+msgid "Музыка локации"
+msgstr ""
+
+#: editor/map_music_ui.py:45
+msgid "Тишина (музыка плавно затихнет)"
+msgstr ""
+
+#: editor/map_music_ui.py:47
+msgid "Плавность смены музыки (для всей игры)"
+msgstr ""
+
+#: editor/map_music_ui.py:51
+msgid "Прежняя музыка затихает, сек:"
+msgstr ""
+
+#: editor/map_music_ui.py:53
+msgid "Новая музыка нарастает, сек:"
+msgstr ""
+
+#: editor/map_music_ui.py:55
+msgid "0 - без плавности. Прежняя затихает, потом сразу начинается новая."
+msgstr ""
+
+#: editor/map_music_ui.py:67
+msgid "Плавность - число секунд от 0 до 10."
+msgstr ""
+
+#: editor/map_music_ui.py:73
+msgid "Выберите существующий файл."
+msgstr ""
+
+#: editor/map_music_ui.py:86
+msgid "Музыка локации «{0}»: {1}"
+msgstr ""
+
+#: editor/map_music_ui.py:86
+msgid "тишина"
+msgstr ""
+
+#: editor/map_music_ui.py:86
+msgid "не менять"
+msgstr ""
+
+#: editor/map_music_ui.py:91
+msgid "Готово"
+msgstr ""
+
+#: editor/map_tools.py:45
+msgid "Имя локации не может быть пустым"
+msgstr ""
+
+#: editor/map_tools.py:47 editor/map_tools.py:67
+msgid "Такой локации нет"
+msgstr ""
+
+#: editor/map_tools.py:51
+msgid "Локация с таким именем уже есть"
+msgstr ""
+
+#: editor/map_tools.py:69
+msgid "Нужна хотя бы одна локация"
+msgstr ""
+
+#: editor/map_tools.py:72
+msgid "На локацию ссылаются команды перехода"
+msgstr ""
+
+#: editor/menu_ui.py:11
+msgid "Главное меню"
+msgstr ""
+
+#: editor/menu_ui.py:11
+msgid "Пауза"
+msgstr ""
+
+#: editor/menu_ui.py:11
+msgid "Окно слотов (сохранить / загрузить)"
+msgstr ""
+
+#: editor/menu_ui.py:11
+msgid "Инвентарь (предметы)"
+msgstr ""
+
+#: editor/menu_ui.py:11
+msgid "Настройки: главная"
+msgstr ""
+
+#: editor/menu_ui.py:11
+msgid "Настройки: звук"
+msgstr ""
+
+#: editor/menu_ui.py:11
+msgid "Настройки: экран"
+msgstr ""
+
+#: editor/menu_ui.py:11
+msgid "Настройки: управление"
+msgstr ""
+
+#: editor/menu_ui.py:12
+msgid "Авто"
+msgstr ""
+
+#: editor/menu_ui.py:12
+msgid "Заполнить экран"
+msgstr ""
+
+#: editor/menu_ui.py:12
+msgid "Растянуть"
+msgstr ""
+
+#: editor/menu_ui.py:13
+msgid "Текст выбранной кнопки"
+msgstr ""
+
+#: editor/menu_ui.py:13
+msgid "Кнопка"
+msgstr ""
+
+#: editor/menu_ui.py:13
+msgid "Выбранная кнопка"
+msgstr ""
+
+#: editor/menu_ui.py:13
+msgid "Рамка"
+msgstr ""
+
+#: editor/menu_ui.py:13
+msgid "Недоступная кнопка"
+msgstr ""
+
+#: editor/menu_ui.py:15
+msgid "Звуки"
+msgstr ""
+
+#: editor/menu_ui.py:16
+msgid "1. Комната"
+msgstr ""
+
+#: editor/menu_ui.py:16
+msgid "%d. Пусто"
+msgstr ""
+
+#: editor/menu_ui.py:17 editor/menu_ui.py:17
+msgid "Ржавый ключ"
+msgstr ""
+
+#: editor/menu_ui.py:17
+msgid "Открывает запертую дверь. Здесь показан пример описания предмета."
+msgstr ""
+
+#: editor/menu_ui.py:17
+msgid "В наличии: 1. Можно использовать."
+msgstr ""
+
+#: editor/menu_ui.py:17
+msgid "Записка"
+msgstr ""
+
+#: editor/menu_ui.py:17
+msgid "Конфета"
+msgstr ""
+
+#: editor/menu_ui.py:17
+msgid "Значок"
+msgstr ""
+
+#: editor/menu_ui.py:17
+msgid "Зелье"
+msgstr ""
+
+#: editor/menu_ui.py:17
+msgid "Свиток"
+msgstr ""
+
+#: editor/menu_ui.py:17
+msgid "Монета"
+msgstr ""
+
+#: editor/menu_ui.py:43
+msgid "Меню игры — редактор, версия 3"
+msgstr ""
+
+#: editor/menu_ui.py:58 editor/menu_ui.py:278
+msgid "Общее"
+msgstr ""
+
+#: editor/menu_ui.py:58
+msgid "Фон и кнопки"
+msgstr ""
+
+#: editor/menu_ui.py:58
+msgid "Звук и музыка"
+msgstr ""
+
+#: editor/menu_ui.py:58
+msgid "Курсор"
+msgstr ""
+
+#: editor/menu_ui.py:58
+msgid "Элементы"
+msgstr ""
+
+#: editor/menu_ui.py:65
+msgid "Экран:"
+msgstr ""
+
+#: editor/menu_ui.py:72
+msgid "Нажмите на элемент, чтобы выбрать. Несколько элементов: Shift + клик, рамка выделения по пустому месту или Ctrl/Shift в списке «Элементы». Перетаскивание и стрелки двигают всю группу; за угол одной кнопки — размер."
+msgstr ""
+
+#: editor/menu_ui.py:127
+msgid "Название: {0}"
+msgstr ""
+
+#: editor/menu_ui.py:130
+msgid "Карточка слота %d"
+msgstr ""
+
+#: editor/menu_ui.py:132
+msgid "Строка предмета {0}"
+msgstr ""
+
+#: editor/menu_ui.py:134
+msgid "Панель"
+msgstr ""
+
+#: editor/menu_ui.py:134
+msgid "Панель описания"
+msgstr ""
+
+#: editor/menu_ui.py:134
+msgid "Полоса прокрутки"
+msgstr ""
+
+#: editor/menu_ui.py:135
+msgid "Кнопка: {0}"
+msgstr ""
+
+#: editor/menu_ui.py:136
+msgid "Текст: {0}"
+msgstr ""
+
+#: editor/menu_ui.py:279
+msgid "Показывать меню в игре (главное при запуске, пауза по Esc)"
+msgstr ""
+
+#: editor/menu_ui.py:280
+msgid "Разрешить сохранение из меню паузы (иначе — только командой в событии)"
+msgstr ""
+
+#: editor/menu_ui.py:281
+msgid "Название игры"
+msgstr ""
+
+#: editor/menu_ui.py:282
+msgid "Размер названия"
+msgstr ""
+
+#: editor/menu_ui.py:283
+msgid "Название: X, %"
+msgstr ""
+
+#: editor/menu_ui.py:284
+msgid "Название: Y, %"
+msgstr ""
+
+#: editor/menu_ui.py:285
+msgid "Цвет названия"
+msgstr ""
+
+#: editor/menu_ui.py:286
+msgid "Шрифт меню (ttf / otf)"
+msgstr ""
+
+#: editor/menu_ui.py:286 editor/settings.py:27 editor/translations_ui.py:191
+msgid "Шрифты"
+msgstr ""
+
+#: editor/menu_ui.py:287
+msgid "Размер текста кнопок"
+msgstr ""
+
+#: editor/menu_ui.py:288
+msgid "Затемнение при паузе, %"
+msgstr ""
+
+#: editor/menu_ui.py:290
+msgid "Переход при запуске игры"
+msgstr ""
+
+#: editor/menu_ui.py:291
+msgid "Белая вспышка"
+msgstr ""
+
+#: editor/menu_ui.py:291
+msgid "Помехи (телевизор)"
+msgstr ""
+
+#: editor/menu_ui.py:294
+msgid "Эффект"
+msgstr ""
+
+#: editor/menu_ui.py:299
+msgid "Цвет затемнения"
+msgstr ""
+
+#: editor/menu_ui.py:300
+msgid "Эффект играет при новой игре и при загрузке сохранения: экран гаснет, игра подменяется, затем проявляется."
+msgstr ""
+
+#: editor/menu_ui.py:302
+msgid "Фон главного меню"
+msgstr ""
+
+#: editor/menu_ui.py:304
+msgid "Цвет фона"
+msgstr ""
+
+#: editor/menu_ui.py:312
+msgid "Стиль кнопок"
+msgstr ""
+
+#: editor/menu_ui.py:315
+msgid "Скругление"
+msgstr ""
+
+#: editor/menu_ui.py:317 editor/portraits_ui.py:405
+msgid "Непрозрачность, %"
+msgstr ""
+
+#: editor/menu_ui.py:322
+msgid "Окантовка, px"
+msgstr ""
+
+#: editor/menu_ui.py:323
+msgid "Цвет окантовки"
+msgstr ""
+
+#: editor/menu_ui.py:324
+msgid "Тень: смещение, px"
+msgstr ""
+
+#: editor/menu_ui.py:325
+msgid "Тень: размытие, px"
+msgstr ""
+
+#: editor/menu_ui.py:326
+msgid "Цвет тени"
+msgstr ""
+
+#: editor/menu_ui.py:327
+msgid "Тень: непрозрачность, %"
+msgstr ""
+
+#: editor/menu_ui.py:328
+msgid "Текст кнопок и надписей"
+msgstr ""
+
+#: editor/menu_ui.py:329
+msgid "Название игры и заголовки"
+msgstr ""
+
+#: editor/menu_ui.py:330
+msgid "Размер и цвета текста кнопок — на вкладках «Общее» и «Фон и кнопки». Смещение 0 выключает тень, окантовка 0 выключает обводку."
+msgstr ""
+
+#: editor/menu_ui.py:332
+msgid "Звуки интерфейса"
+msgstr ""
+
+#: editor/menu_ui.py:333
+msgid "Наведение на кнопку"
+msgstr ""
+
+#: editor/menu_ui.py:334
+msgid "Нажатие"
+msgstr ""
+
+#: editor/menu_ui.py:335
+msgid "Назад"
+msgstr ""
+
+#: editor/menu_ui.py:336
+msgid "Загрузка сохранения"
+msgstr ""
+
+#: editor/menu_ui.py:337
+msgid "Сохранение"
+msgstr ""
+
+#: editor/menu_ui.py:339
+msgid "Музыка меню"
+msgstr ""
+
+#: editor/menu_ui.py:340
+msgid "Главное меню (повтор)"
+msgstr ""
+
+#: editor/menu_ui.py:341
+msgid "Пауза (повтор)"
+msgstr ""
+
+#: editor/menu_ui.py:342
+msgid "Музыка играет, пока открыто меню, и затихает при начале игры. Громкость — в настройках игры (Звук → Музыка меню)."
+msgstr ""
+
+#: editor/menu_ui.py:344
+msgid "Курсор мыши"
+msgstr ""
+
+#: editor/menu_ui.py:345
+msgid "Картинка курсора"
+msgstr ""
+
+#: editor/menu_ui.py:346
+msgid "Точка клика X"
+msgstr ""
+
+#: editor/menu_ui.py:347
+msgid "Точка клика Y"
+msgstr ""
+
+#: editor/menu_ui.py:350
+msgid "Элементы экрана"
+msgstr ""
+
+#: editor/menu_ui.py:359
+msgid "Свойства"
+msgstr ""
+
+#: editor/menu_ui.py:415
+msgid "Текст (\\n — новая строка)"
+msgstr ""
+
+#: editor/menu_ui.py:416
+msgid "Центр X, %"
+msgstr ""
+
+#: editor/menu_ui.py:417
+msgid "Центр Y, %"
+msgstr ""
+
+#: editor/menu_ui.py:418
+msgid "Ширина, % экрана"
+msgstr ""
+
+#: editor/menu_ui.py:419
+msgid "Высота, % экрана"
+msgstr ""
+
+#: editor/menu_ui.py:420 editor/settings.py:16
+msgid "Размер текста"
+msgstr ""
+
+#: editor/menu_ui.py:421
+msgid "Картинка кнопки"
+msgstr ""
+
+#: editor/menu_ui.py:422
+msgid "Картинка при наведении"
+msgstr ""
+
+#: editor/menu_ui.py:438
+msgid "Показывать в игре"
+msgstr ""
+
+#: editor/menu_ui.py:550
+msgid "Новый текст"
+msgstr ""
+
+#: editor/menu_ui.py:557
+msgid "Удалять можно только добавленные тексты. Кнопки и название можно скрыть."
+msgstr ""
+
+#: editor/menu_ui.py:569
+msgid "Сброс"
+msgstr ""
+
+#: editor/menu_ui.py:569
+msgid "Вернуть все элементы этого экрана к начальным (текст, положение, размер, видимость)?"
+msgstr ""
+
+#: editor/menu_ui.py:581
+msgid "Добавить текст"
+msgstr ""
+
+#: editor/menu_ui.py:582
+msgid "Удалить текст"
+msgstr ""
+
+#: editor/menu_ui.py:583
+msgid "Сбросить экран"
+msgstr ""
+
+#: editor/menu_ui.py:706
+msgid "Перетаскивайте элементы мышью (Ctrl — по сетке 5%), углы кнопки меняют размер, стрелки двигают. Изменения применяются сразу. Не забудьте сохранить проект."
+msgstr ""
+
+#: editor/menus.py:91 editor/menus.py:100 editor/theme.py:22
+msgid "Вид"
+msgstr ""
+
+#: editor/menus.py:91 editor/menus.py:108
+msgid "Сцена"
+msgstr ""
+
+#: editor/menus.py:91 editor/menus.py:120
+msgid "Ресурсы"
+msgstr ""
+
+#: editor/menus.py:91
+msgid "Справка"
+msgstr ""
+
+#: editor/menus.py:91
+msgid "Новый пустой проект…"
+msgstr ""
+
+#: editor/menus.py:91
+msgid "Новый тестовый проект"
+msgstr ""
+
+#: editor/menus.py:91
+msgid "Открыть…"
+msgstr ""
+
+#: editor/menus.py:91 editor/menus.py:127 editor/play_settings.py:102
+msgid "Сохранить"
+msgstr ""
+
+#: editor/menus.py:91
+msgid "Сохранить как…"
+msgstr ""
+
+#: editor/menus.py:91
+msgid "Добавить локацию…"
+msgstr ""
+
+#: editor/menus.py:91
+msgid "Переименовать локацию…"
+msgstr ""
+
+#: editor/menus.py:91
+msgid "Удалить локацию…"
+msgstr ""
+
+#: editor/menus.py:91
+msgid "Заменить фон…"
+msgstr ""
+
+#: editor/menus.py:91
+msgid "Вписать карту"
+msgstr ""
+
+#: editor/menus.py:91
+msgid "Настройки…"
+msgstr ""
+
+#: editor/menus.py:91
+msgid "Окно диалога…"
+msgstr ""
+
+#: editor/menus.py:91
+msgid "Просмотр / редактор"
+msgstr ""
+
+#: editor/menus.py:91
+msgid "Выбрать героя…"
+msgstr ""
+
+#: editor/menus.py:91
+msgid "Общие переключатели…"
+msgstr ""
+
+#: editor/menus.py:91
+msgid "Удалить выбранное событие"
+msgstr ""
+
+#: editor/menus.py:91
+msgid "Сбросить исполнение"
+msgstr ""
+
+#: editor/menus.py:91
+msgid "Добавить графику…"
+msgstr ""
+
+#: editor/menus.py:91
+msgid "Начать исполнение"
+msgstr ""
+
+#: editor/menus.py:91
+msgid "Экспорт MP4…"
+msgstr ""
+
+#: editor/menus.py:91
+msgid "Папка записей"
+msgstr ""
+
+#: editor/menus.py:91
+msgid "Инструкция"
+msgstr ""
+
+#: editor/menus.py:91
+msgid "Журналы"
+msgstr ""
+
+#: editor/menus.py:91
+msgid "Тест ошибки"
+msgstr ""
+
+#: editor/menus.py:99
+msgid "Экспортировать игру…"
+msgstr ""
+
+#: editor/menus.py:102
+msgid "Сетка"
+msgstr ""
+
+#: editor/menus.py:103
+msgid "Разметка (рамки событий)"
+msgstr ""
+
+#: editor/menus.py:104
+msgid "Препятствия"
+msgstr ""
+
+#: editor/menus.py:105
+msgid "Рамки досягаемости"
+msgstr ""
+
+#: editor/menus.py:109
+msgid "Переменные (числа)…"
+msgstr ""
+
+#: editor/menus.py:110
+msgid "Настройки игры (кадры, видеокарта)…"
+msgstr ""
+
+#: editor/menus.py:111
+msgid "Меню игры (главное, пауза)…"
+msgstr ""
+
+#: editor/menus.py:112
+msgid "Переводы…"
+msgstr ""
+
+#: editor/menus.py:113
+msgid "Музыка локации…"
+msgstr ""
+
+#: editor/menus.py:114
+msgid "Проверять препятствия"
+msgstr ""
+
+#: editor/menus.py:116
+msgid "Размер события… (или тянуть за угол)"
+msgstr ""
+
+#: editor/menus.py:117
+msgid "Копировать событие (Ctrl+C)"
+msgstr ""
+
+#: editor/menus.py:118
+msgid "Вставить событие (Ctrl+V)"
+msgstr ""
+
+#: editor/menus.py:119
+msgid "Дублировать событие (Ctrl+D)"
+msgstr ""
+
+#: editor/menus.py:121
+msgid "Управление графикой и героем…"
+msgstr ""
+
+#: editor/menus.py:122
+msgid "Аватарки и эмоции…"
+msgstr ""
+
+#: editor/menus.py:124
+msgid "Предметы…"
+msgstr ""
+
+#: editor/menus.py:127 editor/project_picker.py:247
+msgid "Открыть"
+msgstr ""
+
+#: editor/menus.py:127 editor/settings.py:67
+msgid "Настройки"
+msgstr ""
+
+#: editor/menus.py:127
+msgid "Герой…"
+msgstr ""
+
+#: editor/menus.py:127
+msgid "Просмотр"
+msgstr ""
+
+#: editor/menus.py:127
+msgid "Записать"
+msgstr ""
+
+#: editor/menus.py:137
+msgid "Событие / выбор"
+msgstr ""
+
+#: editor/menus.py:137
+msgid "Преграда"
+msgstr ""
+
+#: editor/menus.py:137
+msgid "Стереть"
+msgstr ""
+
+#: editor/menus.py:137
+msgid "Старт героя"
+msgstr ""
+
+#: editor/menus.py:137 editor/templates.py:13
+msgid "Простой рычаг"
+msgstr ""
+
+#: editor/menus.py:137
+msgid "Диалог с вариантами"
+msgstr ""
+
+#: editor/movement_ui.py:7
+msgid "Стоять"
+msgstr ""
+
+#: editor/movement_ui.py:7
+msgid "Случайное блуждание"
+msgstr ""
+
+#: editor/movement_ui.py:7
+msgid "Подходить к герою"
+msgstr ""
+
+#: editor/movement_ui.py:7
+msgid "По маршруту"
+msgstr ""
+
+#: editor/movement_ui.py:8 editor/movement_ui.py:58
+msgid "Шаг вверх"
+msgstr ""
+
+#: editor/movement_ui.py:8
+msgid "Шаг вниз"
+msgstr ""
+
+#: editor/movement_ui.py:8
+msgid "Шаг влево"
+msgstr ""
+
+#: editor/movement_ui.py:8
+msgid "Шаг вправо"
+msgstr ""
+
+#: editor/movement_ui.py:8
+msgid "Случайный шаг"
+msgstr ""
+
+#: editor/movement_ui.py:8
+msgid "Подождать"
+msgstr ""
+
+#: editor/movement_ui.py:8 editor/movement_ui.py:70 editor/movement_ui.py:73
+msgid "Случайная пауза"
+msgstr ""
+
+#: editor/movement_ui.py:8
+msgid "Повернуться"
+msgstr ""
+
+#: editor/movement_ui.py:14
+msgid "Движение NPC"
+msgstr ""
+
+#: editor/movement_ui.py:25 editor/movement_ui.py:122
+msgid "Движение"
+msgstr ""
+
+#: editor/movement_ui.py:25
+msgid "Скорость, px/с"
+msgstr ""
+
+#: editor/movement_ui.py:25
+msgid "Пауза между шагами, с"
+msgstr ""
+
+#: editor/movement_ui.py:25
+msgid "Радиус блуждания, клеток"
+msgstr ""
+
+#: editor/movement_ui.py:33
+msgid "Повторять маршрут"
+msgstr ""
+
+#: editor/movement_ui.py:65
+msgid "Секунд (0–60):"
+msgstr ""
+
+#: editor/movement_ui.py:70
+msgid "Минимум секунд (0–60):"
+msgstr ""
+
+#: editor/movement_ui.py:73
+msgid "Максимум секунд:"
+msgstr ""
+
+#: editor/movement_ui.py:78
+msgid "Поворот"
+msgstr ""
+
+#: editor/movement_ui.py:78
+msgid "0 вниз / 1 влево / 2 вправо / 3 вверх"
+msgstr ""
+
+#: editor/movement_ui.py:116
+msgid "Проверьте скорость, паузу и радиус"
+msgstr ""
+
+#: editor/object_tools.py:152
+msgid "Выбран объект: {0}. Тяните мышью, Delete или правая кнопка — удалить, двойной щелчок — свойства."
+msgstr ""
+
+#: editor/object_tools.py:157
+msgid "Сначала выберите объект в списке или создайте его: «Библиотека объектов…»."
+msgstr ""
+
+#: editor/object_tools.py:160
+msgid "Поставлен объект: {0}. Можно сразу тащить мышью."
+msgstr ""
+
+#: editor/objects_ui.py:13
+msgid "Под героем"
+msgstr ""
+
+#: editor/objects_ui.py:13
+msgid "Как герой (по высоте Y)"
+msgstr ""
+
+#: editor/objects_ui.py:13
+msgid "Над героем"
+msgstr ""
+
+#: editor/objects_ui.py:14
+msgid "под героем"
+msgstr ""
+
+#: editor/objects_ui.py:14
+msgid "как герой"
+msgstr ""
+
+#: editor/objects_ui.py:14
+msgid "над героем"
+msgstr ""
+
+#: editor/objects_ui.py:16
+msgid "Умножение (тени, затемнение)"
+msgstr ""
+
+#: editor/objects_ui.py:16
+msgid "Экран (свет, осветление)"
+msgstr ""
+
+#: editor/objects_ui.py:16
+msgid "Сложение (яркое свечение)"
+msgstr ""
+
+#: editor/objects_ui.py:35 editor/objects_ui.py:429 editor/objects_ui.py:437 editor/objects_ui.py:453 editor/profiles_ui.py:9 editor/toolbar_tabs.py:49
+msgid "Объект"
+msgstr ""
+
+#: editor/objects_ui.py:39 editor/toolbar_tabs.py:53
+msgid "Библиотека объектов…"
+msgstr ""
+
+#: editor/objects_ui.py:40 editor/toolbar_tabs.py:54
+msgid "Привязка к клеткам"
+msgstr ""
+
+#: editor/objects_ui.py:41 editor/toolbar_tabs.py:55
+msgid "Свойства…"
+msgstr ""
+
+#: editor/objects_ui.py:42
+msgid "Щелчок — поставить или выбрать, тянуть — переместить, правая кнопка — удалить"
+msgstr ""
+
+#: editor/objects_ui.py:62
+msgid "Картинка объекта"
+msgstr ""
+
+#: editor/objects_ui.py:68
+msgid "Слишком большая картинка (больше 36 мегапикселей). Уменьшите её."
+msgstr ""
+
+#: editor/objects_ui.py:70
+msgid "Название объекта:"
+msgstr ""
+
+#: editor/objects_ui.py:88
+msgid "Библиотека объектов"
+msgstr ""
+
+#: editor/objects_ui.py:117 editor/profiles_ui.py:52
+msgid "Графика"
+msgstr ""
+
+#: editor/objects_ui.py:120
+msgid "Кадр (с нуля)"
+msgstr ""
+
+#: editor/objects_ui.py:128
+msgid "Прозрачность"
+msgstr ""
+
+#: editor/objects_ui.py:133
+msgid "Смещение порядка (px)"
+msgstr ""
+
+#: editor/objects_ui.py:135
+msgid "«Как герой»: герой проходит перед объектом, когда стоит ниже его основания, и за ним, когда выше. Смещение сдвигает эту границу: больше — объект чаще закрывает героя. Порядок объектов друг над другом задают кнопки «Выше» и «Ниже» под списком: верхний в списке рисуется поверх нижних, независимо от слоя. Слой («Под героем» / «Как герой» / «Над героем») определяет только положение относительно героя и NPC."
+msgstr ""
+
+#: editor/objects_ui.py:136
+msgid "Столкновение: тяните мышью по картинке, чтобы нарисовать красный прямоугольник — сюда герой и NPC не зайдут. Правая кнопка — удалить прямоугольник. Жёлтый крест — точка опоры (ноги). Без прямоугольников объект проходимый. В редакторе включите «Проверять препятствия», чтобы проверить."
+msgstr ""
+
+#: editor/objects_ui.py:146
+msgid "{0}  [{1}, слой {2}]"
+msgstr ""
+
+#: editor/objects_ui.py:322 editor/objects_ui.py:333 editor/objects_ui.py:485
+msgid "Порядок"
+msgstr ""
+
+#: editor/objects_ui.py:322
+msgid "Этот объект уже {0} в списке."
+msgstr ""
+
+#: editor/objects_ui.py:322 editor/objects_ui.py:493
+msgid "самый верхний"
+msgstr ""
+
+#: editor/objects_ui.py:322 editor/objects_ui.py:493
+msgid "самый нижний"
+msgstr ""
+
+#: editor/objects_ui.py:333
+msgid "Сбросить порядок? Объекты снова будут упорядочены по слою («Под героем» / «Как герой» / «Над героем») и по высоте Y."
+msgstr ""
+
+#: editor/objects_ui.py:366
+msgid "Удалить «{0}»?"
+msgstr ""
+
+#: editor/objects_ui.py:368
+msgid "\nЕго экземпляры на картах ({0}) тоже будут удалены."
+msgstr ""
+
+#: editor/objects_ui.py:398
+msgid "▲ Выше (поверх остальных)"
+msgstr ""
+
+#: editor/objects_ui.py:399
+msgid "▼ Ниже (под остальными)"
+msgstr ""
+
+#: editor/objects_ui.py:400
+msgid "Сбросить порядок (по Y)"
+msgstr ""
+
+#: editor/objects_ui.py:401
+msgid "Новый из картинки…"
+msgstr ""
+
+#: editor/objects_ui.py:404 editor/profiles_ui.py:138
+msgid "Размер и опора…"
+msgstr ""
+
+#: editor/objects_ui.py:407
+msgid "Основание автоматически"
+msgstr ""
+
+#: editor/objects_ui.py:408
+msgid "Очистить столкновения"
+msgstr ""
+
+#: editor/objects_ui.py:410
+msgid "Поставить на карту"
+msgstr ""
+
+#: editor/objects_ui.py:429 editor/objects_ui.py:485
+msgid "Сначала выберите объект щелчком инструментом «Объект»."
+msgstr ""
+
+#: editor/objects_ui.py:434
+msgid "Свойства объекта"
+msgstr ""
+
+#: editor/objects_ui.py:441
+msgid "X (пиксели карты)"
+msgstr ""
+
+#: editor/objects_ui.py:443
+msgid "Y (опора объекта, ноги)"
+msgstr ""
+
+#: editor/objects_ui.py:453
+msgid "Координаты должны быть числами."
+msgstr ""
+
+#: editor/objects_ui.py:468
+msgid "Удалить объект"
+msgstr ""
+
+#: editor/objects_ui.py:475
+msgid "Выберите объект щелчком инструментом «Объект»."
+msgstr ""
+
+#: editor/objects_ui.py:477
+msgid "Удалить объект «{0}»?"
+msgstr ""
+
+#: editor/objects_ui.py:493
+msgid "«{0}» уже {1} в списке библиотеки."
+msgstr ""
+
+#: editor/objects_ui.py:499
+msgid "Порядок изменён: «{0}» теперь {1}-й сверху из {2} (так же в библиотеке объектов)."
+msgstr ""
+
+#: editor/passage_ui.py:8 editor/passage_ui.py:9 editor/toolbar_tabs.py:13 editor/toolbar_tabs.py:14 editor/toolbar_tabs.py:15
+msgid "Проходимость"
+msgstr ""
+
+#: editor/passage_ui.py:10 editor/passage_ui.py:11 editor/passage_ui.py:25
+msgid "Вправо →"
+msgstr ""
+
+#: editor/passage_ui.py:11 editor/passage_ui.py:25
+msgid "Вниз ↓"
+msgstr ""
+
+#: editor/passage_ui.py:11 editor/passage_ui.py:25
+msgid "Влево ←"
+msgstr ""
+
+#: editor/passage_ui.py:11 editor/passage_ui.py:25
+msgid "Вверх ↑"
+msgstr ""
+
+#: editor/passage_ui.py:12 editor/passage_ui.py:13 editor/passage_ui.py:29
+msgid "Стена в обе стороны"
+msgstr ""
+
+#: editor/passage_ui.py:13
+msgid "Запрет выхода в одну сторону"
+msgstr ""
+
+#: editor/passage_ui.py:14
+msgid "Дверь…"
+msgstr ""
+
+#: editor/passage_ui.py:17
+msgid "Размер героя…"
+msgstr ""
+
+#: editor/play_settings.py:52
+msgid "Запуск игры"
+msgstr ""
+
+#: editor/play_settings.py:52
+msgid "Настройки игры"
+msgstr ""
+
+#: editor/play_settings.py:64
+msgid "Чем рисовать"
+msgstr ""
+
+#: editor/play_settings.py:66
+msgid "Процессор (Pillow) — обычный режим, совместимость"
+msgstr ""
+
+#: editor/play_settings.py:67
+msgid "Видеокарта (pygame-ce) — плавнее, опытный режим"
+msgstr ""
+
+#: editor/play_settings.py:69
+msgid "установлен"
+msgstr ""
+
+#: editor/play_settings.py:69
+msgid "не установлен (pip install pygame-ce)"
+msgstr ""
+
+#: editor/play_settings.py:70
+msgid "Кадров в секунду"
+msgstr ""
+
+#: editor/play_settings.py:72
+msgid "По частоте экрана (видеокарта), 30 (процессор)"
+msgstr ""
+
+#: editor/play_settings.py:75
+msgid "Фиксированно:"
+msgstr ""
+
+#: editor/play_settings.py:77
+msgid "Без ограничения"
+msgstr ""
+
+#: editor/play_settings.py:78
+msgid "Вертикальная синхронизация (видеокарта)"
+msgstr ""
+
+#: editor/play_settings.py:79
+msgid "Показывать счётчик кадров в углу окна (видеокарта, F3)"
+msgstr ""
+
+#: editor/play_settings.py:80
+msgid "Запускать в полном экране (F11 — переключить)"
+msgstr ""
+
+#: editor/play_settings.py:81
+msgid "Спрашивать при каждом нажатии «Играть»"
+msgstr ""
+
+#: editor/play_settings.py:87
+msgid "Введите число кадров в секунду, например 60."
+msgstr ""
+
+#: editor/play_settings.py:123 editor/play_settings.py:127
+msgid "Видеокарта"
+msgstr ""
+
+#: editor/play_settings.py:123
+msgid "Не установлен pygame-ce (pip install pygame-ce в .venv).\n\nЗапустить игру на процессоре?"
+msgstr ""
+
+#: editor/play_settings.py:127
+msgid "Не удалось открыть окно. Смотри журнал."
+msgstr ""
+
+#: editor/point_picker.py:34
+msgid "Выберите точку: {0}"
+msgstr ""
+
+#: editor/point_picker.py:37
+msgid "Клик — выбрать клетку. Колесо — прокрутка, Shift+колесо — вбок, Ctrl+колесо — масштаб, правая кнопка — перетаскивать карту."
+msgstr ""
+
+#: editor/point_picker.py:201
+msgid "Клетка X={0}, Y={1}{2}"
+msgstr ""
+
+#: editor/point_picker.py:201
+msgid " | выбрано: {0}, {1}"
+msgstr ""
+
+#: editor/point_picker.py:212
+msgid "Сначала нажмите на клетку на карте"
+msgstr ""
+
+#: editor/point_picker.py:228
+msgid "Показать всю карту"
+msgstr ""
+
+#: editor/portraits_ui.py:38 editor/portraits_ui.py:82 editor/portraits_ui.py:272
+msgid "Крупные спрайты"
+msgstr ""
+
+#: editor/portraits_ui.py:56
+msgid "Персонажи"
+msgstr ""
+
+#: editor/portraits_ui.py:59
+msgid "Спрайты персонажа (★ — основной)"
+msgstr ""
+
+#: editor/portraits_ui.py:65
+msgid "Тяните спрайт мышью, колесо мыши меняет размер."
+msgstr ""
+
+#: editor/portraits_ui.py:74
+msgid "Обрезка"
+msgstr ""
+
+#: editor/portraits_ui.py:75
+msgid "Фильтры"
+msgstr ""
+
+#: editor/portraits_ui.py:76
+msgid "Говорящий"
+msgstr ""
+
+#: editor/portraits_ui.py:114
+msgid "Положение: по горизонтали {0}%, низ спрайта {1}% высоты. Тяните мышью, колесо меняет размер."
+msgstr ""
+
+#: editor/portraits_ui.py:116
+msgid "Файл спрайта не открывается"
+msgstr ""
+
+#: editor/portraits_ui.py:118
+msgid "Выберите или добавьте спрайт"
+msgstr ""
+
+#: editor/portraits_ui.py:130
+msgid "Окно сообщения"
+msgstr ""
+
+#: editor/portraits_ui.py:233 editor/portraits_ui.py:248
+msgid "Такой персонаж уже есть."
+msgstr ""
+
+#: editor/portraits_ui.py:260
+msgid "Персонаж используется в командах событий: {0}. Сначала уберите эти команды."
+msgstr ""
+
+#: editor/portraits_ui.py:262
+msgid "Удалить «{0}» со всеми спрайтами?"
+msgstr ""
+
+#: editor/portraits_ui.py:270
+msgid "Спрайты"
+msgstr ""
+
+#: editor/portraits_ui.py:270
+msgid "Сначала создайте или выберите персонажа."
+msgstr ""
+
+#: editor/portraits_ui.py:295
+msgid "Спрайт с таким названием уже есть у персонажа."
+msgstr ""
+
+#: editor/portraits_ui.py:307
+msgid "Удалить спрайт «{0}»?"
+msgstr ""
+
+#: editor/portraits_ui.py:309
+msgid " Он выбран в командах событий ({0}), там будет показан основной спрайт персонажа."
+msgstr ""
+
+#: editor/portraits_ui.py:388
+msgid "Добавить файлы…"
+msgstr ""
+
+#: editor/portraits_ui.py:388
+msgid "Сделать основным"
+msgstr ""
+
+#: editor/portraits_ui.py:390
+msgid "Размер (% высоты экрана)"
+msgstr ""
+
+#: editor/portraits_ui.py:391
+msgid "Отзеркалить"
+msgstr ""
+
+#: editor/portraits_ui.py:398
+msgid "Низ экрана"
+msgstr ""
+
+#: editor/portraits_ui.py:399
+msgid "Обрезать слева, %"
+msgstr ""
+
+#: editor/portraits_ui.py:399
+msgid "Обрезать сверху, %"
+msgstr ""
+
+#: editor/portraits_ui.py:399
+msgid "Обрезать справа, %"
+msgstr ""
+
+#: editor/portraits_ui.py:399
+msgid "Обрезать снизу, %"
+msgstr ""
+
+#: editor/portraits_ui.py:401
+msgid "Сбросить обрезку"
+msgstr ""
+
+#: editor/portraits_ui.py:402 editor/portraits_ui.py:422
+msgid "Яркость, %"
+msgstr ""
+
+#: editor/portraits_ui.py:403
+msgid "Контраст, %"
+msgstr ""
+
+#: editor/portraits_ui.py:404 editor/portraits_ui.py:423
+msgid "Насыщенность, %"
+msgstr ""
+
+#: editor/portraits_ui.py:406
+msgid "Сила цветового оттенка, %"
+msgstr ""
+
+#: editor/portraits_ui.py:409
+msgid "Цвет оттенка"
+msgstr ""
+
+#: editor/portraits_ui.py:417
+msgid "Режим"
+msgstr ""
+
+#: editor/portraits_ui.py:420
+msgid "Сбросить фильтры"
+msgstr ""
+
+#: editor/portraits_ui.py:421
+msgid "Так выглядят персонажи, которые сейчас не говорят (общая настройка проекта)."
+msgstr ""
+
+#: editor/portraits_ui.py:424
+msgid "Размер, % от обычного"
+msgstr ""
+
+#: editor/portraits_ui.py:425
+msgid "Показать выбранный спрайт как не говорящий"
+msgstr ""
+
+#: editor/profile_tools.py:10
+msgid "текущий герой"
+msgstr ""
+
+#: editor/profile_tools.py:12
+msgid "страниц событий: {0}"
+msgstr ""
+
+#: editor/profile_tools.py:14
+msgid "объектов в библиотеке: {0}"
+msgstr ""
+
+#: editor/profile_tools.py:22 editor/profile_tools.py:27
+msgid "Графика не найдена"
+msgstr ""
+
+#: editor/profile_tools.py:30 editor/profiles_ui.py:125
+msgid "Нельзя удалить, графика используется: {0}"
+msgstr ""
+
+#: editor/profile_tools.py:36
+msgid "Героем может быть только персонаж"
+msgstr ""
+
+#: editor/profiles_ui.py:16
+msgid "Управление графикой"
+msgstr ""
+
+#: editor/profiles_ui.py:22
+msgid "Графику, которая нигде не используется, можно удалить. Чтобы удалить неверного героя, сначала сделайте героем другой персонажа."
+msgstr ""
+
+#: editor/profiles_ui.py:28
+msgid "Где используется"
+msgstr ""
+
+#: editor/profiles_ui.py:44
+msgid "не используется"
+msgstr ""
+
+#: editor/profiles_ui.py:52
+msgid "Сначала выберите графику в списке."
+msgstr ""
+
+#: editor/profiles_ui.py:77
+msgid "Герой"
+msgstr ""
+
+#: editor/profiles_ui.py:95
+msgid "Новая картинка для «{0}»"
+msgstr ""
+
+#: editor/profiles_ui.py:104
+msgid "Картинка {0}×{1} не подходит: нужно не меньше {2}×{3} (кадр {4}×{5}, строк {6})."
+msgstr ""
+
+#: editor/profiles_ui.py:112 editor/profiles_ui.py:115
+msgid "Обновить картинку"
+msgstr ""
+
+#: editor/profiles_ui.py:115
+msgid "Картинка заменена. Размер кадра, число кадров и опора остались прежними."
+msgstr ""
+
+#: editor/profiles_ui.py:129
+msgid "Удалить «{0}» из проекта? Файл картинки на диске останется."
+msgstr ""
+
+#: editor/profiles_ui.py:137
+msgid "Обновить картинку…"
+msgstr ""
+
+#: editor/profiles_ui.py:139
+msgid "Сделать героем"
+msgstr ""
+
+#: editor/project_picker.py:119
+msgid "Выбор проекта"
+msgstr ""
+
+#: editor/project_picker.py:128
+msgid "Какой проект открыть?"
+msgstr ""
+
+#: editor/project_picker.py:129
+msgid "Выберите проект из списка или откройте файл проекта."
+msgstr ""
+
+#: editor/project_picker.py:136
+msgid "Мини-гайд по движку"
+msgstr ""
+
+#: editor/project_picker.py:165
+msgid "Путь: {0}"
+msgstr ""
+
+#: editor/project_picker.py:184
+msgid "Проекты пока не открывались. Нажмите «Обзор…», чтобы выбрать файл проекта."
+msgstr ""
+
+#: editor/project_picker.py:199
+msgid "Изменён {0}"
+msgstr ""
+
+#: editor/project_picker.py:203
+msgid "Карт: {0}"
+msgstr ""
+
+#: editor/project_picker.py:236
+msgid "Открыть проект"
+msgstr ""
+
+#: editor/project_picker.py:236
+msgid "Проект RPG Constructor"
+msgstr ""
+
+#: editor/project_picker.py:246 editor/project_picker.py:249
+msgid "Демо-проект"
+msgstr ""
+
+#: editor/project_picker.py:246
+msgid "Мини-гайд не найден: запустите tools/make_guide.py."
+msgstr ""
+
+#: editor/project_picker.py:248
+msgid "Обзор…"
+msgstr ""
+
+#: editor/settings.py:13
+msgid "Камера, шрифт и качество"
+msgstr ""
+
+#: editor/settings.py:16
+msgid "Масштаб сцены"
+msgstr ""
+
+#: editor/settings.py:16
+msgid "Скорость px/с"
+msgstr ""
+
+#: editor/settings.py:16
+msgid "Кадров анимации/с"
+msgstr ""
+
+#: editor/settings.py:16
+msgid "Ширина MP4"
+msgstr ""
+
+#: editor/settings.py:16
+msgid "Высота MP4"
+msgstr ""
+
+#: editor/settings.py:16
+msgid "Дотягивание героя до события, клеток (0,1–10)"
+msgstr ""
+
+#: editor/settings.py:34
+msgid "Шрифт"
+msgstr ""
+
+#: editor/settings.py:37
+msgid "Выбрать шрифт…"
+msgstr ""
+
+#: editor/settings.py:38
+msgid "Сбросить шрифт"
+msgstr ""
+
+#: editor/settings.py:68
+msgid "native — чётко по окну; economy — 960×540; 1080p — ограничение.\nРазмер видео: любой, если обе стороны чётные и от 180 до 3840, площадь не больше 3840×2160, а соотношение сторон от 2:5 до 12:5. Можно вертикальное и квадратное. 30 к/с, без звука."
+msgstr ""
+
+#: editor/settings.py:69
+msgid "9:16  1080×1920 (вертикальное, TikTok)"
+msgstr ""
+
+#: editor/settings.py:69
+msgid "1:1  1080×1080 (квадрат)"
+msgstr ""
+
+#: editor/settings.py:70
+msgid "Быстрый выбор размера…"
+msgstr ""
+
+#: editor/templates.py:11 editor/templates.py:36
+msgid "Клетка занята"
+msgstr ""
+
+#: editor/templates.py:11 editor/templates.py:36
+msgid "Сначала удалите или измените существующее событие."
+msgstr ""
+
+#: editor/templates.py:13
+msgid "Название рычага:"
+msgstr ""
+
+#: editor/templates.py:13
+msgid "Доступ на кухню"
+msgstr ""
+
+#: editor/templates.py:22
+msgid "Два состояния"
+msgstr ""
+
+#: editor/templates.py:22
+msgid "Выберите объект с двумя кадрами в одном PNG."
+msgstr ""
+
+#: editor/templates.py:26
+msgid "Выключен"
+msgstr ""
+
+#: editor/templates.py:27
+msgid "Включён"
+msgstr ""
+
+#: editor/templates.py:40
+msgid "Диалог с вариантами ответа"
+msgstr ""
+
+#: editor/templates.py:45 editor/templates.py:65 editor/templates.py:68 editor/templates.py:70 editor/templates.py:82
+msgid "Диалог"
+msgstr ""
+
+#: editor/templates.py:48
+msgid "Название события"
+msgstr ""
+
+#: editor/templates.py:50
+msgid "Имя говорящего"
+msgstr ""
+
+#: editor/templates.py:55
+msgid "Варианты, по одному в строке (2–10)"
+msgstr ""
+
+#: editor/templates.py:58
+msgid "Да\nНет"
+msgstr ""
+
+#: editor/templates.py:60
+msgid "Событие будет без картинки. Графику и ответы на каждый вариант можно потом изменить двойным щелчком по событию."
+msgstr ""
+
+#: editor/templates.py:65
+msgid "Нужно от 2 до 10 вариантов, по одному в строке."
+msgstr ""
+
+#: editor/templates.py:68
+msgid "Название варианта должно быть не длиннее 60 символов."
+msgstr ""
+
+#: editor/templates.py:72
+msgid "Создать"
+msgstr ""
+
+#: editor/templates.py:78
+msgid "Ответ на «{0}»"
+msgstr ""
+
+#: editor/templates.py:81
+msgid "Разговор прерван."
+msgstr ""
+
+#: editor/theme.py:29
+msgid "Тема:"
+msgstr ""
+
+#: editor/theme_colors.py:56
+msgid "Хакер — зелёная"
+msgstr ""
+
+#: editor/theme_colors.py:57
+msgid "Лямбда — оранжевая"
+msgstr ""
+
+#: editor/theme_colors.py:58
+msgid "После восьми — бирюзовая"
+msgstr ""
+
+#: editor/theme_colors.py:59
+msgid "Неон — красная"
+msgstr ""
+
+#: editor/theme_colors.py:60
+msgid "Неон — фиолетовая"
+msgstr ""
+
+#: editor/theme_colors.py:61
+msgid "Неон — голубая"
+msgstr ""
+
+#: editor/theme_colors.py:62
+msgid "Космос — ночь"
+msgstr ""
+
+#: editor/theme_colors.py:63
+msgid "Космос — туманность"
+msgstr ""
+
+#: editor/theme_colors.py:64
+msgid "Розовая"
+msgstr ""
+
+#: editor/theme_colors.py:69
+msgid "Светлая"
+msgstr ""
+
+#: editor/theme_colors.py:69
+msgid "Тёмная"
+msgstr ""
+
+#: editor/toolbar_tabs.py:6
+msgid "Проходимость: ЛКМ — поставить стену на ребро клетки, ПКМ — убрать. Красная линия — стена, зелёная стрелка — разрешённое направление."
+msgstr ""
+
+#: editor/toolbar_tabs.py:7
+msgid "Свободные границы: ЛКМ рядом с краем клетки — стена, ПКМ — убрать."
+msgstr ""
+
+#: editor/toolbar_tabs.py:8
+msgid "Дверь: щёлкните клетку, куда поставить дверь."
+msgstr ""
+
+#: editor/toolbar_tabs.py:9
+msgid "Объект: щелчок — поставить или выбрать, тянуть — переместить, ПКМ — удалить."
+msgstr ""
+
+#: editor/toolbar_tabs.py:10
+msgid "Свободные препятствия: ЛКМ — поставить угол, ПКМ — убрать угол или удалить препятствие под курсором."
+msgstr ""
+
+#: editor/toolbar_tabs.py:16 editor/wall_tools.py:25 editor/wall_tools.py:26
+msgid "Свободные препятствия"
+msgstr ""
+
+#: editor/toolbar_tabs.py:17 editor/toolbar_tabs.py:48
+msgid "Объекты"
+msgstr ""
+
+#: editor/toolbar_tabs.py:56
+msgid "▼ Ниже"
+msgstr ""
+
+#: editor/toolbar_tabs.py:57
+msgid "▲ Выше"
+msgstr ""
+
+#: editor/toolbar_tabs.py:58
+msgid "На задний"
+msgstr ""
+
+#: editor/toolbar_tabs.py:59
+msgid "На передний"
+msgstr ""
+
+#: editor/translations_ui.py:33 editor/translations_ui.py:51 editor/translations_ui.py:69 editor/translations_ui.py:281 editor/translations_ui.py:318 editor/translations_ui.py:322 editor/translations_ui.py:345 editor/translations_ui.py:359 editor/translations_ui.py:373 editor/translations_ui.py:386 editor/translations_ui.py:401 editor/translations_ui.py:403
+msgid "Переводы"
+msgstr ""
+
+#: editor/translations_ui.py:51
+msgid "Язык интерфейса: {0}. Тексты этого проекта написаны на этом языке?\n\n«Нет» — оригинал на русском."
+msgstr ""
+
+#: editor/translations_ui.py:69
+msgid "Сменить язык оригинала на «{0}»? Введённые переводы останутся, но привязаны к прежним текстам."
+msgstr ""
+
+#: editor/translations_ui.py:118
+msgid "Переводить с:"
+msgstr ""
+
+#: editor/translations_ui.py:124
+msgid "Язык перевода:"
+msgstr ""
+
+#: editor/translations_ui.py:128
+msgid "Добавить язык…"
+msgstr ""
+
+#: editor/translations_ui.py:129
+msgid "Только непереведённые"
+msgstr ""
+
+#: editor/translations_ui.py:135
+msgid "Шрифт для этого языка (пусто = основной):"
+msgstr ""
+
+#: editor/translations_ui.py:138
+msgid "Сбросить"
+msgstr ""
+
+#: editor/translations_ui.py:144 editor/translations_ui.py:157
+msgid "Оригинал"
+msgstr ""
+
+#: editor/translations_ui.py:144 editor/translations_ui.py:159
+msgid "Перевод"
+msgstr ""
+
+#: editor/translations_ui.py:167
+msgid "Копировать непереведённое"
+msgstr ""
+
+#: editor/translations_ui.py:168
+msgid "Вставить перевод"
+msgstr ""
+
+#: editor/translations_ui.py:169
+msgid "Экспорт в файл…"
+msgstr ""
+
+#: editor/translations_ui.py:170
+msgid "Импорт из файла…"
+msgstr ""
+
+#: editor/translations_ui.py:171
+msgid "Убрать устаревшие"
+msgstr ""
+
+#: editor/translations_ui.py:225
+msgid "Переведено {0} из {1}"
+msgstr ""
+
+#: editor/translations_ui.py:227
+msgid ", устаревших {0}"
+msgstr ""
+
+#: editor/translations_ui.py:281
+msgid "В переводе не совпадают метки вида {…} с оригиналом. Строка помечена «!»."
+msgstr ""
+
+#: editor/translations_ui.py:294
+msgid "Язык"
+msgstr ""
+
+#: editor/translations_ui.py:294
+msgid "Код языка, например de или pl:"
+msgstr ""
+
+#: editor/translations_ui.py:318
+msgid "Всё уже переведено."
+msgstr ""
+
+#: editor/translations_ui.py:320
+msgid "Переведи тексты после знака «|» с языка «{1}» на язык «{0}». Код слева и метки вида {{…}} не меняй. Ответь в таком же формате: код | перевод."
+msgstr ""
+
+#: editor/translations_ui.py:322
+msgid "Скопировано строк: {0}. Отправьте их переводчику или ИИ-помощнику, а ответ вставьте кнопкой «Вставить перевод»."
+msgstr ""
+
+#: editor/translations_ui.py:345
+msgid "Принято: {0}. Отклонено (не совпали метки): {1}. Неизвестных кодов: {2}."
+msgstr ""
+
+#: editor/translations_ui.py:359
+msgid "В буфере обмена нет строк вида «код | перевод»."
+msgstr ""
+
+#: editor/translations_ui.py:373
+msgid "Файл сохранён. Переводчику достаточно заполнить поля «text»."
+msgstr ""
+
+#: editor/translations_ui.py:386
+msgid "Не удалось прочитать файл перевода."
+msgstr ""
+
+#: editor/translations_ui.py:401
+msgid "Устаревших строк нет."
+msgstr ""
+
+#: editor/translations_ui.py:403
+msgid "Удалить устаревших строк: {0}?"
+msgstr ""
+
+#: editor/wall_tools.py:8
+msgid "Прямоугольник (2 клика по углам)"
+msgstr ""
+
+#: editor/wall_tools.py:9
+msgid "Многоугольник (клики по углам)"
+msgstr ""
+
+#: editor/wall_tools.py:27
+msgid "Рамка досягаемости"
+msgstr ""
+
+#: editor/wall_tools.py:29
+msgid "Привязка к 1/4 клетки"
+msgstr ""
+
+#: editor/wall_tools.py:30
+msgid "Замкнуть"
+msgstr ""
+
+#: editor/wall_tools.py:68
+msgid "Рамка досягаемости добавлена. ПКМ рядом с ней — удалить."
+msgstr ""
+
+#: editor/wall_tools.py:68
+msgid "Свободное препятствие добавлено. ПКМ по нему — удалить."
+msgstr ""
+
+#: editor/wall_tools.py:73
+msgid "Нужно минимум 3 угла."
+msgstr ""
+
+#: editor/wall_tools.py:79
+msgid "Рисование препятствия отменено."
+msgstr ""
+
+#: editor/wall_tools.py:107
+msgid "Последний угол убран."
+msgstr ""
+
+#: editor/wall_tools.py:114
+msgid "Рамка досягаемости удалена."
+msgstr ""
+
+#: editor/wall_tools.py:114
+msgid "Свободное препятствие удалено."
+msgstr ""
+
+#: editor/wall_tools.py:122
+msgid "Первый угол поставлен. Щёлкните противоположный угол."
+msgstr ""
+
+#: editor/wall_tools.py:127
+msgid "Слишком маленький прямоугольник, выберите другой угол."
+msgstr ""
+
+#: editor/wall_tools.py:136
+msgid "Углов: {0}. Щёлкните первый угол или «Замкнуть», чтобы закончить."
+msgstr ""

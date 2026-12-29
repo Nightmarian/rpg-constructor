@@ -3,6 +3,7 @@ from tkinter import ttk, font as tkfont
 from editor.theme_preferences import load_theme, save_theme
 from editor.theme_colors import PALETTES, THEME_TITLES
 from editor.dropdown import Dropdown
+from support.i18n import _
 
 class ThemeManager:
 
@@ -15,17 +16,17 @@ class ThemeManager:
 
     def install(self):
         menu = self.root.nametowidget(self.root.cget('menu'))
-        view = None
-        for i in range((menu.index('end') or 0) + 1):
+        view = getattr(self.a, 'view_menu', None)
+        for i in range(0 if view is not None else (menu.index('end') or 0) + 1):
             try:
-                if menu.entrycget(i, 'label') == 'Вид':
+                if menu.entrycget(i, 'label') == _('Вид'):
                     view = self.root.nametowidget(menu.entrycget(i, 'menu'))
                     break
             except tk.TclError:
                 continue
         if view is not None:
             view.add_separator()
-            view.add_command(label='Тема:', state='disabled')
+            view.add_command(label=_('Тема:'), state='disabled')
             for value, title in THEME_TITLES:
                 view.add_radiobutton(label='   ' + title, value=value, variable=self.choice, command=self.change)
         self.build_bar(menu)

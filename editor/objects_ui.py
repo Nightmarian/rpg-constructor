@@ -8,11 +8,12 @@ from PIL import Image, ImageTk
 from editor.modal import wait
 from editor.object_tools import definitions, current, remove, title, reorder, mark, z_of
 from editor.scroll_panel import ScrollPanel, fit_dialog
+from support.i18n import _
 
-LAYERS = [('below', 'Под героем'), ('normal', 'Как герой (по высоте Y)'), ('above', 'Над героем')]
-SHORT = {'below': 'под героем', 'normal': 'как герой', 'above': 'над героем'}
+LAYERS = [('below', _('Под героем')), ('normal', _('Как герой (по высоте Y)')), ('above', _('Над героем'))]
+SHORT = {'below': _('под героем'), 'normal': _('как герой'), 'above': _('над героем')}
 RANK = {'below': 0, 'normal': 1, 'above': 2}
-BLENDS = [('normal', 'Обычное'), ('multiply', 'Умножение (тени, затемнение)'), ('screen', 'Экран (свет, осветление)'), ('add', 'Сложение (яркое свечение)')]
+BLENDS = [('normal', _('Обычное')), ('multiply', _('Умножение (тени, затемнение)')), ('screen', _('Экран (свет, осветление)')), ('add', _('Сложение (яркое свечение)'))]
 MAX_PIXELS = 36000000
 MAX_ZONES = 32
 CW = 620
@@ -31,14 +32,14 @@ def add_toolbar(a):
     a.object_var = tk.StringVar()
     bar = ttk.Frame(a.window, padding=4)
     bar.pack(fill='x')
-    ttk.Radiobutton(bar, text='Объект', variable=a.tool, value='object').pack(side='left', padx=5)
+    ttk.Radiobutton(bar, text=_('Объект'), variable=a.tool, value='object').pack(side='left', padx=5)
     a.object_box = ttk.Combobox(bar, textvariable=a.object_var, state='readonly', width=28)
     a.object_box.pack(side='left', padx=5)
     a.object_box.bind('<<ComboboxSelected>>', lambda e: choose_def(a))
-    ttk.Button(bar, text='Библиотека объектов…', command=lambda: manage(a)).pack(side='left', padx=5)
-    ttk.Checkbutton(bar, text='Привязка к клеткам', variable=a.object_snap).pack(side='left', padx=8)
-    ttk.Button(bar, text='Свойства…', command=lambda: properties(a)).pack(side='left', padx=5)
-    ttk.Label(bar, text='Щелчок — поставить или выбрать, тянуть — переместить, правая кнопка — удалить').pack(side='left', padx=8)
+    ttk.Button(bar, text=_('Библиотека объектов…'), command=lambda: manage(a)).pack(side='left', padx=5)
+    ttk.Checkbutton(bar, text=_('Привязка к клеткам'), variable=a.object_snap).pack(side='left', padx=8)
+    ttk.Button(bar, text=_('Свойства…'), command=lambda: properties(a)).pack(side='left', padx=5)
+    ttk.Label(bar, text=_('Щелчок — поставить или выбрать, тянуть — переместить, правая кнопка — удалить')).pack(side='left', padx=8)
 
 def refresh_toolbar(a):
     defs = definitions(a.project)
@@ -58,15 +59,15 @@ def choose_def(a):
         a.tool.set('object')
 
 def add_picture(a, parent):
-    source = filedialog.askopenfilename(parent=parent, title='Картинка объекта', filetypes=[('Изображения', '*.png *.webp *.jpg *.jpeg *.bmp')])
+    source = filedialog.askopenfilename(parent=parent, title=_('Картинка объекта'), filetypes=[(_('Изображения'), '*.png *.webp *.jpg *.jpeg *.bmp')])
     if not source:
         return None
     image = Image.open(source).convert('RGBA')
     w, h = image.size
     if w * h > MAX_PIXELS:
-        messagebox.showerror('Картинка', 'Слишком большая картинка (больше 36 мегапикселей). Уменьшите её.', parent=parent)
+        messagebox.showerror(_('Картинка'), _('Слишком большая картинка (больше 36 мегапикселей). Уменьшите её.'), parent=parent)
         return None
-    name = simpledialog.askstring('Название', 'Название объекта:', initialvalue=Path(source).stem, parent=parent)
+    name = simpledialog.askstring(_('Название'), _('Название объекта:'), initialvalue=Path(source).stem, parent=parent)
     if not name or not name.strip():
         return None
     key = 'custom_' + uuid.uuid4().hex[:12]
@@ -84,7 +85,7 @@ def manage(a):
     p = a.project
     defs = definitions(p)
     w = tk.Toplevel(a.window)
-    w.title('Библиотека объектов')
+    w.title(_('Библиотека объектов'))
     fit_dialog(w, 1500, 900)
     keys = []
     gfx_keys = []
@@ -111,28 +112,28 @@ def manage(a):
     v_sort = tk.StringVar(value='0')
     v_opacity = tk.DoubleVar(value=100.0)
     percent = tk.StringVar(value='100 %')
-    ttk.Label(form, text='Название').grid(row=0, column=0, sticky='w', pady=4)
+    ttk.Label(form, text=_('Название')).grid(row=0, column=0, sticky='w', pady=4)
     ttk.Entry(form, textvariable=v_name, width=36).grid(row=0, column=1, sticky='w', pady=4)
-    ttk.Label(form, text='Графика').grid(row=1, column=0, sticky='w', pady=4)
+    ttk.Label(form, text=_('Графика')).grid(row=1, column=0, sticky='w', pady=4)
     gfx_box = ttk.Combobox(form, textvariable=v_gfx, state='readonly', width=34)
     gfx_box.grid(row=1, column=1, sticky='w', pady=4)
-    ttk.Label(form, text='Кадр (с нуля)').grid(row=2, column=0, sticky='w', pady=4)
+    ttk.Label(form, text=_('Кадр (с нуля)')).grid(row=2, column=0, sticky='w', pady=4)
     ttk.Spinbox(form, from_=0, to=99, textvariable=v_frame, width=6).grid(row=2, column=1, sticky='w', pady=4)
-    ttk.Label(form, text='Слой').grid(row=3, column=0, sticky='w', pady=4)
-    layer_box = ttk.Combobox(form, textvariable=v_layer, values=[t for _, t in LAYERS], state='readonly', width=34)
+    ttk.Label(form, text=_('Слой')).grid(row=3, column=0, sticky='w', pady=4)
+    layer_box = ttk.Combobox(form, textvariable=v_layer, values=[t for _ignored, t in LAYERS], state='readonly', width=34)
     layer_box.grid(row=3, column=1, sticky='w', pady=4)
-    ttk.Label(form, text='Наложение').grid(row=4, column=0, sticky='w', pady=4)
-    blend_box = ttk.Combobox(form, textvariable=v_blend, values=[t for _, t in BLENDS], state='readonly', width=34)
+    ttk.Label(form, text=_('Наложение')).grid(row=4, column=0, sticky='w', pady=4)
+    blend_box = ttk.Combobox(form, textvariable=v_blend, values=[t for _ignored, t in BLENDS], state='readonly', width=34)
     blend_box.grid(row=4, column=1, sticky='w', pady=4)
-    ttk.Label(form, text='Прозрачность').grid(row=5, column=0, sticky='w', pady=4)
+    ttk.Label(form, text=_('Прозрачность')).grid(row=5, column=0, sticky='w', pady=4)
     opacity_row = ttk.Frame(form)
     opacity_row.grid(row=5, column=1, sticky='w', pady=4)
     ttk.Scale(opacity_row, from_=0, to=100, variable=v_opacity, length=240, command=lambda value: apply()).pack(side='left')
     ttk.Label(opacity_row, textvariable=percent, width=7).pack(side='left', padx=6)
-    ttk.Label(form, text='Смещение порядка (px)').grid(row=6, column=0, sticky='w', pady=4)
+    ttk.Label(form, text=_('Смещение порядка (px)')).grid(row=6, column=0, sticky='w', pady=4)
     ttk.Spinbox(form, from_=-5000, to=5000, increment=8, textvariable=v_sort, width=8).grid(row=6, column=1, sticky='w', pady=4)
-    ttk.Label(form, wraplength=520, justify='left', text='«Как герой»: герой проходит перед объектом, когда стоит ниже его основания, и за ним, когда выше. Смещение сдвигает эту границу: больше — объект чаще закрывает героя. Порядок объектов друг над другом задают кнопки «Выше» и «Ниже» под списком: верхний в списке рисуется поверх нижних, независимо от слоя. Слой («Под героем» / «Как герой» / «Над героем») определяет только положение относительно героя и NPC.').grid(row=7, column=0, columnspan=3, sticky='w', pady=4)
-    ttk.Label(form, wraplength=520, justify='left', text='Столкновение: тяните мышью по картинке, чтобы нарисовать красный прямоугольник — сюда герой и NPC не зайдут. Правая кнопка — удалить прямоугольник. Жёлтый крест — точка опоры (ноги). Без прямоугольников объект проходимый. В редакторе включите «Проверять препятствия», чтобы проверить.').grid(row=8, column=0, columnspan=3, sticky='w', pady=4)
+    ttk.Label(form, wraplength=520, justify='left', text=_('«Как герой»: герой проходит перед объектом, когда стоит ниже его основания, и за ним, когда выше. Смещение сдвигает эту границу: больше — объект чаще закрывает героя. Порядок объектов друг над другом задают кнопки «Выше» и «Ниже» под списком: верхний в списке рисуется поверх нижних, независимо от слоя. Слой («Под героем» / «Как герой» / «Над героем») определяет только положение относительно героя и NPC.')).grid(row=7, column=0, columnspan=3, sticky='w', pady=4)
+    ttk.Label(form, wraplength=520, justify='left', text=_('Столкновение: тяните мышью по картинке, чтобы нарисовать красный прямоугольник — сюда герой и NPC не зайдут. Правая кнопка — удалить прямоугольник. Жёлтый крест — точка опоры (ноги). Без прямоугольников объект проходимый. В редакторе включите «Проверять препятствия», чтобы проверить.')).grid(row=8, column=0, columnspan=3, sticky='w', pady=4)
     canvas = tk.Canvas(form, width=CW, height=CH, bg='#303643', highlightthickness=0)
     canvas.grid(row=0, column=3, rowspan=11, padx=14, pady=4, sticky='n')
 
@@ -142,7 +143,7 @@ def manage(a):
 
     def caption(key):
         od = defs[key]
-        return (od.get('name') or key) + '  [' + SHORT.get(od.get('layer', 'normal'), '') + ', слой ' + str(z_of(od)) + ']'
+        return _('{0}  [{1}, слой {2}]').format(od.get('name') or key, SHORT.get(od.get('layer', 'normal'), ''), str(z_of(od)))
 
     def preview():
         canvas.delete('all')
@@ -237,7 +238,7 @@ def manage(a):
         a.dirty = True
         preview()
 
-    def load(*_):
+    def load(*_ignored):
         key = selected()
         state['loading'] = True
         try:
@@ -266,7 +267,7 @@ def manage(a):
             state['loading'] = False
         preview()
 
-    def apply(*_):
+    def apply(*_ignored):
         key = selected()
         if state['loading'] or key is None:
             return
@@ -318,7 +319,7 @@ def manage(a):
         pos = keys.index(key)
         other = pos - direction
         if not 0 <= other < len(keys):
-            messagebox.showinfo('Порядок', 'Этот объект уже ' + ('самый верхний' if direction > 0 else 'самый нижний') + ' в списке.', parent=w)
+            messagebox.showinfo(_('Порядок'), _('Этот объект уже {0} в списке.').format(_('самый верхний') if direction > 0 else _('самый нижний')), parent=w)
             return
         order = list(keys)
         order[pos], order[other] = order[other], order[pos]
@@ -329,7 +330,7 @@ def manage(a):
         a.invalidate()
 
     def reset_order():
-        if not messagebox.askyesno('Порядок', 'Сбросить порядок? Объекты снова будут упорядочены по слою («Под героем» / «Как герой» / «Над героем») и по высоте Y.', parent=w):
+        if not messagebox.askyesno(_('Порядок'), _('Сбросить порядок? Объекты снова будут упорядочены по слою («Под героем» / «Как герой» / «Над героем») и по высоте Y.'), parent=w):
             return
         for od in defs.values():
             od.pop('z', None)
@@ -353,7 +354,7 @@ def manage(a):
             return
         new = 'obj_' + uuid.uuid4().hex[:8]
         defs[new] = copy.deepcopy(defs[key])
-        defs[new]['name'] = (defs[key].get('name') or key) + ' (копия)'
+        defs[new]['name'] = _('{0} (копия)').format(defs[key].get('name') or key)
         a.dirty = True
         fill_list(new)
 
@@ -362,10 +363,10 @@ def manage(a):
         if key is None:
             return
         used = sum((1 for m in p['maps'].values() for o in m.get('objects', []) if o['def'] == key))
-        text = 'Удалить «' + (defs[key].get('name') or key) + '»?'
+        text = _('Удалить «{0}»?').format(defs[key].get('name') or key)
         if used:
-            text += '\nЕго экземпляры на картах (' + str(used) + ') тоже будут удалены.'
-        if not messagebox.askyesno('Удаление', text, parent=w):
+            text += _('\nЕго экземпляры на картах ({0}) тоже будут удалены.').format(str(used))
+        if not messagebox.askyesno(_('Удаление'), text, parent=w):
             return
         for m in p['maps'].values():
             m['objects'] = [o for o in m.get('objects', []) if o['def'] != key]
@@ -394,19 +395,19 @@ def manage(a):
         a.tool.set('object')
         w.destroy()
 
-    ttk.Button(buttons, text='▲ Выше (поверх остальных)', command=lambda: shift(1)).pack(fill='x', pady=2)
-    ttk.Button(buttons, text='▼ Ниже (под остальными)', command=lambda: shift(-1)).pack(fill='x', pady=2)
-    ttk.Button(buttons, text='Сбросить порядок (по Y)', command=reset_order).pack(fill='x', pady=2)
-    ttk.Button(buttons, text='Новый из картинки…', command=new_from_picture).pack(fill='x', pady=2)
-    ttk.Button(buttons, text='Копия', command=duplicate).pack(fill='x', pady=2)
-    ttk.Button(buttons, text='Удалить', command=delete).pack(fill='x', pady=2)
-    ttk.Button(form, text='Размер и опора…', command=resize).grid(row=1, column=2, padx=6)
+    ttk.Button(buttons, text=_('▲ Выше (поверх остальных)'), command=lambda: shift(1)).pack(fill='x', pady=2)
+    ttk.Button(buttons, text=_('▼ Ниже (под остальными)'), command=lambda: shift(-1)).pack(fill='x', pady=2)
+    ttk.Button(buttons, text=_('Сбросить порядок (по Y)'), command=reset_order).pack(fill='x', pady=2)
+    ttk.Button(buttons, text=_('Новый из картинки…'), command=new_from_picture).pack(fill='x', pady=2)
+    ttk.Button(buttons, text=_('Копия'), command=duplicate).pack(fill='x', pady=2)
+    ttk.Button(buttons, text=_('Удалить'), command=delete).pack(fill='x', pady=2)
+    ttk.Button(form, text=_('Размер и опора…'), command=resize).grid(row=1, column=2, padx=6)
     zone_bar = ttk.Frame(form)
     zone_bar.grid(row=10, column=0, columnspan=3, pady=2)
-    ttk.Button(zone_bar, text='Основание автоматически', command=zone_auto).pack(side='left', padx=6)
-    ttk.Button(zone_bar, text='Очистить столкновения', command=zone_clear).pack(side='left', padx=6)
-    ttk.Button(footer, text='Закрыть', command=w.destroy).pack(side='right', padx=6)
-    ttk.Button(footer, text='Поставить на карту', command=place).pack(side='right', padx=6)
+    ttk.Button(zone_bar, text=_('Основание автоматически'), command=zone_auto).pack(side='left', padx=6)
+    ttk.Button(zone_bar, text=_('Очистить столкновения'), command=zone_clear).pack(side='left', padx=6)
+    ttk.Button(footer, text=_('Закрыть'), command=w.destroy).pack(side='right', padx=6)
+    ttk.Button(footer, text=_('Поставить на карту'), command=place).pack(side='right', padx=6)
     box.bind('<<ListboxSelect>>', load)
     canvas.bind('<Button-1>', zone_press)
     canvas.bind('<B1-Motion>', zone_move)
@@ -425,21 +426,21 @@ def manage(a):
 def properties(a, o=None):
     o = o or current(a)
     if o is None:
-        messagebox.showinfo('Объект', 'Сначала выберите объект щелчком инструментом «Объект».', parent=a.window)
+        messagebox.showinfo(_('Объект'), _('Сначала выберите объект щелчком инструментом «Объект».'), parent=a.window)
         return
     defs = definitions(a.project)
     keys = list(defs)
     w = tk.Toplevel(a.window)
-    w.title('Свойства объекта')
+    w.title(_('Свойства объекта'))
     v_x = tk.StringVar(value=str(o['x']))
     v_y = tk.StringVar(value=str(o['y']))
-    ttk.Label(w, text='Объект').grid(row=0, column=0, sticky='w', padx=10, pady=6)
+    ttk.Label(w, text=_('Объект')).grid(row=0, column=0, sticky='w', padx=10, pady=6)
     kind = ttk.Combobox(w, values=[defs[k].get('name') or k for k in keys], state='readonly', width=32)
     kind.grid(row=0, column=1, padx=10, pady=6)
     kind.current(keys.index(o['def']))
-    ttk.Label(w, text='X (пиксели карты)').grid(row=1, column=0, sticky='w', padx=10, pady=6)
+    ttk.Label(w, text=_('X (пиксели карты)')).grid(row=1, column=0, sticky='w', padx=10, pady=6)
     ttk.Entry(w, textvariable=v_x, width=16).grid(row=1, column=1, sticky='w', padx=10, pady=6)
-    ttk.Label(w, text='Y (опора объекта, ноги)').grid(row=2, column=0, sticky='w', padx=10, pady=6)
+    ttk.Label(w, text=_('Y (опора объекта, ноги)')).grid(row=2, column=0, sticky='w', padx=10, pady=6)
     ttk.Entry(w, textvariable=v_y, width=16).grid(row=2, column=1, sticky='w', padx=10, pady=6)
 
     def save():
@@ -449,7 +450,7 @@ def properties(a, o=None):
             if not (math.isfinite(x) and math.isfinite(y) and abs(x) <= 10000000 and abs(y) <= 10000000):
                 raise ValueError('range')
         except ValueError:
-            messagebox.showerror('Объект', 'Координаты должны быть числами.', parent=w)
+            messagebox.showerror(_('Объект'), _('Координаты должны быть числами.'), parent=w)
             return
         o['def'] = keys[kind.current()]
         o['x'] = x
@@ -463,17 +464,17 @@ def properties(a, o=None):
         w.destroy()
     footer = ttk.Frame(w)
     footer.grid(row=3, column=0, columnspan=2, pady=10)
-    ttk.Button(footer, text='Применить', command=save).pack(side='left', padx=6)
-    ttk.Button(footer, text='Удалить объект', command=delete).pack(side='left', padx=6)
-    ttk.Button(footer, text='Закрыть', command=w.destroy).pack(side='left', padx=6)
+    ttk.Button(footer, text=_('Применить'), command=save).pack(side='left', padx=6)
+    ttk.Button(footer, text=_('Удалить объект'), command=delete).pack(side='left', padx=6)
+    ttk.Button(footer, text=_('Закрыть'), command=w.destroy).pack(side='left', padx=6)
     wait(a, w)
 
 def delete_selected(a):
     o = current(a)
     if o is None:
-        messagebox.showinfo('Удаление', 'Выберите объект щелчком инструментом «Объект».', parent=a.window)
+        messagebox.showinfo(_('Удаление'), _('Выберите объект щелчком инструментом «Объект».'), parent=a.window)
         return
-    if messagebox.askyesno('Удалить', 'Удалить объект «' + title(a, o) + '»?', parent=a.window):
+    if messagebox.askyesno(_('Удалить'), _('Удалить объект «{0}»?').format(title(a, o)), parent=a.window):
         remove(a, o)
         a.dirty = True
         a.invalidate()
@@ -481,7 +482,7 @@ def delete_selected(a):
 def reorder_selected(a, mode):
     o = current(a)
     if o is None:
-        messagebox.showinfo('Порядок', 'Сначала выберите объект щелчком инструментом «Объект».', parent=a.window)
+        messagebox.showinfo(_('Порядок'), _('Сначала выберите объект щелчком инструментом «Объект».'), parent=a.window)
         return
     defs = definitions(a.project)
     order = sorted(defs, key=lambda k: -z_of(defs[k]))
@@ -489,10 +490,10 @@ def reorder_selected(a, mode):
     pos = order.index(key)
     target = {'up': pos - 1, 'down': pos + 1, 'top': 0, 'bottom': len(order) - 1}.get(mode)
     if target is None or target == pos or not 0 <= target < len(order):
-        a.status.set('«' + title(a, o) + '» уже ' + ('самый верхний' if mode in ('up', 'top') else 'самый нижний') + ' в списке библиотеки.')
+        a.status.set(_('«{0}» уже {1} в списке библиотеки.').format(title(a, o), _('самый верхний') if mode in ('up', 'top') else _('самый нижний')))
         return
     order.insert(target, order.pop(pos))
     for index, k in enumerate(order):
         defs[k]['z'] = len(order) - 1 - index
     mark(a)
-    a.status.set('Порядок изменён: «' + title(a, o) + '» теперь ' + str(target + 1) + '-й сверху из ' + str(len(order)) + ' (так же в библиотеке объектов).')
+    a.status.set(_('Порядок изменён: «{0}» теперь {1}-й сверху из {2} (так же в библиотеке объектов).').format(title(a, o), str(target + 1), str(len(order))))

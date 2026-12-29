@@ -49,6 +49,10 @@ class MenuView:
 
     def font(self, size):
         custom = self.cfg.get('font')
+        from engine import language as game_language
+        chosen = game_language.font_for(self.project)
+        if chosen:
+            custom = chosen
         if custom and os.path.isfile(custom):
             name = custom
         else:
@@ -203,7 +207,9 @@ class MenuView:
     def settings_items(self, screen, ctx):
         back = lambda y: self.row('button', 'back', 'Назад', y, 0.3)
         if screen == 'settings':
-            return [self.row('button', 'audio', 'Звук…', 0.30, 0.5), self.row('button', 'video', 'Экран…', 0.41, 0.5), self.row('button', 'keys', 'Управление…', 0.52, 0.5), back(0.68)]
+            from engine import language
+            shown = getattr(self, 'language_title', None) or language.title(language.read())
+            return [self.row('button', 'audio', 'Звук…', 0.30, 0.5), self.row('button', 'video', 'Экран…', 0.41, 0.5), self.row('button', 'keys', 'Управление…', 0.52, 0.5), self.row('choice', 'language', 'Язык', 0.63, 0.74, value=shown), back(0.76)]
         if screen == 'audio':
             items = [self.row('slider', 'vol:' + key, text, 0.24 + 0.105 * i, 0.74, value=int(ctx['volumes'][key])) for i, (key, text) in enumerate(VOLUME_ROWS)]
             return items + [back(0.24 + 0.105 * len(items) + 0.03)]
@@ -569,7 +575,8 @@ class MenuView:
             composite(layer, ImageOps.fit(pic, (box[2] - box[0], box[3] - box[1]), Image.Resampling.LANCZOS).convert('RGBA'), box[0], box[1])
         else:
             draw.rounded_rectangle((box[0], box[1], box[2] - 1, box[3] - 1), radius=max(2, radius // 2), fill=(22, 26, 34, 255), outline=rgb(colors['border']) + (255,))
-            self.left_text(draw, 'Пусто' if item.get('empty') else 'Нет превью', box, size, rgb(colors['disabled']) + (255,), 'center')
+            from engine import language as game_language
+            self.left_text(draw, game_language.word(self.project, 'Пусто' if item.get('empty') else 'Нет превью'), box, size, rgb(colors['disabled']) + (255,), 'center')
         color = rgb(colors['disabled'] if not enabled else (colors['text_hover'] if marked else colors['text'])) + (255,)
         y = box[3] + pad
         self.left_text(draw, item['text'], (l + pad, y, r - pad, y + line), size, color, 'left')
@@ -578,6 +585,8 @@ class MenuView:
 
     def render(self, items, index, size, opaque=True, heading=None, notice='', backdrop=True, labels=None):
         cfg = self.cfg
+        from engine import language as game_language
+        items, heading, notice, labels = game_language.localize(self, items, heading, notice, labels)
         w, h = size
         scale = w / 960
         colors = cfg['colors']

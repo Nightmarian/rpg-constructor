@@ -45,6 +45,12 @@ def main():
         install(log, folder, path)
         from support.dpi import configure
         configure(log)
+        try:
+            from editor.theme_preferences import load_language
+            from support.i18n import setup as setup_language
+            setup_language(ROOT, load_language(ROOT / 'editor_settings.json'), log)
+        except Exception:
+            log.exception('Language setup failed')
         from engine.player_app import find_game_dir, run_game
         game = find_game_dir(ROOT)
         if game is not None:

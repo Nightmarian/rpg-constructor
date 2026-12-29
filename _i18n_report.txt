@@ -1,0 +1,211 @@
+Русских строк: 2536, уникальных: 1775, файлов: 84
+
+По категориям: ui=58, log=16, raise=11, fstring=8, compare=6, subscript=2, dict_key=112, other=2323
+
+Файлы (по убыванию):
+   340  tools/make_guide.py  [ui=1 compare=3 dict_key=4 other=332]
+   229  editor/command_ui.py  [other=229]
+   157  engine/menu_words.py  [dict_key=98 other=59]
+   129  editor/menu_ui.py  [other=129]
+    82  editor/menus.py  [ui=7 other=75]
+    74  editor/objects_ui.py  [other=74]
+    73  editor/portraits_ui.py  [other=73]
+    62  editor/assets_ui.py  [other=62]
+    59  editor/faces_ui.py  [other=59]
+    57  editor/layers_ui.py  [other=57]
+    55  editor/command_view_model.py  [other=55]
+    48  editor/event_ui.py  [other=48]
+    47  editor/translations_ui.py  [other=47]
+    46  tools/ask.py  [ui=5 other=41]
+    42  editor/conditions.py  [other=42]
+    42  screen_recorder/recorder_app.py  [ui=25 other=17]
+    41  editor/actions.py  [other=41]
+    40  editor/game_export_ui.py  [other=40]
+    39  engine/menu_view.py  [other=39]
+    37  changes_report.py  [fstring=1 compare=2 subscript=2 dict_key=6 other=26]
+    37  editor/movement_ui.py  [other=37]
+    36  editor/items_ui.py  [other=36]
+    33  editor/door_ui.py  [other=33]
+    31  editor/dialogue_ui.py  [other=31]
+    31  editor/profiles_ui.py  [other=31]
+    30  editor/templates.py  [other=30]
+    30  share_sources.py  [other=30]
+    27  editor/hotspots_ui.py  [other=27]
+    27  engine/music.py  [raise=2 other=25]
+    25  editor/app.py  [other=25]
+    24  editor/play_settings.py  [other=24]
+    23  engine/menu.py  [log=2 other=21]
+    22  editor/command_tree.py  [other=22]
+    22  editor/map_music_ui.py  [other=22]
+    20  editor/settings.py  [other=20]
+    19  editor/toolbar_tabs.py  [other=19]
+    19  tools/check_py38.py  [other=19]
+    19  tools/project_translate.py  [other=19]
+    18  editor/wall_tools.py  [other=18]
+    17  editor/ambient.py  [log=1 other=16]
+    17  editor/game_window.py  [other=17]
+    17  editor/passage_ui.py  [other=17]
+    17  editor/project_picker.py  [other=17]
+    17  tools/i18n_tool.py  [other=17]
+    16  project/menu_config.py  [other=16]
+    14  engine/gpu_window.py  [ui=4 log=2 raise=1 other=7]
+    14  tools/i18n_helper.py  [ui=6 other=8]
+    12  editor/graphics_ui.py  [other=12]
+    12  engine/bindings.py  [other=12]
+    11  apply_update.py  [fstring=6 compare=1 other=4]
+    11  editor/theme_colors.py  [other=11]
+    10  editor/event_tools.py  [other=10]
+    10  editor/export_ui.py  [other=10]
+    10  editor/item_usage.py  [other=10]
+    10  engine/game_export.py  [other=10]
+    10  engine/language.py  [other=10]
+     9  engine/audio.py  [other=9]
+     8  editor/free_edges.py  [other=8]
+     8  editor/point_picker.py  [other=8]
+     8  editor/profile_tools.py  [other=8]
+     6  editor/map_tools.py  [other=6]
+     6  engine/player_app.py  [log=4 other=2]
+     6  support/crashlog.py  [log=5 other=1]
+     5  engine/exe_icon.py  [log=1 raise=4]
+     5  start_launcher.py  [ui=5]
+     5  support/i18n.py  [other=5]
+     5  tools/make_ambient.py  [other=5]
+     4  check_i18n_missing.py  [ui=1 other=3]
+     4  copy_old_assets.py  [ui=2 other=2]
+     4  engine/world.py  [raise=3 other=1]
+     4  support/keys.py  [dict_key=4]
+     4  tools/make_win7.py  [other=4]
+     3  editor/frame_loop.py  [other=3]
+     3  editor/layer_drag.py  [other=3]
+     3  editor/object_tools.py  [other=3]
+     3  grab.py  [fstring=1 other=2]
+     3  project/migrate.py  [other=3]
+     2  editor/event_list.py  [other=2]
+     2  editor/theme.py  [other=2]
+     2  engine/layers.py  [other=2]
+     2  engine/video_player.py  [ui=1 other=1]
+     2  player_main.py  [ui=1 log=1]
+     2  project/schema.py  [raise=1 other=1]
+     1  editor/log_ui.py  [other=1]
+
+Опасные места (русский текст как идентификатор): 120
+  apply_update.py:83 [compare] заменён
+  changes_report.py:21 [dict_key] Изменён
+  changes_report.py:22 [dict_key] Добавлен
+  changes_report.py:23 [dict_key] Удалён
+  changes_report.py:24 [dict_key] Переименован
+  changes_report.py:25 [dict_key] Скопирован
+  changes_report.py:26 [dict_key] Новый файл
+  changes_report.py:151 [compare] Текущие изменения
+  changes_report.py:152 [subscript] Текущие изменения
+  changes_report.py:214 [compare] Журнал
+  changes_report.py:215 [subscript] Журнал
+  engine/menu_words.py:5 [dict_key] Новая игра
+  engine/menu_words.py:5 [dict_key] Продолжить
+  engine/menu_words.py:5 [dict_key] Загрузить
+  engine/menu_words.py:5 [dict_key] Сохранить
+  engine/menu_words.py:6 [dict_key] Настройки
+  engine/menu_words.py:6 [dict_key] В главное меню
+  engine/menu_words.py:6 [dict_key] Выход
+  engine/menu_words.py:6 [dict_key] Пауза
+  engine/menu_words.py:7 [dict_key] Предметы
+  engine/menu_words.py:7 [dict_key] Удалить
+  engine/menu_words.py:7 [dict_key] Загрузка
+  engine/menu_words.py:7 [dict_key] Сохранение
+  engine/menu_words.py:8 [dict_key] Звук…
+  engine/menu_words.py:8 [dict_key] Экран…
+  engine/menu_words.py:8 [dict_key] Управление…
+  engine/menu_words.py:8 [dict_key] Язык
+  engine/menu_words.py:9 [dict_key] Звук
+  engine/menu_words.py:9 [dict_key] Экран
+  engine/menu_words.py:9 [dict_key] Управление
+  engine/menu_words.py:9 [dict_key] Назад
+  engine/menu_words.py:10 [dict_key] Разрешение
+  engine/menu_words.py:10 [dict_key] Полный экран
+  engine/menu_words.py:10 [dict_key] Счётчик кадров
+  engine/menu_words.py:11 [dict_key] Лимит кадров
+  engine/menu_words.py:11 [dict_key] Вкл
+  engine/menu_words.py:11 [dict_key] Выкл
+  engine/menu_words.py:11 [dict_key] Авто
+  engine/menu_words.py:12 [dict_key] Общая громкость
+  engine/menu_words.py:12 [dict_key] Музыка
+  engine/menu_words.py:12 [dict_key] Звуки событий
+  engine/menu_words.py:13 [dict_key] Интерфейс (меню)
+  engine/menu_words.py:13 [dict_key] Видео (отдельно)
+  engine/menu_words.py:14 [dict_key] Вверх
+  engine/menu_words.py:14 [dict_key] Вниз
+  engine/menu_words.py:14 [dict_key] Влево
+  engine/menu_words.py:14 [dict_key] Вправо
+  engine/menu_words.py:14 [dict_key] Действие
+  engine/menu_words.py:15 [dict_key] Меню / назад
+  engine/menu_words.py:15 [dict_key] Инвентарь
+  engine/menu_words.py:16 [dict_key] Сбросить по умолчанию
+  engine/menu_words.py:19 [dict_key] Новая игра
+  engine/menu_words.py:19 [dict_key] Продолжить
+  engine/menu_words.py:19 [dict_key] Загрузить
+  engine/menu_words.py:19 [dict_key] Сохранить
+  engine/menu_words.py:20 [dict_key] Настройки
+  engine/menu_words.py:20 [dict_key] В главное меню
+  engine/menu_words.py:20 [dict_key] Выход
+  engine/menu_words.py:20 [dict_key] Пауза
+  engine/menu_words.py:21 [dict_key] Предметы
+  engine/menu_words.py:21 [dict_key] Удалить
+  engine/menu_words.py:21 [dict_key] Загрузка
+  engine/menu_words.py:21 [dict_key] Сохранение
+  engine/menu_words.py:22 [dict_key] Звук…
+  engine/menu_words.py:22 [dict_key] Экран…
+  engine/menu_words.py:22 [dict_key] Управление…
+  engine/menu_words.py:22 [dict_key] Язык
+  engine/menu_words.py:23 [dict_key] Звук
+  engine/menu_words.py:23 [dict_key] Экран
+  engine/menu_words.py:23 [dict_key] Управление
+  engine/menu_words.py:23 [dict_key] Назад
+  engine/menu_words.py:24 [dict_key] Разрешение
+  engine/menu_words.py:24 [dict_key] Полный экран
+  engine/menu_words.py:24 [dict_key] Счётчик кадров
+  engine/menu_words.py:25 [dict_key] Лимит кадров
+  engine/menu_words.py:25 [dict_key] Вкл
+  engine/menu_words.py:25 [dict_key] Выкл
+  engine/menu_words.py:25 [dict_key] Авто
+  engine/menu_words.py:26 [dict_key] Общая громкость
+  engine/menu_words.py:26 [dict_key] Музыка
+  engine/menu_words.py:26 [dict_key] Звуки событий
+  engine/menu_words.py:27 [dict_key] Интерфейс (меню)
+  engine/menu_words.py:27 [dict_key] Видео (отдельно)
+  engine/menu_words.py:28 [dict_key] Вверх
+  engine/menu_words.py:28 [dict_key] Вниз
+  engine/menu_words.py:28 [dict_key] Влево
+  engine/menu_words.py:28 [dict_key] Вправо
+  engine/menu_words.py:28 [dict_key] Действие
+  engine/menu_words.py:29 [dict_key] Меню / назад
+  engine/menu_words.py:29 [dict_key] Инвентарь
+  engine/menu_words.py:30 [dict_key] Сбросить по умолчанию
+  engine/menu_words.py:47 [dict_key] Пусто
+  engine/menu_words.py:47 [dict_key] Нет превью
+  engine/menu_words.py:47 [dict_key] Слот пуст
+  engine/menu_words.py:48 [dict_key] Использовать
+  engine/menu_words.py:48 [dict_key] В инвентаре пока ничего нет.
+  engine/menu_words.py:49 [dict_key] Этот предмет нельзя использовать
+  engine/menu_words.py:50 [dict_key] Эта клавиша занята системой
+  engine/menu_words.py:53 [dict_key] Пусто
+  engine/menu_words.py:53 [dict_key] Нет превью
+  engine/menu_words.py:53 [dict_key] Слот пуст
+  engine/menu_words.py:54 [dict_key] Использовать
+  engine/menu_words.py:54 [dict_key] В инвентаре пока ничего нет.
+  engine/menu_words.py:55 [dict_key] Этот предмет нельзя использовать
+  engine/menu_words.py:56 [dict_key] Эта клавиша занята системой
+  engine/menu_words.py:85 [dict_key] Можно использовать
+  engine/menu_words.py:85 [dict_key] Использовать нельзя
+  engine/menu_words.py:86 [dict_key] Можно использовать
+  engine/menu_words.py:86 [dict_key] Использовать нельзя
+  support/keys.py:8 [dict_key] ц
+  support/keys.py:8 [dict_key] ф
+  support/keys.py:8 [dict_key] ы
+  support/keys.py:8 [dict_key] в
+  tools/make_guide.py:376 [dict_key] Холл
+  tools/make_guide.py:474 [compare] Выход
+  tools/make_guide.py:480 [compare] Холл
+  tools/make_guide.py:506 [dict_key] Переключатели
+  tools/make_guide.py:506 [dict_key] Движение
+  tools/make_guide.py:506 [dict_key] Области
+  tools/make_guide.py:508 [compare] Холл

@@ -2,6 +2,7 @@ import tkinter as tk
 from tkinter import ttk
 from PIL import ImageDraw, ImageTk
 from editor.modal import wait
+from support.i18n import _
 
 MIN_CELL = 24
 MAX_ZOOM = 8.0
@@ -30,10 +31,10 @@ def pick(a, p, map_id, current=None):
     pending = [None]
     drag = [None]
     w = tk.Toplevel(a.window)
-    w.title('Выберите точку: ' + map_id)
+    w.title(_('Выберите точку: {0}').format(map_id))
     w.geometry(str(box_w + 36) + 'x' + str(box_h + 120))
     w.minsize(480, 360)
-    hint = 'Клик — выбрать клетку. Колесо — прокрутка, Shift+колесо — вбок, Ctrl+колесо — масштаб, правая кнопка — перетаскивать карту.'
+    hint = _('Клик — выбрать клетку. Колесо — прокрутка, Shift+колесо — вбок, Ctrl+колесо — масштаб, правая кнопка — перетаскивать карту.')
     info = tk.StringVar(value=hint)
     ttk.Label(w, textvariable=info, padding=6).pack(side='top', anchor='w')
     bar = ttk.Frame(w, padding=8)
@@ -100,7 +101,7 @@ def pick(a, p, map_id, current=None):
         vbar.set(iy / bh, (iy + vh) / bh)
         render()
 
-    def later(*_):
+    def later(*_ignored):
         if pending[0] is not None:
             w.after_cancel(pending[0])
         pending[0] = w.after(30, redraw)
@@ -197,7 +198,7 @@ def pick(a, p, map_id, current=None):
     def move(event):
         c = cell_at(event)
         if c is not None:
-            info.set('Клетка X=' + str(c[0]) + ', Y=' + str(c[1]) + (' | выбрано: ' + str(chosen[0][0]) + ', ' + str(chosen[0][1]) if chosen[0] else ''))
+            info.set(_('Клетка X={0}, Y={1}{2}').format(str(c[0]), str(c[1]), _(' | выбрано: {0}, {1}').format(str(chosen[0][0]), str(chosen[0][1])) if chosen[0] else ''))
 
     def click(event):
         c = cell_at(event)
@@ -206,9 +207,9 @@ def pick(a, p, map_id, current=None):
             render()
             move(event)
 
-    def ok(*_):
+    def ok(*_ignored):
         if chosen[0] is None:
-            info.set('Сначала нажмите на клетку на карте')
+            info.set(_('Сначала нажмите на клетку на карте'))
             return
         result[0] = chosen[0]
         w.destroy()
@@ -223,8 +224,8 @@ def pick(a, p, map_id, current=None):
     canvas.bind('<ButtonPress-3>', press_drag)
     canvas.bind('<B3-Motion>', move_drag)
     canvas.bind('<ButtonRelease-3>', release_drag)
-    ttk.Button(bar, text='ОК', command=ok).pack(side='left')
-    ttk.Button(bar, text='Показать всю карту', command=show_all).pack(side='left', padx=12)
-    ttk.Button(bar, text='Отмена', command=w.destroy).pack(side='right')
+    ttk.Button(bar, text=_('ОК'), command=ok).pack(side='left')
+    ttk.Button(bar, text=_('Показать всю карту'), command=show_all).pack(side='left', padx=12)
+    ttk.Button(bar, text=_('Отмена'), command=w.destroy).pack(side='right')
     wait(a, w)
     return result[0]

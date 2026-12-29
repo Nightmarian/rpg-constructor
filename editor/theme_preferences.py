@@ -62,3 +62,24 @@ def load_music_from(values):
     result['track'] = str(values.get('track', ''))[:200]
     result['repeat'] = bool(values.get('repeat', False))
     return result
+
+
+LANGUAGE_CHOICES = ('auto', 'ru', 'uk', 'en')
+
+
+def load_language(path):
+    value = _read(path).get('language', 'auto')
+    return value if value in _choices() else 'auto'
+
+
+def save_language(path, value):
+    if value not in _choices():
+        raise ValueError('Unknown language')
+    data = _read(path)
+    data['language'] = value
+    _write(path, data)
+
+
+def _choices():
+    from support.i18n import known_languages
+    return ('auto',) + tuple(known_languages())

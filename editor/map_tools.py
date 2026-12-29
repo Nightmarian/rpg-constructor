@@ -1,4 +1,5 @@
 import copy
+from support.i18n import _
 
 
 def command_lists(commands):
@@ -41,13 +42,13 @@ def links_to(project, key):
 def rename_map(project, old, new):
     new = new.strip()
     if not new:
-        raise ValueError('Имя локации не может быть пустым')
+        raise ValueError(_('Имя локации не может быть пустым'))
     if old not in project['maps']:
-        raise ValueError('Такой локации нет')
+        raise ValueError(_('Такой локации нет'))
     if new == old:
         return 0
     if new in project['maps']:
-        raise ValueError('Локация с таким именем уже есть')
+        raise ValueError(_('Локация с таким именем уже есть'))
     project['maps'] = {(new if k == old else k): v for k, v in project['maps'].items()}
     if project['start_map'] == old:
         project['start_map'] = new
@@ -63,12 +64,12 @@ def rename_map(project, old, new):
 def delete_map(project, key, drop_links=False):
     maps = project['maps']
     if key not in maps:
-        raise ValueError('Такой локации нет')
+        raise ValueError(_('Такой локации нет'))
     if len(maps) <= 1:
-        raise ValueError('Нужна хотя бы одна локация')
-    total, _ = links_to(project, key)
+        raise ValueError(_('Нужна хотя бы одна локация'))
+    total, _ignored = links_to(project, key)
     if total and (not drop_links):
-        raise ValueError('На локацию ссылаются команды перехода')
+        raise ValueError(_('На локацию ссылаются команды перехода'))
     del maps[key]
     if project['start_map'] == key:
         project['start_map'] = next(iter(maps))

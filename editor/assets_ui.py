@@ -4,21 +4,22 @@ from tkinter import ttk, filedialog, messagebox
 from PIL import Image, ImageTk
 from editor.modal import wait
 from engine.resources import Resources
+from support.i18n import _
 
-MODE_STATIC = 'Статичный персонаж'
-MODE_CHARACTER = 'Персонаж: 4 строки ↓ ← → ↑'
-MODE_CHARACTER6 = 'Персонаж 3/4: 6 или 8 строк ↓ ← → ↑ ↘ ↗ (↙ ↖)'
-MODE_OBJECT = 'Объект: кадры в одной строке'
-MODE_ANIM = 'Анимация без движения (костёр, вода, свеча)'
+MODE_STATIC = _('Статичный персонаж')
+MODE_CHARACTER = _('Персонаж: 4 строки ↓ ← → ↑')
+MODE_CHARACTER6 = _('Персонаж 3/4: 6 или 8 строк ↓ ← → ↑ ↘ ↗ (↙ ↖)')
+MODE_OBJECT = _('Объект: кадры в одной строке')
+MODE_ANIM = _('Анимация без движения (костёр, вода, свеча)')
 
 HINTS = {
-    MODE_STATIC: 'Одна картинка. Подойдёт для обычного персонажа без анимации ходьбы.',
-    MODE_CHARACTER: 'Лист персонажа: 4 строки (вниз, влево, вправо, вверх), в каждой строке свои кадры.',
-    MODE_CHARACTER6: 'Лист героя: 6 строк (вниз, влево, вправо, вверх, вниз-вправо, вверх-вправо), диагонали влево получатся зеркальным отражением. Или 8 строк: 7-я — вниз-влево, 8-я — вверх-влево, нарисованные отдельно (для несимметричных персонажей).',
-    MODE_OBJECT: 'Один PNG, состояния слева направо.\nНапример два кадра 96×112: лист 192×112, количество 2.',
-    MODE_ANIM: 'Для костра, воды, свечи.\nКартинка: все кадры в один ряд. Впишите только число кадров,\nразмер кадра программа посчитает сама.',
+    MODE_STATIC: _('Одна картинка. Подойдёт для обычного персонажа без анимации ходьбы.'),
+    MODE_CHARACTER: _('Лист персонажа: 4 строки (вниз, влево, вправо, вверх), в каждой строке свои кадры.'),
+    MODE_CHARACTER6: _('Лист героя: 6 строк (вниз, влево, вправо, вверх, вниз-вправо, вверх-вправо), диагонали влево получатся зеркальным отражением. Или 8 строк: 7-я — вниз-влево, 8-я — вверх-влево, нарисованные отдельно (для несимметричных персонажей).'),
+    MODE_OBJECT: _('Один PNG, состояния слева направо.\nНапример два кадра 96×112: лист 192×112, количество 2.'),
+    MODE_ANIM: _('Для костра, воды, свечи.\nКартинка: все кадры в один ряд. Впишите только число кадров,\nразмер кадра программа посчитает сама.'),
 }
-ROW_NAMES = [('↓', 'вниз'), ('←', 'влево'), ('→', 'вправо'), ('↑', 'вверх'), ('↘', 'вниз-вправо'), ('↗', 'вверх-вправо'), ('↙', 'вниз-влево'), ('↖', 'вверх-влево')]
+ROW_NAMES = [('↓', _('вниз')), ('←', _('влево')), ('→', _('вправо')), ('↑', _('вверх')), ('↘', _('вниз-вправо')), ('↗', _('вверх-вправо')), ('↙', _('вниз-влево')), ('↖', _('вверх-влево'))]
 
 
 def number(var, default=1):
@@ -29,19 +30,19 @@ def number(var, default=1):
 
 
 def import_image(a, p):
-    source = filedialog.askopenfilename(parent=a.window, title='Один рисунок или лист PNG', filetypes=[('Изображения', '*.png *.webp *.jpg *.jpeg *.bmp')])
+    source = filedialog.askopenfilename(parent=a.window, title=_('Один рисунок или лист PNG'), filetypes=[(_('Изображения'), '*.png *.webp *.jpg *.jpeg *.bmp')])
     if not source:
         return
     image = Image.open(source).convert('RGBA')
     w = tk.Toplevel(a.window)
-    w.title('Добавить графику')
+    w.title(_('Добавить графику'))
     pad = dict(padx=10, pady=4)
     mode = tk.StringVar(value=MODE_ANIM)
-    name = tk.StringVar(value='Моя графика')
+    name = tk.StringVar(value=_('Моя графика'))
     frames = tk.IntVar(value=4)
     fps = tk.StringVar(value='8')
     row_total = tk.IntVar(value=6)
-    counts = [tk.IntVar(value=1) for _ in ROW_NAMES]
+    counts = [tk.IntVar(value=1) for _ignored in ROW_NAMES]
     every = tk.IntVar(value=8)
     auto = tk.BooleanVar(value=True)
     fw_var = tk.StringVar(value=str(image.width))
@@ -50,26 +51,26 @@ def import_image(a, p):
     ay = tk.StringVar(value='')
     info = tk.StringVar(value='')
 
-    ttk.Label(w, text='Что вы добавляете?').grid(row=0, column=0, sticky='w', **pad)
+    ttk.Label(w, text=_('Что вы добавляете?')).grid(row=0, column=0, sticky='w', **pad)
     ttk.Combobox(w, textvariable=mode, values=[MODE_ANIM, MODE_STATIC, MODE_CHARACTER, MODE_CHARACTER6, MODE_OBJECT], state='readonly', width=46).grid(row=1, column=0, **pad)
-    ttk.Label(w, text=f'Размер вашей картинки: {image.width} × {image.height} px').grid(row=2, column=0, sticky='w', **pad)
+    ttk.Label(w, text=_('Размер вашей картинки: {0} × {1} px').format(image.width, image.height)).grid(row=2, column=0, sticky='w', **pad)
 
     sec_name = ttk.Frame(w)
-    ttk.Label(sec_name, text='Название', width=22).pack(side='left')
+    ttk.Label(sec_name, text=_('Название'), width=22).pack(side='left')
     ttk.Entry(sec_name, textvariable=name, width=28).pack(side='left')
 
     sec_frames = ttk.Frame(w)
-    ttk.Label(sec_frames, text='Сколько кадров в ряду', width=22).pack(side='left')
+    ttk.Label(sec_frames, text=_('Сколько кадров в ряду'), width=22).pack(side='left')
     ttk.Spinbox(sec_frames, from_=1, to=512, textvariable=frames, width=6).pack(side='left')
-    ttk.Label(sec_frames, text='   Скорость, кадр/с').pack(side='left')
+    ttk.Label(sec_frames, text=_('   Скорость, кадр/с')).pack(side='left')
     ttk.Entry(sec_frames, textvariable=fps, width=6).pack(side='left', padx=4)
 
     sec_rows = ttk.Frame(w)
-    ttk.Label(sec_rows, text='Строк в листе', width=22).pack(side='left')
-    ttk.Radiobutton(sec_rows, text='6 (диагонали влево — зеркалом)', variable=row_total, value=6).pack(side='left', padx=4)
+    ttk.Label(sec_rows, text=_('Строк в листе'), width=22).pack(side='left')
+    ttk.Radiobutton(sec_rows, text=_('6 (диагонали влево — зеркалом)'), variable=row_total, value=6).pack(side='left', padx=4)
     ttk.Radiobutton(sec_rows, text='8', variable=row_total, value=8).pack(side='left', padx=4)
 
-    sec_counts = ttk.LabelFrame(w, text='Кадров в каждой строке')
+    sec_counts = ttk.LabelFrame(w, text=_('Кадров в каждой строке'))
     chips = []
     chip_labels = []
     for index, (arrow, word) in enumerate(ROW_NAMES):
@@ -82,29 +83,29 @@ def import_image(a, p):
         chips.append(chip)
     quick = ttk.Frame(sec_counts)
     quick.grid(row=2, column=0, columnspan=4, pady=(4, 2))
-    ttk.Label(quick, text='Во всех строках одинаково:').pack(side='left')
+    ttk.Label(quick, text=_('Во всех строках одинаково:')).pack(side='left')
     ttk.Spinbox(quick, from_=1, to=512, textvariable=every, width=5, justify='center').pack(side='left', padx=6)
 
     def fill_all():
         for var in counts:
             var.set(number(every))
-    ttk.Button(quick, text='Применить', command=fill_all).pack(side='left')
+    ttk.Button(quick, text=_('Применить'), command=fill_all).pack(side='left')
 
     sec_size = ttk.Frame(w)
-    ttk.Checkbutton(sec_size, text='Размер кадра считать автоматически (ширина и высота листа ÷ число кадров)', variable=auto).grid(row=0, column=0, columnspan=4, sticky='w')
-    ttk.Label(sec_size, text='Ширина кадра').grid(row=1, column=0, sticky='w', pady=4)
+    ttk.Checkbutton(sec_size, text=_('Размер кадра считать автоматически (ширина и высота листа ÷ число кадров)'), variable=auto).grid(row=0, column=0, columnspan=4, sticky='w')
+    ttk.Label(sec_size, text=_('Ширина кадра')).grid(row=1, column=0, sticky='w', pady=4)
     fw_entry = ttk.Entry(sec_size, textvariable=fw_var, width=8)
     fw_entry.grid(row=1, column=1, padx=6)
-    ttk.Label(sec_size, text='Высота кадра').grid(row=1, column=2, sticky='w', padx=(12, 0))
+    ttk.Label(sec_size, text=_('Высота кадра')).grid(row=1, column=2, sticky='w', padx=(12, 0))
     fh_entry = ttk.Entry(sec_size, textvariable=fh_var, width=8)
     fh_entry.grid(row=1, column=3, padx=6)
 
     sec_info = ttk.Label(w, textvariable=info, wraplength=480, justify='left')
 
     sec_anchor = ttk.Frame(w)
-    ttk.Label(sec_anchor, text='Опора X (пусто = центр)', width=22).grid(row=0, column=0, sticky='w', pady=2)
+    ttk.Label(sec_anchor, text=_('Опора X (пусто = центр)'), width=22).grid(row=0, column=0, sticky='w', pady=2)
     ttk.Entry(sec_anchor, textvariable=ax, width=8).grid(row=0, column=1)
-    ttk.Label(sec_anchor, text='Опора Y (пусто = низ)', width=22).grid(row=1, column=0, sticky='w', pady=2)
+    ttk.Label(sec_anchor, text=_('Опора Y (пусто = низ)'), width=22).grid(row=1, column=0, sticky='w', pady=2)
     ttk.Entry(sec_anchor, textvariable=ay, width=8).grid(row=1, column=1)
 
     hint = ttk.Label(w, text='', justify='left', wraplength=480)
@@ -126,7 +127,7 @@ def import_image(a, p):
             return number(counts[0]), 1
         return number(frames), 1
 
-    def calc(*_):
+    def calc(*_ignored):
         kind = mode.get()
         if kind == MODE_STATIC:
             info.set('')
@@ -139,15 +140,15 @@ def import_image(a, p):
             fh_var.set(str(fh))
         problems = []
         if image.width % cols:
-            problems.append(f'ширина {image.width} px не делится на {cols} поровну (остаётся {image.width % cols} px)')
+            problems.append(_('ширина {0} px не делится на {1} поровну (остаётся {2} px)').format(image.width, cols, image.width % cols))
         if image.height % rows:
-            problems.append(f'высота {image.height} px не делится на {rows} поровну (остаётся {image.height % rows} px)')
-        text = f'Столбцов: {cols}, рядов: {rows}. Размер кадра: {fw} × {fh} px.'
+            problems.append(_('высота {0} px не делится на {1} поровну (остаётся {2} px)').format(image.height, rows, image.height % rows))
+        text = _('Столбцов: {0}, рядов: {1}. Размер кадра: {2} × {3} px.').format(cols, rows, fw, fh)
         if problems:
-            text += '\nВнимание: ' + '; '.join(problems) + '. Кадры могут сместиться — проверьте размер листа.'
+            text += _('\nВнимание: {0}. Кадры могут сместиться — проверьте размер листа.').format('; '.join(problems))
         info.set(text)
 
-    def update(*_):
+    def update(*_ignored):
         kind = mode.get()
         total = layout()
         sections = [(sec_name, 3, True), (sec_frames, 4, kind == MODE_ANIM), (sec_rows, 5, kind == MODE_CHARACTER6), (sec_counts, 6, kind in (MODE_CHARACTER, MODE_CHARACTER6, MODE_OBJECT)), (sec_size, 7, kind in (MODE_CHARACTER, MODE_CHARACTER6, MODE_OBJECT)), (sec_info, 8, kind != MODE_STATIC), (sec_anchor, 9, kind != MODE_ANIM)]
@@ -156,7 +157,7 @@ def import_image(a, p):
             if not visible:
                 section.grid_remove()
         for index, chip in enumerate(chips):
-            chip_labels[index].config(text='Кадров' if kind == MODE_OBJECT else ROW_NAMES[index][0] + ' ' + ROW_NAMES[index][1])
+            chip_labels[index].config(text=_('Кадров') if kind == MODE_OBJECT else ROW_NAMES[index][0] + ' ' + ROW_NAMES[index][1])
             if index < total and (kind != MODE_OBJECT or index == 0):
                 chip.grid()
             else:
@@ -184,7 +185,7 @@ def import_image(a, p):
             fps_value = 0.0
             title = name.get().strip()
             if not title:
-                raise ValueError('Введите название')
+                raise ValueError(_('Введите название'))
             if static:
                 fw, fh = image.size
                 result_counts = [1] * 4
@@ -194,10 +195,10 @@ def import_image(a, p):
             elif anim:
                 n = number(frames)
                 if image.width % n:
-                    raise ValueError(f'Ширина картинки {image.width} px не делится на {n} кадров поровну. Проверьте число кадров.')
+                    raise ValueError(_('Ширина картинки {0} px не делится на {1} кадров поровну. Проверьте число кадров.').format(image.width, n))
                 fps_value = float(fps.get().strip().replace(',', '.') or 0)
                 if not 0 <= fps_value <= 60:
-                    raise ValueError('Скорость: от 0 до 60 кадров в секунду')
+                    raise ValueError(_('Скорость: от 0 до 60 кадров в секунду'))
                 fw = image.width // n
                 fh = image.height
                 result_counts = [n]
@@ -209,11 +210,11 @@ def import_image(a, p):
                 result_counts = [number(counts[0])] if obj else [number(v) for v in counts[:layout()]]
                 sheet = image
                 if fw < 1 or fh < 1 or max(result_counts) * fw > image.width or len(result_counts) * fh > image.height:
-                    raise ValueError('Лист не соответствует размерам или числу кадров')
+                    raise ValueError(_('Лист не соответствует размерам или числу кадров'))
             ax_value = int(ax.get()) if ax.get().strip() and not anim else fw // 2
             ay_value = int(ay.get()) if ay.get().strip() and not anim else fh
             if not (0 <= ax_value <= fw and 0 <= ay_value <= fh):
-                raise ValueError('Опора за пределами кадра')
+                raise ValueError(_('Опора за пределами кадра'))
             key = 'custom_' + uuid.uuid4().hex[:12]
             folder = a.root / 'assets' / 'imported'
             folder.mkdir(exist_ok=True)
@@ -227,17 +228,17 @@ def import_image(a, p):
             w.destroy()
         except Exception as exc:
             a.log.exception('Import graphic')
-            messagebox.showerror('Импорт', str(exc), parent=w)
+            messagebox.showerror(_('Импорт'), str(exc), parent=w)
     buttons = ttk.Frame(w)
     buttons.grid(row=11, column=0, pady=10)
-    ttk.Button(buttons, text='Добавить', command=save).pack(side='left', padx=10)
-    ttk.Button(buttons, text='Отмена', command=w.destroy).pack(side='left', padx=10)
+    ttk.Button(buttons, text=_('Добавить'), command=save).pack(side='left', padx=10)
+    ttk.Button(buttons, text=_('Отмена'), command=w.destroy).pack(side='left', padx=10)
     wait(a, w)
 
 def choose(a, p, current='none', direction=0, frame=0, characters_only=False):
     from editor.preview_scale import fit_scale, next_zoom, view_box, area_covers, flatten
     w = tk.Toplevel(a.window)
-    w.title('Изображение и кадр')
+    w.title(_('Изображение и кадр'))
     w.geometry('%dx%d' % (min(1100, max(640, w.winfo_screenwidth() - 80)), min(760, max(480, w.winfo_screenheight() - 120))))
     result = [None]
     photos = []
@@ -249,17 +250,17 @@ def choose(a, p, current='none', direction=0, frame=0, characters_only=False):
     box.pack(fill='both', expand=True)
     right = ttk.Frame(w, padding=8)
     right.pack(side='left', fill='both', expand=True)
-    caption = ttk.Label(right, text='Выберите графику, затем щёлкните кадр')
+    caption = ttk.Label(right, text=_('Выберите графику, затем щёлкните кадр'))
     caption.pack()
     tools = ttk.Frame(right)
     tools.pack(fill='x', pady=(4, 2))
     ttk.Button(tools, text='−', width=3, command=lambda: zoom_by(-1)).pack(side='left')
     ttk.Button(tools, text='+', width=3, command=lambda: zoom_by(1)).pack(side='left', padx=2)
-    ttk.Button(tools, text='Вписать', command=lambda: set_zoom(None)).pack(side='left', padx=2)
+    ttk.Button(tools, text=_('Вписать'), command=lambda: set_zoom(None)).pack(side='left', padx=2)
     ttk.Button(tools, text='100%', command=lambda: set_zoom(1.0)).pack(side='left', padx=2)
     zoom_label = ttk.Label(tools, text='', width=12)
     zoom_label.pack(side='left', padx=8)
-    ttk.Label(tools, text='Ctrl + колесо — масштаб').pack(side='right')
+    ttk.Label(tools, text=_('Ctrl + колесо — масштаб')).pack(side='right')
     holder = ttk.Frame(right)
     holder.pack(fill='both', expand=True)
     canvas = tk.Canvas(holder, bg='#30343c', width=500, height=450, highlightthickness=0)
@@ -335,11 +336,11 @@ def choose(a, p, current='none', direction=0, frame=0, characters_only=False):
         canvas.tag_lower('sheet')
         shown['area'] = (box[0] * scale, box[1] * scale, box[2] * scale, box[3] * scale)
 
-    def later(*_):
+    def later(*_ignored):
         if shown['job'] is None:
             shown['job'] = w.after_idle(draw_view)
 
-    def display(*_):
+    def display(*_ignored):
         if not box.curselection():
             return
         key = keys[box.curselection()[0]]
@@ -354,7 +355,7 @@ def choose(a, p, current='none', direction=0, frame=0, characters_only=False):
         spec = p['profiles'][key]
         if key not in cache:
             canvas.delete('all')
-            canvas.create_text(20, 20, anchor='nw', text='Загрузка…', fill='#ffffff')
+            canvas.create_text(20, 20, anchor='nw', text=_('Загрузка…'), fill='#ffffff')
             canvas.update_idletasks()
             shown.update(key=None, scale=None)
         sheet = sheet_of(key, spec)
@@ -367,7 +368,7 @@ def choose(a, p, current='none', direction=0, frame=0, characters_only=False):
         else:
             scale = zoom['value']
         scale = round(max(0.05, scale), 3)
-        zoom_label.config(text=('Авто ' if zoom['value'] is None else '') + str(round(scale * 100)) + '%')
+        zoom_label.config(text=(_('Авто ') if zoom['value'] is None else '') + str(round(scale * 100)) + '%')
         if shown['key'] != key or shown['scale'] != scale:
             same = shown['key'] == key
             fx, fy = canvas.xview()[0], canvas.yview()[0]
@@ -391,8 +392,8 @@ def choose(a, p, current='none', direction=0, frame=0, characters_only=False):
                 rects.append((bounds, row, col))
                 chosen = row == selection[1] and col == selection[2]
                 canvas.create_rectangle(*bounds, outline='#ffd35e' if chosen else '#7f96ae', width=3 if chosen else 1, tags='frame')
-        note = ' (серые строки — диагонали героя, их выбирать не нужно)' if diagonal else ''
-        caption.config(text=spec['name'] + ' — щёлкните нужный кадр' + note)
+        note = _(' (серые строки — диагонали героя, их выбирать не нужно)') if diagonal else ''
+        caption.config(text=_('{0} — щёлкните нужный кадр{1}').format(spec['name'], note))
         draw_view()
 
     def resized(event):
@@ -405,7 +406,7 @@ def choose(a, p, current='none', direction=0, frame=0, characters_only=False):
         box.delete(0, 'end')
         if not characters_only:
             keys.append('none')
-            box.insert('end', 'Без изображения')
+            box.insert('end', _('Без изображения'))
         for key, spec in p['profiles'].items():
             if not characters_only or spec['kind'] == 'character':
                 keys.append(key)
@@ -436,9 +437,9 @@ def choose(a, p, current='none', direction=0, frame=0, characters_only=False):
             selection[2] = min(selection[2], spec['counts'][selection[1]] - 1)
         result[0] = tuple(selection)
         w.destroy()
-    ttk.Button(top, text='Добавить свою графику…', command=add).pack(side='left')
-    ttk.Button(top, text='Выбрать', command=save).pack(side='right')
-    ttk.Button(top, text='Отмена', command=w.destroy).pack(side='right', padx=8)
+    ttk.Button(top, text=_('Добавить свою графику…'), command=add).pack(side='left')
+    ttk.Button(top, text=_('Выбрать'), command=save).pack(side='right')
+    ttk.Button(top, text=_('Отмена'), command=w.destroy).pack(side='right', padx=8)
     box.bind('<<ListboxSelect>>', display)
     canvas.bind('<Button-1>', click)
     canvas.bind('<Configure>', resized)

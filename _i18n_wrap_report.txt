@@ -1,0 +1,119 @@
+Режим: ПРИМЕНЕНО, бэкап _backup_wrap_20261229_142530
+Обёрнуто: 1511 (chain=104, const=1391, fstring=16), переименовано имён _: 65
+
+Файлы:
+  41  editor/actions.py  [chain=8 const=33]
+  15  editor/ambient.py  [const=15 переименовано_=2]
+  24  editor/app.py  [chain=6 const=18 переименовано_=1]
+  62  editor/assets_ui.py  [chain=2 const=55 fstring=5 переименовано_=5]
+  22  editor/command_tree.py  [chain=1 const=21 переименовано_=3]
+ 229  editor/command_ui.py  [chain=5 const=224 переименовано_=5]
+  53  editor/command_view_model.py  [chain=26 const=26 fstring=1]
+  42  editor/conditions.py  [const=42]
+  31  editor/dialogue_ui.py  [const=31 переименовано_=4]
+  33  editor/door_ui.py  [const=33]
+   2  editor/event_list.py  [const=2 переименовано_=4]
+   9  editor/event_tools.py  [chain=1 const=8]
+  48  editor/event_ui.py  [chain=1 const=45 fstring=2]
+  10  editor/export_ui.py  [chain=2 const=7 fstring=1]
+  59  editor/faces_ui.py  [chain=2 const=57 переименовано_=1]
+   3  editor/frame_loop.py  [const=1 fstring=2]
+   8  editor/free_edges.py  [chain=1 const=7]
+  40  editor/game_export_ui.py  [chain=4 const=36]
+  17  editor/game_window.py  [chain=2 const=14 fstring=1]
+  12  editor/graphics_ui.py  [const=10 fstring=2 переименовано_=1]
+  27  editor/hotspots_ui.py  [chain=1 const=26 переименовано_=1]
+  10  editor/item_usage.py  [const=10 переименовано_=2]
+  36  editor/items_ui.py  [const=36 переименовано_=1]
+   3  editor/layer_drag.py  [chain=2 const=1]
+  57  editor/layers_ui.py  [chain=5 const=52 переименовано_=6]
+   1  editor/log_ui.py  [const=1]
+  22  editor/map_music_ui.py  [chain=3 const=19 переименовано_=1]
+   6  editor/map_tools.py  [const=6 переименовано_=1]
+ 129  editor/menu_ui.py  [chain=4 const=125 переименовано_=8]
+  70  editor/menus.py  [const=70]
+  35  editor/movement_ui.py  [const=35]
+   3  editor/object_tools.py  [chain=2 const=1 переименовано_=2]
+  74  editor/objects_ui.py  [chain=8 const=66 переименовано_=4]
+  17  editor/passage_ui.py  [const=17]
+  24  editor/play_settings.py  [const=24]
+   8  editor/point_picker.py  [chain=3 const=5 переименовано_=2]
+  73  editor/portraits_ui.py  [chain=5 const=68 переименовано_=3]
+   8  editor/profile_tools.py  [chain=3 const=5]
+  31  editor/profiles_ui.py  [chain=3 const=27 fstring=1]
+  17  editor/project_picker.py  [chain=3 const=14]
+  20  editor/settings.py  [const=20]
+  30  editor/templates.py  [chain=1 const=29 переименовано_=2]
+   2  editor/theme.py  [const=2]
+  11  editor/theme_colors.py  [const=11 переименовано_=2]
+  19  editor/toolbar_tabs.py  [const=19 переименовано_=1]
+  18  editor/wall_tools.py  [const=17 fstring=1 переименовано_=3]
+
+Замечания: 67
+editor/app.py:37 [ПРОПУЩЕНО: путь] Иконка
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Общий переключатель
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Локальный переключатель
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Переменная (число)
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Дать предмет
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Забрать предмет
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Показать текст
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Выбор (варианты ответа)
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Если / Иначе
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Блок «Одновременно»
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Перейти на локацию
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Ожидание
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Проиграть звук
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Показать картинку
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Показать видео
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Скрыть картинку
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Скрыть героя
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Показать героя
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Затемнить экран
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Осветлить экран / вспышка
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Сохранить игру
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Одновременно (И)
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Интерактивная картинка
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Показать портрет
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Убрать портрет
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Комментарий
+editor/command_ui.py:58 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Разделитель
+editor/command_ui.py:662 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Включить
+editor/command_ui.py:662 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Выключить
+editor/command_ui.py:662 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Переключить
+editor/command_ui.py:667 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Установить
+editor/command_ui.py:667 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Прибавить
+editor/command_ui.py:667 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Вычесть
+editor/command_ui.py:678 [ПРОВЕРИТЬ (русский текст как идентификатор): compare] Затемнение
+editor/command_ui.py:697 [ПРОВЕРИТЬ (русский текст как идентификатор): compare] Плавно
+editor/command_ui.py:702 [ПРОВЕРИТЬ (русский текст как идентификатор): compare] Сразу в слот
+editor/command_ui.py:716 [ПРОВЕРИТЬ (русский текст как идентификатор): compare] Да
+editor/conditions.py:15 [ПРОВЕРИТЬ (русский текст как идентификатор): compare] — нет —
+editor/conditions.py:76 [ПРОВЕРИТЬ (русский текст как идентификатор): compare] ВКЛ
+editor/conditions.py:76 [ПРОВЕРИТЬ (русский текст как идентификатор): compare] ВКЛ
+editor/door_ui.py:43 [ПРОВЕРИТЬ (русский текст как идентификатор): compare] Дверь по переключателю
+editor/door_ui.py:45 [ПРОВЕРИТЬ (русский текст как идентификатор): compare] Открыть без перехода
+editor/door_ui.py:52 [ПРОВЕРИТЬ (русский текст как идентификатор): compare] Обычный переход
+editor/door_ui.py:54 [ПРОВЕРИТЬ (русский текст как идентификатор): compare] Дверь по переключателю
+editor/event_ui.py:71 [ПРОВЕРИТЬ (русский текст как идентификатор): compare] Кнопка взаимодействия
+editor/items_ui.py:10 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Обычный
+editor/items_ui.py:10 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Ключевой (нельзя потерять)
+editor/menus.py:72 [ПРОВЕРИТЬ (русский текст как идентификатор): compare] Файл
+editor/menus.py:75 [ПРОВЕРИТЬ (русский текст как идентификатор): compare] Вид
+editor/menus.py:83 [ПРОВЕРИТЬ (русский текст как идентификатор): compare] Сцена
+editor/menus.py:94 [ПРОВЕРИТЬ (русский текст как идентификатор): compare] Ресурсы
+editor/movement_ui.py:6 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Стоять
+editor/movement_ui.py:6 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Случайное блуждание
+editor/movement_ui.py:6 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Подходить к герою
+editor/movement_ui.py:6 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] По маршруту
+editor/movement_ui.py:7 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Шаг вверх
+editor/movement_ui.py:7 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Шаг вниз
+editor/movement_ui.py:7 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Шаг влево
+editor/movement_ui.py:7 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Шаг вправо
+editor/movement_ui.py:7 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Случайный шаг
+editor/movement_ui.py:7 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Подождать
+editor/movement_ui.py:7 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Случайная пауза
+editor/movement_ui.py:7 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] Повернуться
+editor/passage_ui.py:28 [ПРОВЕРИТЬ (русский текст как идентификатор): compare] Стена в обе стороны
+editor/settings.py:68 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] 9:16  1080×1920 (вертикальное, TikTok)
+editor/settings.py:68 [ПРОВЕРИТЬ (русский текст как идентификатор): dict_key] 1:1  1080×1080 (квадрат)
+editor/theme.py:21 [ПРОВЕРИТЬ (русский текст как идентификатор): compare] Вид

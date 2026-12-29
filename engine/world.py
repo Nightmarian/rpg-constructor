@@ -29,6 +29,7 @@ class World:
     def __init__(self, root, project):
         self.root = root
         self.project = project
+        self.language = None
         self.map_id = project['start_map']
         self.player = Player(self.map['spawn'])
         self.flags = {}
@@ -110,6 +111,13 @@ class World:
         count = int((time.monotonic() - self.page_started) * speed)
         return None if count >= total else max(0, count)
 
+    def tr(self, text):
+        language = self.language or getattr(type(self), 'default_language', None)
+        if not language:
+            return text
+        from project.translations import translate
+        return translate(self.project, language, text)
+
     def fill_vars(self, text):
         def value(match):
             key = ('var:' if match.group(1).startswith('var_') else 'item:') + match.group(1)
@@ -134,10 +142,10 @@ class World:
 
     def begin_choice(self, c):
         options = c['options']
-        self.dialogue = pages(self.root, self.project, self.fill_vars(c.get('name', '')), self.fill_vars(c.get('text', '')), c.get('style'), c.get('face'))
+        self.dialogue = pages(self.root, self.project, self.fill_vars(self.tr(c.get('name', ''))), self.fill_vars(self.tr(c.get('text', ''))), c.get('style'), c.get('face'))
         self.page_started = time.monotonic()
         cancel = c.get('cancel')
-        self.choice = dict(labels=[o['label'] for o in options], branches=[copy.deepcopy(o['commands']) for o in options], cancel=copy.deepcopy(cancel) if cancel is not None else None, index=0)
+        self.choice = dict(labels=[self.tr(o['label']) for o in options], branches=[copy.deepcopy(o['commands']) for o in options], cancel=copy.deepcopy(cancel) if cancel is not None else None, index=0)
 
     def finish_choice(self, branch):
         self.choice = None
@@ -384,7 +392,7 @@ class World:
                 self.speaker = c.get('speaker')
                 if c.get('cast') is not None:
                     self.set_cast(c['cast'])
-                self.dialogue = pages(self.root, self.project, self.fill_vars(c.get('name', '')), self.fill_vars(c.get('text', '')), c.get('style'), c.get('face'))
+                self.dialogue = pages(self.root, self.project, self.fill_vars(self.tr(c.get('name', ''))), self.fill_vars(self.tr(c.get('text', ''))), c.get('style'), c.get('face'))
                 self.page_started = time.monotonic()
             elif kind == 'choice':
                 self.speaker = None

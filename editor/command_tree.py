@@ -3,9 +3,10 @@ import tkinter as tk
 from tkinter import ttk, font as tkfont, messagebox
 from editor.command_ui import edit, MAX_CHOICES
 from editor.command_view_model import build_rows, max_depth
+from support.i18n import _
 _KEEP = object()
 PARALLEL_OK = ('sound', 'show_image', 'show_video', 'hide_image', 'text', 'choice', 'hide_hero', 'show_hero', 'fade_out', 'fade_in', 'switch', 'self_switch', 'variable', 'comment', 'separator')
-BLANK_TEXT = '◆   (двойной щелчок — добавить команду)'
+BLANK_TEXT = _('◆   (двойной щелчок — добавить команду)')
 
 class CommandTree:
 
@@ -20,7 +21,7 @@ class CommandTree:
         self.frame = ttk.Frame(parent)
         bar = ttk.Frame(self.frame)
         bar.pack(side='bottom', fill='x', pady=3)
-        buttons = [('Добавить', self.add), ('Изменить', self.change), ('Копировать', self.copy), ('Вырезать', self.cut), ('Вставить', self.paste), ('Удалить', self.delete), ('Выше', lambda: self.move(-1)), ('Ниже', lambda: self.move(1))]
+        buttons = [(_('Добавить'), self.add), (_('Изменить'), self.change), (_('Копировать'), self.copy), (_('Вырезать'), self.cut), (_('Вставить'), self.paste), (_('Удалить'), self.delete), (_('Выше'), lambda: self.move(-1)), (_('Ниже'), lambda: self.move(1))]
         for column in range(4):
             bar.columnconfigure(column, weight=1, uniform='commands')
         for number, (text, fn) in enumerate(buttons):
@@ -41,7 +42,7 @@ class CommandTree:
         for tag, opts in [('even', dict(background='#f1f4f8')), ('odd', dict(background='#ffffff')), ('branch', dict(background='#dce8f5', foreground='#193755')), ('note', dict(foreground='#657450')), ('and', dict(background='#ffcf8a', foreground='#5a2d00')), ('linked', dict(background='#fff0d2', foreground='#3a2a10')), ('blank', dict(foreground='#8a94a3')), ('comment', dict(background='#ffe14d', foreground='#3d2b00', font=self.bold))]:
             self.tree.tag_configure(tag, **opts)
         self.menu = tk.Menu(self.tree, tearoff=False)
-        for title, fn in [('Вставить команду…  (Enter)', self.add), ('Изменить', self.change), (None, None), ('Вырезать  (Ctrl+X)', self.cut), ('Копировать  (Ctrl+C)', self.copy), ('Вставить  (Ctrl+V)', self.paste), (None, None), ('Удалить  (Delete)', self.delete)]:
+        for title, fn in [(_('Вставить команду…  (Enter)'), self.add), (_('Изменить'), self.change), (None, None), (_('Вырезать  (Ctrl+X)'), self.cut), (_('Копировать  (Ctrl+C)'), self.copy), (_('Вставить  (Ctrl+V)'), self.paste), (None, None), (_('Удалить  (Delete)'), self.delete)]:
             if title is None:
                 self.menu.add_separator()
             else:
@@ -178,14 +179,14 @@ class CommandTree:
         if not any((c['type'] == 'parallel' and c['commands'] is items for c in self.all_commands())):
             return None
         if any((c['type'] not in PARALLEL_OK for c in new)):
-            return 'В блок «Одновременно» нельзя класть «Если», «Ожидание», «Переход», другой блок и «И». Можно: текст или выбор, звук, картинку, видео, героя, затемнение, переключатели, переменные.'
+            return _('В блок «Одновременно» нельзя класть «Если», «Ожидание», «Переход», другой блок и «И». Можно: текст или выбор, звук, картинку, видео, героя, затемнение, переключатели, переменные.')
         kinds = [x['type'] for k, x in enumerate(items) if k != skip] + [c['type'] for c in new]
         if sum((1 for k in kinds if k in ('text', 'choice'))) > 1:
-            return 'В блоке «Одновременно» может быть только один текст или выбор.'
+            return _('В блоке «Одновременно» может быть только один текст или выбор.')
         return None
 
     def refuse(self, message):
-        messagebox.showinfo('Блок «Одновременно»', message, parent=self.frame.winfo_toplevel())
+        messagebox.showinfo(_('Блок «Одновременно»'), message, parent=self.frame.winfo_toplevel())
 
     def click(self, event):
         row = self.tree.identify_row(event.y)
@@ -236,7 +237,7 @@ class CommandTree:
         selected = self.selected()
         if not selected or selected[2]:
             return
-        items, i, _ = selected
+        items, i, _ignored = selected
         if i >= len(items):
             self.add()
             return
@@ -278,11 +279,11 @@ class CommandTree:
             selected = self.selected()
             found = self.find_option(selected[0]) if selected and selected[2] else None
             if found is None:
-                messagebox.showinfo('Вставка', 'Вариант ответа вставляется после выбранной строки «ВАРИАНТ …».', parent=self.frame.winfo_toplevel())
+                messagebox.showinfo(_('Вставка'), _('Вариант ответа вставляется после выбранной строки «ВАРИАНТ …».'), parent=self.frame.winfo_toplevel())
                 return
             c, k = found
             if len(c['options']) >= MAX_CHOICES:
-                messagebox.showinfo('Вставка', 'В выборе может быть не больше ' + str(MAX_CHOICES) + ' вариантов.', parent=self.frame.winfo_toplevel())
+                messagebox.showinfo(_('Вставка'), _('В выборе может быть не больше {0} вариантов.').format(str(MAX_CHOICES)), parent=self.frame.winfo_toplevel())
                 return
             c['options'].insert(k + 1, copy.deepcopy(clip['option']))
             self.refresh(focus=c)
@@ -301,14 +302,14 @@ class CommandTree:
     def delete(self):
         selected = self.selected()
         if selected and (not selected[2]) and selected[1] < len(selected[0]):
-            items, i, _ = selected
+            items, i, _ignored = selected
             items.pop(i)
             self.settle(items, i)
 
     def move(self, delta):
         selected = self.selected()
         if selected and (not selected[2]):
-            items, i, _ = selected
+            items, i, _ignored = selected
             if i < len(items) and 0 <= i + delta < len(items):
                 c = items[i]
                 items[i], items[i + delta] = (items[i + delta], items[i])

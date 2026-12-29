@@ -1,5 +1,6 @@
 import tkinter as tk
 from tkinter import ttk
+from support.i18n import _
 
 def open_profiles(a):
     from editor.profiles_ui import manage
@@ -34,6 +35,52 @@ def open_game_export(a):
     show(a)
 
 
+def open_translations(a):
+    from editor.translations_ui import show
+    show(a)
+
+
+def change_language(a, path):
+    from tkinter import messagebox
+    from editor.theme_preferences import save_language
+    try:
+        save_language(path, a.language_choice.get())
+    except (OSError, ValueError):
+        a.log.exception('Cannot save editor language')
+        return
+    messagebox.showinfo('Язык / Language', 'Язык сменится после перезапуска программы.\nThe language will change after the program is restarted.', parent=a.window)
+
+
+def load_translation(a, path):
+    from tkinter import filedialog, simpledialog
+    from support import po_import
+    chosen = filedialog.askopenfilename(parent=a.window, title='Загрузить перевод / Load translation', filetypes=[('Translation (.mo, .po)', '*.mo *.po'), ('All files', '*.*')])
+    if not chosen:
+        return
+    try:
+        code, count, skipped = po_import.install(a.root, chosen, lambda default: simpledialog.askstring('Язык / Language', 'Код языка (например de) / Language code (e.g. de):', initialvalue=default, parent=a.window))
+    except Exception as exc:
+        a.log.exception('Cannot load translation')
+        messagebox.showerror('Язык / Language', 'Не удалось загрузить перевод / Cannot load translation:\n' + str(exc), parent=a.window)
+        return
+    messagebox.showinfo('Язык / Language', 'Загружено строк / Strings loaded: %d. Пропущено / Skipped: %d.' % (count, skipped), parent=a.window)
+    a.language_choice.set(code)
+    change_language(a, path)
+
+
+def add_language_menu(a, parent):
+    from support.i18n import language_titles
+    from editor.theme_preferences import load_language
+    path = a.root / 'editor_settings.json'
+    a.language_choice = tk.StringVar(value=load_language(path))
+    sub = tk.Menu(parent, tearoff=False)
+    for value, title in language_titles():
+        sub.add_radiobutton(label=title, value=value, variable=a.language_choice, command=lambda: change_language(a, path))
+    sub.add_separator()
+    sub.add_command(label='Загрузить перевод… / Load translation…', command=lambda: load_translation(a, path))
+    parent.add_cascade(label='Язык / Language', menu=sub)
+
+
 def build(a):
     from editor.play_settings import install
     install(a)
@@ -41,39 +88,43 @@ def build(a):
         a.reach_view = tk.BooleanVar(value=True)
     menu = tk.Menu(a.window)
     a.window.config(menu=menu)
-    groups = [('Файл', [('Новый пустой проект…', 'new_project'), ('Новый тестовый проект', 'demo'), ('Открыть…', 'open'), ('Сохранить', 'save'), ('Сохранить как…', 'save_as'), ('Добавить локацию…', 'add_map'), ('Переименовать локацию…', 'rename_map'), ('Удалить локацию…', 'delete_map'), ('Заменить фон…', 'background'), ('Выход', 'quit')]), ('Вид', [('Вписать карту', 'fit'), ('Настройки…', 'settings'), ('Окно диалога…', 'dialogue_style'), ('Журнал', 'log')]), ('Сцена', [('Просмотр / редактор', 'play'), ('Выбрать героя…', 'hero'), ('Общие переключатели…', 'switches'), ('Удалить выбранное событие', 'delete_event'), ('Сбросить исполнение', 'reset')]), ('Ресурсы', [('Добавить графику…', 'import')]), ('Запись', [('Начать исполнение', 'record'), ('Стоп', 'stop'), ('Экспорт MP4…', 'export'), ('Папка записей', 'videos')]), ('Справка', [('Инструкция', 'help'), ('Журналы', 'logs'), ('Тест ошибки', 'test')])]
+    groups = [(_('Файл'), [(_('Новый пустой проект…'), 'new_project'), (_('Новый тестовый проект'), 'demo'), (_('Открыть…'), 'open'), (_('Сохранить'), 'save'), (_('Сохранить как…'), 'save_as'), (_('Добавить локацию…'), 'add_map'), (_('Переименовать локацию…'), 'rename_map'), (_('Удалить локацию…'), 'delete_map'), (_('Заменить фон…'), 'background'), (_('Выход'), 'quit')]), (_('Вид'), [(_('Вписать карту'), 'fit'), (_('Настройки…'), 'settings'), (_('Окно диалога…'), 'dialogue_style'), (_('Журнал'), 'log')]), (_('Сцена'), [(_('Просмотр / редактор'), 'play'), (_('Выбрать героя…'), 'hero'), (_('Общие переключатели…'), 'switches'), (_('Удалить выбранное событие'), 'delete_event'), (_('Сбросить исполнение'), 'reset')]), (_('Ресурсы'), [(_('Добавить графику…'), 'import')]), (_('Запись'), [(_('Начать исполнение'), 'record'), (_('Стоп'), 'stop'), (_('Экспорт MP4…'), 'export'), (_('Папка записей'), 'videos')]), (_('Справка'), [(_('Инструкция'), 'help'), (_('Журналы'), 'logs'), (_('Тест ошибки'), 'test')])]
     for text, items in groups:
         sub = tk.Menu(menu, tearoff=False)
         menu.add_cascade(label=text, menu=sub)
         for label, action in items:
             sub.add_command(label=label, command=lambda name=action: a.action(name))
-        if text == 'Файл':
+        if text == _('Файл'):
             sub.add_separator()
-            sub.add_command(label='Экспортировать игру…', command=lambda: open_game_export(a))
-        if text == 'Вид':
-            sub.add_checkbutton(label='Сетка', variable=a.grid)
-            sub.add_checkbutton(label='Разметка (рамки событий)', variable=a.marks)
-            sub.add_checkbutton(label='Препятствия', variable=a.obstacles)
-            sub.add_checkbutton(label='Рамки досягаемости', variable=a.reach_view)
-        if text == 'Сцена':
-            sub.add_command(label='Переменные (числа)…', command=lambda: open_variables(a))
-            sub.add_command(label='Настройки игры (кадры, видеокарта)…', command=lambda: open_play_settings(a))
-            sub.add_command(label='Меню игры (главное, пауза)…', command=lambda: open_menu_editor(a))
-            sub.add_command(label='Музыка локации…', command=lambda: a.action('map_music'))
-            sub.add_checkbutton(label='Проверять препятствия', variable=a.collisions)
+            sub.add_command(label=_('Экспортировать игру…'), command=lambda: open_game_export(a))
+        if text == _('Вид'):
+            a.view_menu = sub
+            sub.add_checkbutton(label=_('Сетка'), variable=a.grid)
+            sub.add_checkbutton(label=_('Разметка (рамки событий)'), variable=a.marks)
+            sub.add_checkbutton(label=_('Препятствия'), variable=a.obstacles)
+            sub.add_checkbutton(label=_('Рамки досягаемости'), variable=a.reach_view)
             sub.add_separator()
-            sub.add_command(label='Размер события… (или тянуть за угол)', command=lambda: a.event_command('size'))
-            sub.add_command(label='Копировать событие (Ctrl+C)', command=lambda: a.event_command('copy'))
-            sub.add_command(label='Вставить событие (Ctrl+V)', command=lambda: a.event_command('paste'))
-            sub.add_command(label='Дублировать событие (Ctrl+D)', command=lambda: a.event_command('duplicate'))
-        if text == 'Ресурсы':
-            sub.add_command(label='Управление графикой и героем…', command=lambda: open_profiles(a))
-            sub.add_command(label='Аватарки и эмоции…', command=lambda: open_faces(a))
-            sub.add_command(label='Крупные спрайты…', command=lambda: open_portraits(a))
-            sub.add_command(label='Предметы…', command=lambda: open_items(a))
+            add_language_menu(a, sub)
+        if text == _('Сцена'):
+            sub.add_command(label=_('Переменные (числа)…'), command=lambda: open_variables(a))
+            sub.add_command(label=_('Настройки игры (кадры, видеокарта)…'), command=lambda: open_play_settings(a))
+            sub.add_command(label=_('Меню игры (главное, пауза)…'), command=lambda: open_menu_editor(a))
+            sub.add_command(label=_('Переводы…'), command=lambda: open_translations(a))
+            sub.add_command(label=_('Музыка локации…'), command=lambda: a.action('map_music'))
+            sub.add_checkbutton(label=_('Проверять препятствия'), variable=a.collisions)
+            sub.add_separator()
+            sub.add_command(label=_('Размер события… (или тянуть за угол)'), command=lambda: a.event_command('size'))
+            sub.add_command(label=_('Копировать событие (Ctrl+C)'), command=lambda: a.event_command('copy'))
+            sub.add_command(label=_('Вставить событие (Ctrl+V)'), command=lambda: a.event_command('paste'))
+            sub.add_command(label=_('Дублировать событие (Ctrl+D)'), command=lambda: a.event_command('duplicate'))
+        if text == _('Ресурсы'):
+            sub.add_command(label=_('Управление графикой и героем…'), command=lambda: open_profiles(a))
+            sub.add_command(label=_('Аватарки и эмоции…'), command=lambda: open_faces(a))
+            sub.add_command(label=_('Крупные спрайты…'), command=lambda: open_portraits(a))
+            sub.add_command(label=_('Предметы…'), command=lambda: open_items(a))
     bar = ttk.Frame(a.window, padding=5)
     bar.pack(fill='x')
-    for label, action in [('Открыть', 'open'), ('Сохранить', 'save'), ('Вписать', 'fit'), ('Настройки', 'settings'), ('Герой…', 'hero'), ('Просмотр', 'play'), ('Записать', 'record'), ('Стоп', 'stop'), ('MP4…', 'export')]:
+    for label, action in [(_('Открыть'), 'open'), (_('Сохранить'), 'save'), (_('Вписать'), 'fit'), (_('Настройки'), 'settings'), (_('Герой…'), 'hero'), (_('Просмотр'), 'play'), (_('Записать'), 'record'), (_('Стоп'), 'stop'), ('MP4…', 'export')]:
         ttk.Button(bar, text=label, command=lambda name=action: a.action(name)).pack(side='left', padx=3)
     from editor.ambient import install as install_ambient
     install_ambient(a, bar)
@@ -83,6 +134,6 @@ def build(a):
     a.map_box = ttk.Combobox(tools, textvariable=a.map_var, state='readonly', width=14)
     a.map_box.pack(side='left', padx=4)
     a.map_box.bind('<<ComboboxSelected>>', lambda e: a.choose_map())
-    for text, value in [('Событие / выбор', 'event'), ('Преграда', 'block'), ('Стереть', 'erase'), ('Старт героя', 'spawn'), ('Простой рычаг', 'lever'), ('Диалог с вариантами', 'choice')]:
+    for text, value in [(_('Событие / выбор'), 'event'), (_('Преграда'), 'block'), (_('Стереть'), 'erase'), (_('Старт героя'), 'spawn'), (_('Простой рычаг'), 'lever'), (_('Диалог с вариантами'), 'choice')]:
         ttk.Radiobutton(tools, text=text, variable=a.tool, value=value).pack(side='left', padx=4)
-    ttk.Button(tools, text='Удалить событие', command=lambda: a.action('delete_event')).pack(side='left', padx=6)
+    ttk.Button(tools, text=_('Удалить событие'), command=lambda: a.action('delete_event')).pack(side='left', padx=6)

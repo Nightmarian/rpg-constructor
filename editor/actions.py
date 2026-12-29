@@ -13,6 +13,7 @@ from engine.scene import Scene
 from engine.world import World
 from engine.player import Player
 from editor import assets_ui, conditions, settings, export_ui, map_tools
+from support.i18n import _
 
 def map_from_image(source, tile):
     im = Image.open(source).convert('RGB')
@@ -37,15 +38,15 @@ def perform(a, name):
     if a.job:
         if name == 'quit':
             a.job.cancel.set()
-            a.status.set('Отмена экспорта; закройте после завершения')
+            a.status.set(_('Отмена экспорта; закройте после завершения'))
         return
     if a.recording and name not in ('stop', 'quit', 'logs'):
-        a.status.set('Сначала Стоп')
+        a.status.set(_('Сначала Стоп'))
         return
     if name in ('open', 'demo'):
-        if a.dirty and (not messagebox.askyesno('Изменения', 'Отбросить несохранённые изменения?', parent=a.window)):
+        if a.dirty and (not messagebox.askyesno(_('Изменения'), _('Отбросить несохранённые изменения?'), parent=a.window)):
             return
-        path = str(a.root / 'assets' / 'demo_project.json') if name == 'demo' else filedialog.askopenfilename(parent=a.window, filetypes=[('Проект', '*.json')])
+        path = str(a.root / 'assets' / 'demo_project.json') if name == 'demo' else filedialog.askopenfilename(parent=a.window, filetypes=[(_('Проект'), '*.json')])
         if not path:
             return
         p = storage.load(path, a.root)
@@ -63,23 +64,23 @@ def perform(a, name):
                 stamp = datetime.now().strftime('%Y%m%d_%H%M%S_%f')
                 a.path = a.path.with_name(a.path.stem + '_090_' + stamp + '.json')
                 a.dirty = True
-                a.status.set('Преобразовано. Сохранение в новый файл: ' + a.path.name)
+                a.status.set(_('Преобразовано. Сохранение в новый файл: {0}').format(a.path.name))
         else:
             a.path = a.root / 'projects' / ('demo_' + datetime.now().strftime('%Y%m%d_%H%M%S_%f') + '.json')
         a.refresh_maps()
         a.fit()
         a.log.info('Loaded %s format=8', path)
     elif name == 'new_project':
-        if a.dirty and (not messagebox.askyesno('Изменения', 'Отбросить несохранённые изменения?', parent=a.window)):
+        if a.dirty and (not messagebox.askyesno(_('Изменения'), _('Отбросить несохранённые изменения?'), parent=a.window)):
             return
-        key = simpledialog.askstring('Новый проект', 'Имя первой локации:', initialvalue='Локация 1', parent=a.window)
+        key = simpledialog.askstring(_('Новый проект'), _('Имя первой локации:'), initialvalue=_('Локация 1'), parent=a.window)
         if not key or not key.strip():
             return
         key = key.strip()
-        source = filedialog.askopenfilename(parent=a.window, title='Фон первой локации', filetypes=[('Фон', '*.png *.jpg *.jpeg *.webp')])
+        source = filedialog.askopenfilename(parent=a.window, title=_('Фон первой локации'), filetypes=[(_('Фон'), '*.png *.jpg *.jpeg *.webp')])
         if not source:
             return
-        tile = simpledialog.askinteger('Клетка', 'Размер клетки:', initialvalue=128, minvalue=1, parent=a.window)
+        tile = simpledialog.askinteger(_('Клетка'), _('Размер клетки:'), initialvalue=128, minvalue=1, parent=a.window)
         if tile is None:
             return
         template = storage.load(str(a.root / 'assets' / 'demo_project.json'), a.root)
@@ -88,33 +89,33 @@ def perform(a, name):
         a.project = p
         a.event_clip = None
         a.path = a.root / 'projects' / ('project_' + datetime.now().strftime('%Y%m%d_%H%M%S_%f') + '.json')
-        show_map(a, 'Создан пустой проект. Добавьте события и сохраните его.')
+        show_map(a, _('Создан пустой проект. Добавьте события и сохраните его.'))
         a.log.info('New empty project %s', a.path)
     elif name in ('save', 'save_as'):
         path = a.path
         if name == 'save_as':
-            value = filedialog.asksaveasfilename(parent=a.window, defaultextension='.json', filetypes=[('Проект', '*.json')])
+            value = filedialog.asksaveasfilename(parent=a.window, defaultextension='.json', filetypes=[(_('Проект'), '*.json')])
             if not value:
                 return
             path = Path(value)
         storage.save(path, a.project)
         a.path = path
         a.dirty = False
-        a.status.set('Сохранено')
+        a.status.set(_('Сохранено'))
         a.log.info('Saved %s', path)
     elif name in ('add_map', 'background'):
-        key = simpledialog.askstring('Локация', 'Уникальное имя:', parent=a.window) if name == 'add_map' else a.world.map_id
+        key = simpledialog.askstring(_('Локация'), _('Уникальное имя:'), parent=a.window) if name == 'add_map' else a.world.map_id
         if not key:
             return
         if name == 'add_map' and key in a.project['maps']:
             raise ValueError('Map exists')
-        source = filedialog.askopenfilename(parent=a.window, filetypes=[('Фон', '*.png *.jpg *.jpeg *.webp')])
+        source = filedialog.askopenfilename(parent=a.window, filetypes=[(_('Фон'), '*.png *.jpg *.jpeg *.webp')])
         if not source:
             return
-        tile = simpledialog.askinteger('Клетка', 'Размер клетки:', initialvalue=128, minvalue=1, parent=a.window)
+        tile = simpledialog.askinteger(_('Клетка'), _('Размер клетки:'), initialvalue=128, minvalue=1, parent=a.window)
         if tile is None:
             return
-        if name == 'background' and (not messagebox.askyesno('Замена', 'Удалить события и разметку текущей карты при замене?', parent=a.window)):
+        if name == 'background' and (not messagebox.askyesno(_('Замена'), _('Удалить события и разметку текущей карты при замене?'), parent=a.window)):
             return
         im = Image.open(source).convert('RGB')
         w, h = im.size
@@ -131,16 +132,16 @@ def perform(a, name):
         a.fit()
     elif name == 'rename_map':
         old = a.world.map_id
-        new = simpledialog.askstring('Переименовать локацию', 'Новое имя локации «' + old + '»:', initialvalue=old, parent=a.window)
+        new = simpledialog.askstring(_('Переименовать локацию'), _('Новое имя локации «{0}»:').format(old), initialvalue=old, parent=a.window)
         if new is None or new.strip() == old:
             return
         try:
             changed = map_tools.rename_map(a.project, old, new)
         except ValueError as exc:
-            messagebox.showerror('Локация', str(exc), parent=a.window)
+            messagebox.showerror(_('Локация'), str(exc), parent=a.window)
             return
         new = new.strip()
-        show_map(a, 'Локация «' + old + '» переименована в «' + new + '»' + ('; обновлено переходов: ' + str(changed) if changed else ''))
+        show_map(a, _('Локация «{0}» переименована в «{1}»{2}').format(old, new, _('; обновлено переходов: {0}').format(str(changed)) if changed else ''))
         a.world.map_id = new
         a.world.player = Player(a.world.map['spawn'])
         a.refresh_maps()
@@ -148,16 +149,16 @@ def perform(a, name):
     elif name == 'delete_map':
         key = a.world.map_id
         if len(a.project['maps']) <= 1:
-            messagebox.showinfo('Локация', 'Нужна хотя бы одна локация. Последнюю удалить нельзя.', parent=a.window)
+            messagebox.showinfo(_('Локация'), _('Нужна хотя бы одна локация. Последнюю удалить нельзя.'), parent=a.window)
             return
         total, where = map_tools.links_to(a.project, key)
-        text = 'Удалить локацию «' + key + '» вместе со всеми её событиями?'
+        text = _('Удалить локацию «{0}» вместе со всеми её событиями?').format(key)
         if total:
-            text += '\n\nНа неё ссылаются команды перехода (' + str(total) + ') в локациях: ' + ', '.join(where) + '.\nЭти команды перехода тоже будут удалены.'
-        if not messagebox.askyesno('Удалить локацию', text, parent=a.window):
+            text += _('\n\nНа неё ссылаются команды перехода ({0}) в локациях: {1}.\nЭти команды перехода тоже будут удалены.').format(str(total), ', '.join(where))
+        if not messagebox.askyesno(_('Удалить локацию'), text, parent=a.window):
             return
         removed = map_tools.delete_map(a.project, key, drop_links=True)
-        show_map(a, 'Локация «' + key + '» удалена' + ('; убрано переходов: ' + str(removed) if removed else ''))
+        show_map(a, _('Локация «{0}» удалена{1}').format(key, _('; убрано переходов: {0}').format(str(removed)) if removed else ''))
     elif name == 'map_music':
         from editor.map_music_ui import show as map_music
         map_music(a)
@@ -191,7 +192,7 @@ def perform(a, name):
     elif name == 'reset':
         a.world = World(a.root, a.project)
         a.refresh_maps()
-        a.status.set('Общие и локальные состояния сброшены')
+        a.status.set(_('Общие и локальные состояния сброшены'))
     elif name == 'delete_event':
         a.delete_selected()
     elif name == 'record':
@@ -211,7 +212,7 @@ def perform(a, name):
         a.take = (copy.deepcopy(a.samples), copy.deepcopy(a.project), copy.copy(a.scene))
         path = a.root / 'recordings' / datetime.now().strftime('take_%Y%m%d_%H%M%S_%f.json')
         path.write_text(json.dumps(dict(take_version=4, project=a.project, samples=a.samples), ensure_ascii=False), encoding='utf-8')
-        a.status.set('Дубль готов: MP4')
+        a.status.set(_('Дубль готов: MP4'))
         a.log.info('Capture saved %s', path)
     elif name == 'export':
         export_ui.start(a)
@@ -226,7 +227,7 @@ def perform(a, name):
     elif name == 'quit':
         if a.recording:
             perform(a, 'stop')
-        if a.take and (not messagebox.askyesno('Выход', 'Дубль только в текущем сеансе. Выйти?', parent=a.window)):
+        if a.take and (not messagebox.askyesno(_('Выход'), _('Дубль только в текущем сеансе. Выйти?'), parent=a.window)):
             return
         if a.dirty:
             storage.save(a.root / 'projects' / 'recovery.json', a.project)

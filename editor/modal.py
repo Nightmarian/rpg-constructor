@@ -5,6 +5,9 @@ def wait(a, w):
     a.modal += 1
     a.keys.clear()
     w.transient(previous or a.window)
+    if w.state() == 'withdrawn':
+        w.deiconify()
+        w.wait_visibility()
     w.grab_set()
     try:
         a.window.wait_window(w)

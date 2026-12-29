@@ -5,6 +5,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageTk
 from engine.dialogue_style import resolve as dialogue_style
 from engine.text import path as font_path
 from engine.portraits import check, count_uses, render, source, SPRITE_FILTERS, DIM_DEFAULT, COLOR
+from editor.scroll_panel import fit_dialog
 
 STAGE = (640, 360)
 MODES = (('none', 'Обычный'), ('gray', 'Чёрно-белый'), ('sepia', 'Сепия'))
@@ -34,7 +35,7 @@ def show(a):
     chars = p.setdefault('portraits', {})
     w = tk.Toplevel(a.window)
     w.title('Крупные спрайты')
-    w.geometry('1220x800')
+    fit_dialog(w, 1220, 831)
     state = dict(photo=None, loading=False, drag=None)
     try:
         font = ImageFont.truetype(font_path(a.root, p), 12)
@@ -45,18 +46,18 @@ def show(a):
     dim0 = dict(DIM_DEFAULT)
     dim0.update(p.get('portrait_dim') or {})
     v = dict(scale=tk.DoubleVar(value=80), flip=tk.BooleanVar(value=False), cl=tk.DoubleVar(value=0), ct=tk.DoubleVar(value=0), cr=tk.DoubleVar(value=0), cb=tk.DoubleVar(value=0), brightness=tk.DoubleVar(value=100), contrast=tk.DoubleVar(value=100), saturation=tk.DoubleVar(value=100), opacity=tk.DoubleVar(value=100), tint=tk.StringVar(value='#ffffff'), tint_strength=tk.DoubleVar(value=0), mode=tk.StringVar(value='none'), dim_b=tk.DoubleVar(value=round(dim0['brightness'] * 100)), dim_s=tk.DoubleVar(value=round(dim0['saturation'] * 100)), dim_z=tk.DoubleVar(value=round(dim0['scale'] * 100)), preview_dim=tk.BooleanVar(value=False))
-    left = ttk.Frame(w, padding=8)
-    left.pack(side='left', fill='y')
-    mid = ttk.Frame(w, padding=8)
-    mid.pack(side='left', fill='y')
-    right = ttk.Frame(w, padding=8)
-    right.pack(side='left', fill='both', expand=True)
-    ttk.Label(left, text='Персонажи').pack(anchor='w')
-    char_list = tk.Listbox(left, width=24, height=20, exportselection=False)
-    char_list.pack(fill='y', expand=True)
-    ttk.Label(mid, text='Спрайты персонажа (★ — основной)').pack(anchor='w')
-    pose_list = tk.Listbox(mid, width=30, height=20, exportselection=False)
-    pose_list.pack(fill='y', expand=True)
+    cols = ttk.Frame(w)
+    cols.pack(side='left', fill='y', padx=(12, 14), pady=12)
+    cols.columnconfigure(1, minsize=28)
+    cols.rowconfigure(1, weight=1)
+    right = ttk.Frame(w)
+    right.pack(side='left', fill='both', expand=True, padx=(14, 12), pady=12)
+    ttk.Label(cols, text='Персонажи').grid(row=0, column=0, sticky='w', pady=(0, 4))
+    char_list = tk.Listbox(cols, width=24, height=20, exportselection=False)
+    char_list.grid(row=1, column=0, sticky='nsew')
+    ttk.Label(cols, text='Спрайты персонажа (★ — основной)').grid(row=0, column=2, sticky='w', pady=(0, 4))
+    pose_list = tk.Listbox(cols, width=30, height=20, exportselection=False)
+    pose_list.grid(row=1, column=2, sticky='nsew')
     canvas = tk.Canvas(right, width=STAGE[0], height=STAGE[1], highlightthickness=1, highlightbackground='#888')
     canvas.pack(anchor='nw')
     image_id = canvas.create_image(0, 0, anchor='nw')
@@ -193,8 +194,9 @@ def show(a):
         var.trace_add('write', show_value)
         show_value()
         scale = ttk.Scale(tab, from_=low, to=high, orient='horizontal', variable=var, length=320, command=lambda _value: command())
-        scale.grid(row=row, column=1, sticky='w')
+        scale.grid(row=row, column=1, sticky='we')
         value.grid(row=row, column=2, padx=6)
+        tab.columnconfigure(1, weight=1)
         return scale
 
     def refresh_chars(select=None):
@@ -320,18 +322,6 @@ def show(a):
         if changed():
             refresh_poses(pose['id'])
 
-    def place_all():
-        pose = current_pose()
-        cid = current_char()
-        if pose is None:
-            return
-        for s in chars[cid]['poses']:
-            s['x'] = pose.get('x', 0.5)
-            s['y'] = pose.get('y', 1.0)
-            s['scale'] = pose.get('scale', 0.8)
-        if changed():
-            load_pose()
-
     def set_position(x=None, y=None):
         pose = current_pose()
         if pose is None:
@@ -392,10 +382,10 @@ def show(a):
     canvas.bind('<MouseWheel>', wheel)
     char_list.bind('<<ListboxSelect>>', lambda e: refresh_poses())
     pose_list.bind('<<ListboxSelect>>', lambda e: load_pose())
-    for text, command in (('Добавить', add_char), ('Переименовать', rename_char), ('Удалить', delete_char)):
-        ttk.Button(left, text=text, command=command).pack(fill='x', pady=2)
-    for text, command in (('Добавить файлы…', add_poses), ('Переименовать', rename_pose), ('Сделать основным', make_main), ('Удалить', delete_pose)):
-        ttk.Button(mid, text=text, command=command).pack(fill='x', pady=2)
+    for number, (text, command) in enumerate((('Добавить', add_char), ('Переименовать', rename_char), ('Удалить', delete_char))):
+        ttk.Button(cols, text=text, command=command).grid(row=2 + number, column=0, sticky='ew', pady=3)
+    for number, (text, command) in enumerate((('Добавить файлы…', add_poses), ('Переименовать', rename_pose), ('Сделать основным', make_main), ('Удалить', delete_pose))):
+        ttk.Button(cols, text=text, command=command).grid(row=2 + number, column=2, sticky='ew', pady=3)
     slider(place_tab, 0, 'Размер (% высоты экрана)', v['scale'], 10, 200)
     ttk.Checkbutton(place_tab, text='Отзеркалить', variable=v['flip'], command=on_change).grid(row=1, column=1, sticky='w')
     row = ttk.Frame(place_tab)
@@ -405,7 +395,6 @@ def show(a):
     for column, (text, x) in enumerate((('Слева', 0.25), ('По центру', 0.5), ('Справа', 0.75))):
         ttk.Button(row, text=text, command=lambda x=x: set_position(x=x)).grid(row=0, column=column, sticky='ew', padx=2, pady=2)
     ttk.Button(row, text='Низ экрана', command=lambda: set_position(y=1.0)).grid(row=0, column=3, sticky='ew', padx=2, pady=2)
-    ttk.Button(row, text='Размещение всем спрайтам персонажа', command=place_all).grid(row=1, column=0, columnspan=4, sticky='ew', padx=2, pady=2)
     for i, (key, text) in enumerate((('cl', 'Обрезать слева, %'), ('ct', 'Обрезать сверху, %'), ('cr', 'Обрезать справа, %'), ('cb', 'Обрезать снизу, %'))):
         slider(crop_tab, i, text, v[key], 0, 90)
     ttk.Button(crop_tab, text='Сбросить обрезку', command=reset_crop).grid(row=4, column=0, columnspan=3, sticky='ew', pady=6)

@@ -61,6 +61,7 @@ def edit(a, p, old=None):
     c = copy.deepcopy(old) if old else dict(type=next(iter(TYPES.values())))
     result = [None]
     w = tk.Toplevel(a.window)
+    w.withdraw()
     w.title('Команда')
     fit_dialog(w, 620, 280)
     footer = ttk.Frame(w, padding=8)

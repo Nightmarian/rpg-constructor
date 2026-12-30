@@ -3,47 +3,47 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-REL = 'editor/command_view_model.py'
-N = 86
-
-HELPER = (
-    "def _shown(p, text):\n"
-    "    if not isinstance(p, dict):\n"
-    "        return text\n"
-    "    from support.i18n import current_language\n"
-    "    from project import translations as tr_mod\n"
-    "    code = tr_mod.editing_language(p, current_language())\n"
-    "    return tr_mod.translate(p, code, text) if code else text\n"
-    "\n"
-    "\n"
-    "def branches(c, p=None):\n"
-)
+N = 91
 
 EDITS = [
-    ("def branches(c):\n", HELPER, 1),
-    ("_('ВАРИАНТ {0}: {1}').format(str(i + 1), o['label'])",
-     "_('ВАРИАНТ {0}: {1}').format(str(i + 1), _shown(p, o['label']))", 1),
-    ("in branches(c):", "in branches(c, p):", 1),
+    ("        if code == (a.project.get('main_language') or 'ru') or not isinstance(text, str):\n"
+     "            return text\n"
+     "        return menu_text(a.project, code, text)\n",
+     "        if not isinstance(text, str):\n"
+     "            return text\n"
+     "        return menu_text(a.project, code, text)\n"),
+    ("        code = editing_translation()\n"
+     "        if not code:\n"
+     "            return text\n"
+     "        from engine.menu_words import menu_text\n"
+     "        return menu_text(a.project, code, text)\n",
+     "        code = editing_translation()\n"
+     "        main = a.project.get('main_language') or 'ru'\n"
+     "        if not code and main == 'ru':\n"
+     "            return text\n"
+     "        from engine.menu_words import menu_text\n"
+     "        return menu_text(a.project, code or main, text)\n"),
 ]
 
-path = ROOT / REL
+path = ROOT / 'editor' / 'menu_ui.py'
 raw = path.read_bytes().decode('utf-8')
 text = raw.replace('\r\n', '\n')
-if 'def _shown(' in text:
+if "menu_text(a.project, code or main, text)" in text:
     print('Уже применено.')
     sys.exit(0)
-for old, new, count in EDITS:
-    if text.count(old) != count:
-        print('Не нашёл нужное место, ничего не менял:')
+for old, new in EDITS:
+    found = text.count(old)
+    if found != 1:
+        print('Не нашёл нужное место (найдено %d), ничего не менял:' % found)
         print(old[:90])
         sys.exit(1)
 
 backup = ROOT / ('_backup_patch%d' % N)
 backup.mkdir(exist_ok=True)
-shutil.copy2(str(path), str(backup / 'command_view_model.py'))
-for old, new, count in EDITS:
+shutil.copy2(str(path), str(backup / 'menu_ui.py'))
+for old, new in EDITS:
     text = text.replace(old, new)
 if '\r\n' in raw:
     text = text.replace('\n', '\r\n')
 path.write_bytes(text.encode('utf-8'))
-print('Готово: заголовки вариантов в списке команд на языке интерфейса.')
+print('Готово: список и свойства элементов показывают тот же язык, что предпросмотр.')

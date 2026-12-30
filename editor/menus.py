@@ -40,6 +40,22 @@ def open_translations(a):
     show(a)
 
 
+def restart(a):
+    import subprocess
+    import sys
+    a.action('quit')
+    if a.running:
+        return
+    if getattr(sys, 'frozen', False):
+        command = [sys.executable] + sys.argv[1:]
+    else:
+        command = [sys.executable, str(a.root / 'main.py')] + sys.argv[1:]
+    try:
+        subprocess.Popen(command, cwd=str(a.root))
+    except OSError:
+        a.log.exception('Cannot restart editor')
+
+
 def change_language(a, path):
     from tkinter import messagebox
     from editor.theme_preferences import save_language
@@ -48,7 +64,11 @@ def change_language(a, path):
     except (OSError, ValueError):
         a.log.exception('Cannot save editor language')
         return
-    messagebox.showinfo('Язык / Language', 'Язык сменится после перезапуска программы.\nThe language will change after the program is restarted.', parent=a.window)
+    text = 'Перезапустить редактор сейчас, чтобы применить язык?\nRestart the editor now to apply the language?'
+    if messagebox.askyesno('Язык / Language', text, parent=a.window):
+        restart(a)
+    else:
+        messagebox.showinfo('Язык / Language', 'Язык сменится после перезапуска программы.\nThe language will change after the program is restarted.', parent=a.window)
 
 
 def load_translation(a, path):

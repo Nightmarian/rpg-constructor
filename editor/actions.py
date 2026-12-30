@@ -34,6 +34,61 @@ def show_map(a, status=None):
     if status:
         a.status.set(status)
 
+def confirm_discard(a):
+    if not a.dirty:
+        return True
+    answer = messagebox.askyesnocancel(_('Изменения'), _('Сохранить изменения в проекте?'), parent=a.window)
+    if answer is None:
+        return False
+    if answer:
+        perform(a, 'save')
+        return not a.dirty
+    try:
+        storage.save(a.root / 'projects' / 'recovery.json', a.project)
+    except Exception:
+        a.log.exception('Cannot write recovery copy')
+    return True
+
+
+def ask_origin(a):
+    import tkinter as tk
+    from tkinter import ttk
+    from support import i18n
+    titles = [('ru', 'Русский'), ('uk', 'Українська'), ('en', 'English')]
+    try:
+        for code, title in i18n.language_titles():
+            if code not in dict(titles):
+                titles.append((code, title))
+    except Exception:
+        pass
+    start = dict(titles).get(i18n._state.get('language'), titles[0][1])
+    win = tk.Toplevel(a.window)
+    win.title(_('Язык оригинала'))
+    win.transient(a.window)
+    win.resizable(False, False)
+    ttk.Label(win, text=_('На каком языке вы пишете тексты игры?'), padding=10).pack()
+    var = tk.StringVar(value=start)
+    ttk.Combobox(win, textvariable=var, values=[t for _c, t in titles], state='readonly', width=28).pack(padx=10)
+    result = []
+
+    def ok():
+        result.append(var.get())
+        win.destroy()
+
+    row = ttk.Frame(win, padding=10)
+    row.pack()
+    ttk.Button(row, text='OK', command=ok).pack(side='left', padx=4)
+    ttk.Button(row, text=_('Отмена'), command=win.destroy).pack(side='left', padx=4)
+    win.grab_set()
+    win.wait_window()
+    if not result:
+        return None
+    for code, title in titles:
+        if title == result[0]:
+            return code
+    return None
+
+
 def perform(a, name):
     if a.job:
         if name == 'quit':
@@ -44,7 +99,7 @@ def perform(a, name):
         a.status.set(_('Сначала Стоп'))
         return
     if name in ('open', 'demo'):
-        if a.dirty and (not messagebox.askyesno(_('Изменения'), _('Отбросить несохранённые изменения?'), parent=a.window)):
+        if not confirm_discard(a):
             return
         path = str(a.root / 'assets' / 'demo_project.json') if name == 'demo' else filedialog.askopenfilename(parent=a.window, filetypes=[(_('Проект'), '*.json')])
         if not path:
@@ -71,12 +126,15 @@ def perform(a, name):
         a.fit()
         a.log.info('Loaded %s format=8', path)
     elif name == 'new_project':
-        if a.dirty and (not messagebox.askyesno(_('Изменения'), _('Отбросить несохранённые изменения?'), parent=a.window)):
+        if not confirm_discard(a):
             return
         key = simpledialog.askstring(_('Новый проект'), _('Имя первой локации:'), initialvalue=_('Локация 1'), parent=a.window)
         if not key or not key.strip():
             return
         key = key.strip()
+        origin = ask_origin(a)
+        if not origin:
+            return
         source = filedialog.askopenfilename(parent=a.window, title=_('Фон первой локации'), filetypes=[(_('Фон'), '*.png *.jpg *.jpeg *.webp')])
         if not source:
             return
@@ -86,6 +144,7 @@ def perform(a, name):
         template = storage.load(str(a.root / 'assets' / 'demo_project.json'), a.root)
         p = map_tools.empty_project(template, key, map_from_image(source, tile))
         validate(p)
+        p['main_language'] = origin
         a.project = p
         a.event_clip = None
         a.path = a.root / 'projects' / ('project_' + datetime.now().strftime('%Y%m%d_%H%M%S_%f') + '.json')
@@ -229,7 +288,7 @@ def perform(a, name):
             perform(a, 'stop')
         if a.take and (not messagebox.askyesno(_('Выход'), _('Дубль только в текущем сеансе. Выйти?'), parent=a.window)):
             return
-        if a.dirty:
-            storage.save(a.root / 'projects' / 'recovery.json', a.project)
+        if not confirm_discard(a):
+            return
         a.running = False
         a.window.destroy()

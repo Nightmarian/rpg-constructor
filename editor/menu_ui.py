@@ -126,7 +126,7 @@ def open_editor(a):
         from support.i18n import current_language
         from engine.menu_words import menu_text
         code = current_language()
-        if code == (a.project.get('main_language') or 'ru') or not isinstance(text, str):
+        if not isinstance(text, str):
             return text
         return menu_text(a.project, code, text)
 
@@ -389,10 +389,11 @@ def open_editor(a):
 
     def shown_value(text):
         code = editing_translation()
-        if not code:
+        main = a.project.get('main_language') or 'ru'
+        if not code and main == 'ru':
             return text
         from engine.menu_words import menu_text
-        return menu_text(a.project, code, text)
+        return menu_text(a.project, code or main, text)
 
     def get_field(key):
         el = current()

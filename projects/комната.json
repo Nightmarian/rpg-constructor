@@ -289,115 +289,6 @@
           ]
         },
         {
-          "id": "event_a90fed0402",
-          "name": "Кровать",
-          "x": 1,
-          "y": 10,
-          "pages": [
-            {
-              "name": "Основное",
-              "profile": "none",
-              "frame": 0,
-              "direction": 0,
-              "trigger": "action",
-              "condition": {
-                "switch": "",
-                "value": true,
-                "self": "",
-                "self_value": true
-              },
-              "commands": [
-                {
-                  "type": "show_image",
-                  "file": "D:/Фотошопные дела/Мини модельки/Комната/Кровать.png",
-                  "transition": "none",
-                  "duration": 0.5
-                },
-                {
-                  "type": "wait",
-                  "seconds": 1.0
-                },
-                {
-                  "type": "text",
-                  "name": "Софка",
-                  "text": "Не хочу ложиться спать",
-                  "style": {
-                    "speed": 30
-                  }
-                },
-                {
-                  "type": "choice",
-                  "name": "Софка",
-                  "text": "Забить на все и каждого?",
-                  "options": [
-                    {
-                      "label": "Да",
-                      "commands": [
-                        {
-                          "type": "text",
-                          "name": "Софка",
-                          "text": "Сомнительно"
-                        },
-                        {
-                          "type": "and"
-                        },
-                        {
-                          "type": "hide_image"
-                        }
-                      ]
-                    },
-                    {
-                      "label": "Нет",
-                      "commands": [
-                        {
-                          "type": "text",
-                          "name": "Софка",
-                          "text": "Надо подумать над этим"
-                        },
-                        {
-                          "type": "and"
-                        },
-                        {
-                          "type": "hide_image"
-                        }
-                      ]
-                    },
-                    {
-                      "label": "похуй",
-                      "commands": [
-                        {
-                          "type": "text",
-                          "name": "Софка",
-                          "text": "Просто лягу спать"
-                        },
-                        {
-                          "type": "and"
-                        },
-                        {
-                          "type": "hide_image"
-                        }
-                      ]
-                    }
-                  ],
-                  "style": {
-                    "position": "bottom",
-                    "speed": 30
-                  }
-                }
-              ],
-              "solid": false
-            }
-          ],
-          "w": 2,
-          "h": 3,
-          "grow": [
-            0,
-            -0.17,
-            -0.06,
-            0
-          ]
-        },
-        {
           "id": "event_aa4f10a708",
           "name": "Проверка переменной",
           "x": 6,
@@ -713,6 +604,115 @@
             0.17,
             -0.21,
             -0.51
+          ]
+        },
+        {
+          "id": "event_a90fed0402",
+          "name": "Кровать",
+          "x": 1,
+          "y": 10,
+          "pages": [
+            {
+              "name": "Основное",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "show_image",
+                  "file": "D:/Фотошопные дела/Мини модельки/Комната/Кровать.png",
+                  "transition": "none",
+                  "duration": 0.5
+                },
+                {
+                  "type": "wait",
+                  "seconds": 1.0
+                },
+                {
+                  "type": "text",
+                  "name": "Софка",
+                  "text": "Не хочу ложиться спать",
+                  "style": {
+                    "speed": 30
+                  }
+                },
+                {
+                  "type": "choice",
+                  "name": "Софка",
+                  "text": "Забить на все и каждого?",
+                  "options": [
+                    {
+                      "label": "Да",
+                      "commands": [
+                        {
+                          "type": "text",
+                          "name": "Софка",
+                          "text": "Сомнительно"
+                        },
+                        {
+                          "type": "and"
+                        },
+                        {
+                          "type": "hide_image"
+                        }
+                      ]
+                    },
+                    {
+                      "label": "Нет",
+                      "commands": [
+                        {
+                          "type": "text",
+                          "name": "Софка",
+                          "text": "Надо подумать над этим"
+                        },
+                        {
+                          "type": "and"
+                        },
+                        {
+                          "type": "hide_image"
+                        }
+                      ]
+                    },
+                    {
+                      "label": "похуй",
+                      "commands": [
+                        {
+                          "type": "text",
+                          "text": "Просто лягу спать, наверное",
+                          "name": "Софка"
+                        },
+                        {
+                          "type": "and"
+                        },
+                        {
+                          "type": "hide_image"
+                        }
+                      ]
+                    }
+                  ],
+                  "style": {
+                    "position": "bottom",
+                    "speed": 30
+                  }
+                }
+              ],
+              "solid": false
+            }
+          ],
+          "w": 2,
+          "h": 3,
+          "grow": [
+            0,
+            -0.17,
+            -0.06,
+            0
           ]
         }
       ],
@@ -1747,7 +1747,43 @@
       "0cca1274": "Display",
       "81edf08c": "Controls",
       "19ecb2b4": "Music",
-      "86ea33ae": "Удалить"
+      "86ea33ae": "delete",
+      "1b316716": "I’ll just go to bed, I guess",
+      "c98fa825": "Loading",
+      "e0275b63": "Saving",
+      "61126169": "Sound…",
+      "8034a47e": "Screen…",
+      "98d4a72a": "Management…",
+      "ed3f0e50": "Language",
+      "f6dab074": "Back",
+      "b70e3187": "Resolution",
+      "fce0372d": "Full screen",
+      "e6a43db9": "Frame counter",
+      "25b76b97": "Frame limit",
+      "a60b4b83": "On",
+      "622574d5": "Off",
+      "5695330f": "Auto",
+      "d99834a7": "Overall volume",
+      "cb3262e5": "Event sounds",
+      "d40a73f7": "Interface (menu)",
+      "dc4f571a": "Video (separate)",
+      "7032fca8": "Up",
+      "7e3eb48e": "Down",
+      "b5275012": "Left",
+      "85d9486d": "Right",
+      "4fe9c067": "Action",
+      "2a6f7548": "Menu / back",
+      "19bdac82": "Inventory",
+      "143d1568": "Reset to default",
+      "1526c020": "Empty",
+      "db4503b9": "No preview",
+      "3f17ae40": "Slot is empty",
+      "7e5d3a6d": "Use",
+      "85b2b465": "There is nothing in the inventory yet.",
+      "5470feb1": "This item cannot be used",
+      "9d02f838": "This key is occupied by the system",
+      "ffd27814": "Can be used",
+      "79ffec24": "Cannot be used"
     },
     "uk": {
       "45e7a1c5": "Софка",
@@ -1865,7 +1901,9 @@
       "ffd27814": "Kann benutzt werden",
       "79ffec24": "Kann nicht benutzt werden"
     },
-    "ru": {}
+    "ru": {
+      "cc44a2bb": "Ну и как?"
+    }
   },
   "fonts": {
     "uk": "D:/Фотошопные дела/Мини модельки/Комната/Ronaldson.ttf"

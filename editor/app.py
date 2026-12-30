@@ -119,6 +119,8 @@ class App:
 
         self.window.bind('<KeyPress>', self.key_down)
         self.window.bind('<Control-KeyPress>', self.control_key)
+        from editor.keyboard import install as install_keyboard
+        install_keyboard(self.window)
         self.window.bind('<KeyRelease>', lambda e: self.keys.discard(normalize(e.keysym, e.keycode)))
         self.window.bind('<FocusOut>', lambda e: self.keys.clear())
         self.window.protocol('WM_DELETE_WINDOW', lambda: self.action('quit'))

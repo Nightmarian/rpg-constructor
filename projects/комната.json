@@ -714,6 +714,35 @@
             -0.06,
             0
           ]
+        },
+        {
+          "id": "event_e8a570ce3f",
+          "name": "Тест",
+          "x": 6,
+          "y": 10,
+          "pages": [
+            {
+              "name": "Основна",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "text",
+                  "text": "---",
+                  "name": "Софка"
+                }
+              ],
+              "solid": false
+            }
+          ]
         }
       ],
       "objects": [

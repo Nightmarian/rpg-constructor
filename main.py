@@ -1,6 +1,6 @@
 import os
 import sys
-APP_VERSION = '1.7.0'
+APP_VERSION = '1.8.0'
 
 if sys.stdout is None:
     sys.stdout = open(os.devnull, 'w')
@@ -23,6 +23,21 @@ from pathlib import Path
 from datetime import datetime
 from collections import deque
 ROOT = Path(__file__).resolve().parent
+if getattr(sys, 'frozen', False):
+    try:
+        import shutil
+        _EXE_DIR = Path(sys.executable).resolve().parent
+        _BUNDLE = Path(getattr(sys, '_MEIPASS', ROOT))
+        _MARK = _EXE_DIR / 'assets' / '.bundle_version'
+        if _BUNDLE != _EXE_DIR and (_BUNDLE / 'assets').is_dir():
+            if not _MARK.is_file() or _MARK.read_text(encoding='utf-8').strip() != APP_VERSION:
+                shutil.copytree(str(_BUNDLE / 'assets'), str(_EXE_DIR / 'assets'), dirs_exist_ok=True)
+                _MARK.write_text(APP_VERSION, encoding='utf-8')
+        (_EXE_DIR / 'projects').mkdir(exist_ok=True)
+        if (_EXE_DIR / 'assets').is_dir():
+            ROOT = _EXE_DIR
+    except Exception:
+        pass
 RECORDS = deque(maxlen=3000)
 
 class Buffer(logging.Handler):

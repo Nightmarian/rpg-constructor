@@ -50,8 +50,23 @@ def restart(a):
         command = [sys.executable] + sys.argv[1:]
     else:
         command = [sys.executable, str(a.root / 'main.py')] + sys.argv[1:]
+    import os
+    env = dict(os.environ)
+    for name in list(env):
+        if name == '_MEIPASS2' or name.startswith('_PYI'):
+            env.pop(name, None)
+    env['PYINSTALLER_RESET_ENVIRONMENT'] = '1'
     try:
-        subprocess.Popen(command, cwd=str(a.root))
+        if getattr(sys, 'frozen', False) and os.name == 'nt':
+            import tempfile
+            from pathlib import Path
+            bat = Path(tempfile.gettempdir()) / ('restart_editor_%d.bat' % os.getpid())
+            line = subprocess.list2cmdline(command)
+            bat.write_bytes(('@echo off\r\nchcp 65001 >nul\r\nping -n 4 127.0.0.1 >nul\r\n'
+                             'cd /d "' + str(a.root) + '"\r\nstart "" ' + line + '\r\ndel "%~f0"\r\n').encode('utf-8'))
+            subprocess.Popen(['cmd', '/c', str(bat)], cwd=str(a.root), env=env, creationflags=subprocess.CREATE_NO_WINDOW)
+        else:
+            subprocess.Popen(command, cwd=str(a.root), env=env)
     except OSError:
         a.log.exception('Cannot restart editor')
 

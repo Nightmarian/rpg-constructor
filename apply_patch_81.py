@@ -3,47 +3,30 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-N = 91
+N = 97
 
-EDITS = [
-    ("        if code == (a.project.get('main_language') or 'ru') or not isinstance(text, str):\n"
-     "            return text\n"
-     "        return menu_text(a.project, code, text)\n",
-     "        if not isinstance(text, str):\n"
-     "            return text\n"
-     "        return menu_text(a.project, code, text)\n"),
-    ("        code = editing_translation()\n"
-     "        if not code:\n"
-     "            return text\n"
-     "        from engine.menu_words import menu_text\n"
-     "        return menu_text(a.project, code, text)\n",
-     "        code = editing_translation()\n"
-     "        main = a.project.get('main_language') or 'ru'\n"
-     "        if not code and main == 'ru':\n"
-     "            return text\n"
-     "        from engine.menu_words import menu_text\n"
-     "        return menu_text(a.project, code or main, text)\n"),
-]
+BLOCK = (
+    "    if getattr(sys, 'frozen', False):\n"
+    "        from tkinter import messagebox\n"
+    "        messagebox.showinfo('Язык / Language', 'Язык сохранён. Закройте редактор и запустите его заново.\\nLanguage saved. Close the editor and start it again.', parent=a.window)\n"
+    "        return\n"
+)
 
-path = ROOT / 'editor' / 'menu_ui.py'
+path = ROOT / 'editor' / 'menus.py'
 raw = path.read_bytes().decode('utf-8')
 text = raw.replace('\r\n', '\n')
-if "menu_text(a.project, code or main, text)" in text:
-    print('Уже применено.')
+if text.count(BLOCK) == 0:
+    print('Блок патча 94 не найден, ничего не менял. Возможно, он уже убран.')
     sys.exit(0)
-for old, new in EDITS:
-    found = text.count(old)
-    if found != 1:
-        print('Не нашёл нужное место (найдено %d), ничего не менял:' % found)
-        print(old[:90])
-        sys.exit(1)
+if text.count(BLOCK) != 1:
+    print('Найдено несколько совпадений, ничего не менял.')
+    sys.exit(1)
 
 backup = ROOT / ('_backup_patch%d' % N)
 backup.mkdir(exist_ok=True)
-shutil.copy2(str(path), str(backup / 'menu_ui.py'))
-for old, new in EDITS:
-    text = text.replace(old, new)
+shutil.copy2(str(path), str(backup / 'menus.py'))
+text = text.replace(BLOCK, '')
 if '\r\n' in raw:
     text = text.replace('\n', '\r\n')
 path.write_bytes(text.encode('utf-8'))
-print('Готово: список и свойства элементов показывают тот же язык, что предпросмотр.')
+print('Готово: автоперезапуск в exe снова включён.')

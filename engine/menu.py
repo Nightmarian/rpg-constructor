@@ -12,7 +12,7 @@ from project.menu_config import ensure
 _sounds = {}
 _video = {'sound': None}
 LEVELS = {'master': 1.0, 'music': 1.0, 'sfx': 1.0, 'ui': 1.0, 'video': 1.0}
-VOLUME_KEYS = ('master', 'music', 'sfx', 'ui', 'video')
+VOLUME_KEYS = ('master', 'music', 'sfx', 'ui', 'video', 'voice')
 FPS_CHOICES = [0, 30, 60, 90, 120, 144, 165, 240, -1]
 VOLUME_CURVE = 1.5
 
@@ -185,7 +185,7 @@ def stop_video_audio():
 
 
 def clean_prefs(raw):
-    prefs = dict(master=100, music=100, sfx=100, ui=100, video=100, height=0, fps=False, fps_limit=0, keys={})
+    prefs = dict(master=100, music=100, sfx=100, ui=100, video=100, voice=100, height=0, fps=False, fps_limit=0, keys={}, voice_language='')
     if not isinstance(raw, dict):
         return prefs
     if type(raw.get('volume')) in (int, float):
@@ -196,6 +196,8 @@ def clean_prefs(raw):
     if type(raw.get('height')) is int and 0 <= raw['height'] <= 4320:
         prefs['height'] = raw['height']
     prefs['fps'] = raw.get('fps') is True
+    if type(raw.get('voice_language')) is str:
+        prefs['voice_language'] = raw['voice_language']
     if raw.get('fps_limit') in FPS_CHOICES:
         prefs['fps_limit'] = raw['fps_limit']
     if isinstance(raw.get('keys'), dict):
@@ -252,6 +254,23 @@ class Menu:
         for key in VOLUME_KEYS:
             LEVELS[key] = self.prefs[key] / 100
         music_volume()
+        world = getattr(self, 'world', None)
+        if world is not None:
+            world.voice_language = self.prefs.get('voice_language') or ''
+            voice = getattr(world, 'voice', None)
+            if voice is not None:
+                gain = LEVELS['voice']
+                try:
+                    from engine import audio
+                    if isinstance(voice, audio.Voice):
+                        mixer = audio.engine()
+                        if mixer is not None:
+                            with mixer.lock:
+                                voice.gain = gain
+                    elif hasattr(voice, 'set_volume'):
+                        voice.set_volume(gain)
+                except Exception:
+                    pass
 
     def sync_music(self):
         try:
@@ -413,7 +432,7 @@ class Menu:
             match = next((s for s in options if s[1] == height), None)
             default = host.default_resolution()
             res = '%dx%d' % match if match else 'Авто (%dx%d)' % tuple(default)
-        return dict(volumes={key: self.prefs[key] for key in VOLUME_KEYS}, res=res, full=bool(getattr(host, 'fullscreen', False)), fps=bool(getattr(host, 'hud_on', False)) if hasattr(host, 'toggle_hud') else None, limit=fps_text(self.prefs['fps_limit']) if hasattr(host, 'set_fps_limit') else None, keys=self.bindings.labels(), slot=self.slot, capture=self.capturing)
+        return dict(voice_language=self.prefs.get('voice_language') or '', volumes={key: self.prefs[key] for key in VOLUME_KEYS}, res=res, full=bool(getattr(host, 'fullscreen', False)), fps=bool(getattr(host, 'hud_on', False)) if hasattr(host, 'toggle_hud') else None, limit=fps_text(self.prefs['fps_limit']) if hasattr(host, 'set_fps_limit') else None, keys=self.bindings.labels(), slot=self.slot, capture=self.capturing)
 
     def items(self):
         if self.screen in ('title', 'pause'):
@@ -987,6 +1006,8 @@ class Menu:
             size = host.default_resolution() if height == 0 else next(s for s in self.resolutions() if s[1] == height)
             host.set_resolution(*size)
             self.store()
+        elif key == 'voice_language':
+            self.cycle_voice_language(direction)
         elif key == 'language':
             self.cycle_language(direction)
         self.sound('click')
@@ -1001,6 +1022,18 @@ class Menu:
         language.write(self.language_code)
         language.apply(self.world, self.project, self.language_code)
         self.view.language_title = language.title(self.language_code)
+
+    def cycle_voice_language(self, direction):
+        from engine import language
+        codes = [''] + [code for code, name in language.choices(self.project)]
+        now = self.prefs.get('voice_language') or ''
+        index = codes.index(now) if now in codes else 0
+        self.prefs['voice_language'] = codes[(index + direction) % len(codes)]
+        world = getattr(self, 'world', None)
+        if world is not None:
+            world.voice_language = self.prefs['voice_language']
+        self.store()
+        self.view.language_title = None
 
     def back(self):
         if self.screen in ('audio', 'video', 'keys'):

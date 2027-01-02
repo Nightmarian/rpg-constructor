@@ -56,6 +56,7 @@ class World:
         self.last_kind = ''
         self.video_callback = None
         self.video_audio = None
+        self.voice = None
         self.interact_cooldown = 0.0
         self.event_cooldown = {}
         self.wait_until = 0.0
@@ -394,6 +395,7 @@ class World:
                     self.set_cast(c['cast'])
                 self.dialogue = pages(self.root, self.project, self.fill_vars(self.tr(c.get('name', ''))), self.fill_vars(self.tr(c.get('text', ''))), c.get('style'), c.get('face'))
                 self.page_started = time.monotonic()
+                self._play_voice(c)
             elif kind == 'choice':
                 self.speaker = None
                 self.begin_choice(c)
@@ -711,8 +713,70 @@ class World:
         self.portraits = []
         return True
 
+    def _voice_gain(self):
+        try:
+            from engine.menu import level
+            return max(0.0, min(1.0, float(level('voice'))))
+        except Exception:
+            return 1.0
+
+    def _stop_voice(self):
+        if self.voice is None:
+            return
+        try:
+            from engine import audio
+            mixer = audio.engine()
+            if mixer is not None and isinstance(self.voice, audio.Voice):
+                mixer.stop(self.voice)
+                self.voice = None
+                return
+        except Exception:
+            pass
+        try:
+            if hasattr(self.voice, 'stop'):
+                self.voice.stop()
+        except Exception:
+            pass
+        self.voice = None
+
+    def _play_voice(self, c):
+        self._stop_voice()
+        voice = c.get('voice')
+        if not isinstance(voice, dict) or not voice:
+            return
+        language = getattr(self, 'voice_language', '') or self.language or self.project.get('main_language') or 'ru'
+        value = voice.get(language)
+        if not value:
+            return
+        path = value if os.path.isabs(value) else os.path.join(str(self.root), value)
+        if not os.path.isfile(path):
+            return
+        gain = self._voice_gain()
+        if gain <= 0.0:
+            return
+        try:
+            from engine import audio
+            mixer = audio.engine()
+            if mixer is not None:
+                data = audio.decode(path)
+                if data is not None:
+                    self.voice = mixer.play(data, False, gain)
+                    return
+        except Exception as exc:
+            print('Voice error:', exc)
+        try:
+            import pygame
+            sound = pygame.mixer.Sound(path)
+            sound.set_volume(gain)
+            sound.play()
+            self.voice = sound
+        except Exception as exc:
+            print('Voice error:', exc)
+
     def update(self, keys, dt, size, collisions):
         self.clear_idle_cast()
+        if self.voice is not None and not self.dialogue:
+            self._stop_voice()
         if self._update_hero_fade(dt) and not self.transition.active and (not self.wait_until) and (not self.dialogue):
             self.advance()
         if self.wait_until:

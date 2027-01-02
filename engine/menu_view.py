@@ -8,7 +8,7 @@ from engine.bindings import ACTIONS, Bindings
 
 SETTINGS_SCREENS = ('settings', 'audio', 'video', 'keys')
 SETTINGS_TITLES = {'settings': 'Настройки', 'audio': 'Звук', 'video': 'Экран', 'keys': 'Управление'}
-VOLUME_ROWS = [('master', 'Общая громкость'), ('music', 'Музыка'), ('sfx', 'Звуки событий'), ('ui', 'Интерфейс (меню)'), ('video', 'Видео (отдельно)')]
+VOLUME_ROWS = [('master', 'Общая громкость'), ('music', 'Музыка'), ('sfx', 'Звуки событий'), ('ui', 'Интерфейс (меню)'), ('video', 'Видео (отдельно)'), ('voice', 'Голос (реплики)')]
 
 
 def sample_context():
@@ -209,7 +209,9 @@ class MenuView:
         if screen == 'settings':
             from engine import language
             shown = getattr(self, 'language_title', None) or language.title(language.read())
-            return [self.row('button', 'audio', 'Звук…', 0.30, 0.5), self.row('button', 'video', 'Экран…', 0.41, 0.5), self.row('button', 'keys', 'Управление…', 0.52, 0.5), self.row('choice', 'language', 'Язык', 0.63, 0.74, value=shown), back(0.76)]
+            voice_code = ctx.get('voice_language') or ''
+            shown_voice = language.title(voice_code) if voice_code else 'Как в игре'
+            return [self.row('button', 'audio', 'Звук…', 0.30, 0.5), self.row('button', 'video', 'Экран…', 0.41, 0.5), self.row('button', 'keys', 'Управление…', 0.52, 0.5), self.row('choice', 'language', 'Язык', 0.63, 0.74, value=shown), self.row('choice', 'voice_language', 'Язык озвучки', 0.74, 0.74, value=shown_voice), back(0.85)]
         if screen == 'audio':
             items = [self.row('slider', 'vol:' + key, text, 0.24 + 0.105 * i, 0.74, value=int(ctx['volumes'][key])) for i, (key, text) in enumerate(VOLUME_ROWS)]
             return items + [back(0.24 + 0.105 * len(items) + 0.03)]

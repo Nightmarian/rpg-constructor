@@ -109,11 +109,11 @@ def edit(a, p, old=None):
     cancel = dict(on=tk.BooleanVar(value=c.get('cancel') is not None), commands=copy.deepcopy(c.get('cancel') or []))
 
     def field(row, key, text, value, choices=None):
-        ttk.Label(body, text=text).grid(row=row, column=0, sticky='w', pady=6)
+        ttk.Label(body, text=text).grid(row=row, column=0, sticky='w', padx=(0, 16), pady=8)
         var = tk.StringVar(value=str(value))
         values[key] = var
         widget = ttk.Combobox(body, textvariable=var, values=choices, state='readonly', width=44) if choices is not None else ttk.Entry(body, textvariable=var, width=44)
-        widget.grid(row=row, column=1, pady=6, sticky='w')
+        widget.grid(row=row, column=1, pady=8, sticky='w')
         return widget
 
     def face_fields(row):
@@ -192,16 +192,43 @@ def edit(a, p, old=None):
         check_style(style, True)
         return style
 
+    voice_vars = {}
+
+    def voice_fields(row):
+        from project import translations as tr_mod
+        main = p.get('main_language') or tr_mod.MAIN
+        langs = [main] + [x for x in tr_mod.available(p) if x != main]
+        saved = c.get('voice') or {}
+        voice_vars.clear()
+        ttk.Label(body, text=_('Озвучка реплики по языкам (необязательно)')).grid(
+            row=row, column=0, columnspan=3, sticky='w', pady=(14, 2))
+        for i, code in enumerate(langs):
+            r = row + 1 + i
+            title = code.upper() + (' ' + _('(основной)') if code == main else '')
+            ttk.Label(body, text=title).grid(row=r, column=0, sticky='w', pady=3)
+            var = tk.StringVar(value=str(saved.get(code, '')))
+            voice_vars[code] = var
+            ttk.Entry(body, textvariable=var, width=44).grid(row=r, column=1, pady=3, sticky='w')
+
+            def choose(v=var):
+                name = filedialog.askopenfilename(parent=w, filetypes=[(_('Аудио'), '*.wav *.ogg *.mp3')])
+                if name:
+                    v.set(name)
+            ttk.Button(body, text=_('Выбрать…'), command=choose).grid(row=r, column=2, padx=4)
+        ttk.Label(body, text=_('Файл звучит, когда показывается эта реплика, на языке игры. Если для языка файла нет — тишина. Файлы попадут в собранную игру автоматически.'),
+                  wraplength=520, justify='left').grid(row=row + 1 + len(langs), column=0, columnspan=3, sticky='w', pady=6)
+
+
     def file_field(row, key, text, value, patterns):
-        ttk.Label(body, text=text).grid(row=row, column=0, sticky='w', pady=6)
+        ttk.Label(body, text=text).grid(row=row, column=0, sticky='w', padx=(0, 16), pady=8)
         var = tk.StringVar(value=str(value))
         values[key] = var
-        ttk.Entry(body, textvariable=var, width=44).grid(row=row, column=1, pady=6, sticky='w')
+        ttk.Entry(body, textvariable=var, width=44).grid(row=row, column=1, pady=8, sticky='w')
         def choose():
             name = filedialog.askopenfilename(parent=w, filetypes=patterns)
             if name:
                 var.set(name)
-        ttk.Button(body, text=_('Выбрать…'), command=choose).grid(row=row, column=2, padx=4)
+        ttk.Button(body, text=_('Выбрать…'), command=choose).grid(row=row, column=2, padx=(12, 0), pady=8, sticky='w')
 
     def draw_rows(holder, controls):
         for child in holder.winfo_children():
@@ -329,16 +356,16 @@ def edit(a, p, old=None):
         wait(a, show_library(a))
         side_blocks(True)
 
-    def side_blocks(trace=False):
+    def side_blocks(trace=False, host=None):
         chars = p.get('portraits', {})
         names = [ch['name'] for ch in chars.values()]
         kept = {k: values[k].get() for k in ('speaker', 'st_opacity', 'st_height', 'st_margin') if k in values}
         if cast_ui['box'] is not None:
             cast_ui['box'].destroy()
         cast_state['rows'] = [r for r in cast_state['rows'] if r['char'].get() in names]
-        box = ttk.Frame(preview_frame)
+        box = ttk.Frame(host or preview_frame)
         cast_ui['box'] = box
-        box.pack(anchor='w', fill='x', pady=(10, 0))
+        box.pack(anchor='w', fill='x', pady=(10, 0), padx=(12, 0))
         fresh = []
         window = ttk.LabelFrame(box, text=_('Окно этой реплики (пусто — как в проекте)'), padding=6)
         window.pack(fill='x')
@@ -455,6 +482,7 @@ def edit(a, p, old=None):
                 else_on.set(True)
 
     def rebuild(*_ignored):
+        nonlocal body
         for child in body.winfo_children():
             child.destroy()
         values.clear()
@@ -464,8 +492,19 @@ def edit(a, p, old=None):
         extra[0] = None
         scroll.canvas.yview_moveto(0)
         t = TYPES[kind.get()]
+        body.configure(padding=(0, 0, 0, 0) if t == 'text' else (12, 10, 12, 10))
         if t in ('text', 'comment'):
             if t == 'text':
+                host = body
+                book = ttk.Notebook(host)
+                book.pack(fill='both', expand=True, pady=4)
+                tab_text = ttk.Frame(book, padding=(12, 10, 12, 10))
+                tab_sprites = ttk.Frame(book, padding=(12, 10, 12, 10))
+                tab_voice = ttk.Frame(book, padding=(12, 10, 12, 10))
+                book.add(tab_text, text=_('Текст'))
+                book.add(tab_sprites, text=_('Крупные спрайты'))
+                book.add(tab_voice, text=_('Озвучка'))
+                body = tab_text
                 field(0, 'name', _('Имя'), shown_text(c.get('name', '')))
             ttk.Label(body, text=_('Текст') if t == 'text' else _('Заметка')).grid(row=1, column=0, sticky='nw', pady=6, padx=(0, 8))
             text = tk.Text(body, width=56, height=14, wrap='word', font=('Segoe UI', 11))
@@ -475,7 +514,11 @@ def edit(a, p, old=None):
             if t == 'text':
                 face_fields(2)
                 style_fields(5)
-                side_blocks()
+                body = tab_sprites
+                side_blocks(host=tab_sprites)
+                body = tab_voice
+                voice_fields(0)
+                body = host
             else:
                 ttk.Label(body, text=_('Заметка для автора: в игре не показывается и ничего не делает. Нужна, чтобы подписать кусок события (например, «Здесь начинается квест»).'), wraplength=520, justify='left').grid(row=2, column=0, columnspan=3, sticky='w', pady=6)
         elif t == 'show_portrait':
@@ -659,6 +702,9 @@ def edit(a, p, old=None):
                     style.update(read_window())
                     if style:
                         n['style'] = style
+                    voice = dict((code, var.get().strip()) for code, var in voice_vars.items() if var.get().strip())
+                    if voice:
+                        n['voice'] = voice
             elif t == 'choice':
                 labels = [row['var'].get().strip() for row in rows]
                 if not 2 <= len(labels) <= MAX_CHOICES:

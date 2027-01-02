@@ -143,6 +143,13 @@ def validate(p):
                     check_style(c['style'], True)
                 if c.get('face') is not None:
                     check_ref(p, c['face'])
+                voice = c.get('voice')
+                if voice is not None:
+                    if type(voice) is not dict:
+                        raise ValueError('Invalid voice')
+                    for lang, path in voice.items():
+                        if type(lang) is not str or type(path) is not str or not path.strip():
+                            raise ValueError('Invalid voice entry')
             elif kind == 'show_portrait':
                 from engine.portraits import check_ref as check_portrait_ref, PRESETS
                 check_portrait_ref(p, c.get('portrait'))

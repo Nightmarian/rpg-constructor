@@ -27,7 +27,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE) if os.path.basename(HERE).lower() == 'tools' else HERE
-SKIP = {'__pycache__', 'venv', 'env', 'node_modules', 'dist', 'build', 'site-packages'}
+SKIP = {'__pycache__', 'venv', 'env', 'node_modules', 'dist', 'build', 'build_win7', 'site-packages'}
 MAX_BODY = 120
 
 
@@ -57,7 +57,8 @@ def iter_files(root):
     for d, dirs, files in os.walk(root):
         dirs[:] = sorted(x for x in dirs if x not in SKIP and not x.startswith(('_', '.')))
         for f in sorted(files):
-            if f.endswith('.py') and os.path.join(d, f) != os.path.abspath(__file__):
+            if f.endswith('.py') and os.path.join(d, f) != os.path.abspath(__file__) \
+                    and not re.match(r'apply_patch_\d+\.py$', f):
                 yield os.path.join(d, f)
 
 
@@ -279,9 +280,39 @@ def mode_outline(pr, part):
     return '\n'.join(out)
 
 
+def find_text_file(root, part):
+    part = part.replace('\\', '/').strip('/')
+    if not part or '..' in part.split('/'):
+        return None
+    path = os.path.join(root, *part.split('/'))
+    if not os.path.isfile(path):
+        path = None
+        low = part.lower()
+        for d, dirs, files in os.walk(root):
+            dirs[:] = sorted(x for x in dirs if x not in SKIP and not x.startswith(('_', '.')))
+            for f in sorted(files):
+                full = os.path.join(d, f)
+                rel = os.path.relpath(full, root).replace('\\', '/').lower()
+                if rel == low or rel.endswith('/' + low):
+                    path = full
+                    break
+            if path:
+                break
+    if not path or not path.lower().endswith(DATA_EXT):
+        return None
+    if os.path.getsize(path) > 200000:
+        return 'Файл слишком большой (>200 КБ): ' + part
+    rel = os.path.relpath(path, root).replace('\\', '/')
+    text = read_text(path)
+    return '### %s (полностью, %d строк)\n```\n%s\n```' % (rel, text.count('\n') + 1, text)
+
+
 def mode_full(pr, part):
     files = pr.match_files(part)
     if not files:
+        other = find_text_file(pr.root, part)
+        if other:
+            return other
         return 'Файл не найден: ' + part
     out = []
     for rel in files:
@@ -313,6 +344,59 @@ def mode_tree(pr):
     return '\n'.join(out)
 
 
+DATA_EXT = ('.bat', '.spec', '.md', '.json', '.txt', '.cfg', '.ini', '.toml', '.po')
+
+
+def _short_doc(text):
+    try:
+        doc = ast.get_docstring(ast.parse(text))
+    except SyntaxError:
+        return ''
+    return doc.strip().split('\n')[0][:110] if doc else ''
+
+
+def mode_map(pr):
+    out = ['# карта проекта: %d модулей .py' % len(pr.files), '', '## Модули .py']
+    for rel in sorted(pr.files):
+        lines = pr.files[rel]
+        doc = _short_doc('\n'.join(lines))
+        out.append('%s (%d строк)%s' % (rel, len(lines), ' - ' + doc if doc else ''))
+        funcs, classes = [], []
+        for e in pr.entries[rel]:
+            if e.parent is not None:
+                continue
+            if e.kind == 'def':
+                funcs.append(e.name)
+            else:
+                meth = [c.name for c in e.children if c.kind == 'def' and not c.name.startswith('_')]
+                more = ' +%d' % (len(meth) - 20) if len(meth) > 20 else ''
+                if rel.startswith('tests/'):
+                    classes.append('%s[тестов: %d]' % (e.name, len([m for m in meth if m.startswith('test')])))
+                else:
+                    classes.append('%s[%s%s]' % (e.name, ', '.join(meth[:20]), more))
+        if classes:
+            out.append('  class: ' + '; '.join(classes))
+        if funcs:
+            more = ' +%d' % (len(funcs) - 40) if len(funcs) > 40 else ''
+            out.append('  def: ' + ', '.join(funcs[:40]) + more)
+    groups = {}
+    for d, dirs, files in os.walk(pr.root):
+        dirs[:] = sorted(x for x in dirs if x not in SKIP and not x.startswith(('_', '.')))
+        for f in sorted(files):
+            if f.lower().endswith(DATA_EXT):
+                rel = os.path.relpath(d, pr.root).replace('\\', '/')
+                groups.setdefault('' if rel == '.' else rel, []).append(f)
+    out += ['', '## Прочие файлы']
+    for g in sorted(groups):
+        names = groups[g]
+        extra = ' +%d' % (len(names) - 15) if len(names) > 15 else ''
+        out.append('%s/: %s%s' % (g or '.', ', '.join(names[:15]), extra))
+    notes = os.path.join(pr.root, 'PROJECT_NOTES.md')
+    if os.path.isfile(notes):
+        out += ['', '## PROJECT_NOTES.md', read_text(notes)]
+    return '\n'.join(out)
+
+
 def split_parts(text, limit):
     parts, cur, size = [], [], 0
     for line in text.split('\n'):
@@ -340,8 +424,8 @@ def copy_clip(text):
         return False
 
 
-PREFIXES = ('ASK', 'GREP', 'OUTLINE', 'FULL', 'LINES', 'TREE', 'TEST')
-REQ_RX = re.compile(r'^\s*(ASK|GREP|OUTLINE|FULL|LINES|TREE|TEST)\b\s*:?\s*(.*)$', re.I)
+PREFIXES = ('ASK', 'GREP', 'OUTLINE', 'FULL', 'LINES', 'TREE', 'MAP', 'TEST')
+REQ_RX = re.compile(r'^\s*(ASK|GREP|OUTLINE|FULL|LINES|TREE|MAP|TEST)\b\s*:?\s*(.*)$', re.I)
 
 
 def parse_request(text):
@@ -384,7 +468,9 @@ def run_request(root, items, top=8):
     pr = Project(root)
     blocks = []
     for cmd, arg in items:
-        if cmd == 'TREE':
+        if cmd == 'MAP':
+            blocks.append(mode_map(pr))
+        elif cmd == 'TREE':
             blocks.append(mode_tree(pr))
         elif cmd == 'TEST':
             blocks.append(mode_test(root, arg))
@@ -567,6 +653,7 @@ def main():
     ap.add_argument('--full')
     ap.add_argument('--lines')
     ap.add_argument('--tree', action='store_true')
+    ap.add_argument('--map', action='store_true')
     ap.add_argument('--top', type=int, default=8)
     ap.add_argument('--max', type=int, default=20000, help='символов в одной части')
     ap.add_argument('--part', type=int, default=1)
@@ -578,11 +665,13 @@ def main():
     if a.watch:
         watch(a.root)
         return 0
-    if not (a.query or a.grep or a.outline or a.full or a.lines or a.tree):
+    if not (a.query or a.grep or a.outline or a.full or a.lines or a.tree or a.map):
         print(__doc__)
         return 0
     pr = Project(a.root)
-    if a.tree:
+    if a.map:
+        text = mode_map(pr)
+    elif a.tree:
         text = mode_tree(pr)
     elif a.grep:
         text = mode_grep(pr, a.grep)

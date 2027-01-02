@@ -163,62 +163,6 @@
       ],
       "events": [
         {
-          "id": "event_fcd85106dd",
-          "name": "Фон",
-          "x": 1,
-          "y": 4,
-          "pages": [
-            {
-              "name": "Основное",
-              "profile": "none",
-              "frame": 0,
-              "direction": 0,
-              "trigger": "action",
-              "condition": {
-                "switch": "",
-                "value": true,
-                "self": "",
-                "self_value": true
-              },
-              "commands": [
-                {
-                  "type": "show_image",
-                  "file": "D:/Фотошопные дела/Мини модельки/Комната/Фонка.png",
-                  "transition": "none",
-                  "duration": 0.5
-                },
-                {
-                  "type": "wait",
-                  "seconds": 1.0
-                },
-                {
-                  "type": "text",
-                  "name": "Софка",
-                  "text": "Пустая студия, как и вся моя жизнь",
-                  "style": {
-                    "speed": 30
-                  }
-                },
-                {
-                  "type": "and"
-                },
-                {
-                  "type": "hide_image"
-                }
-              ],
-              "solid": false
-            }
-          ],
-          "w": 2,
-          "h": 3,
-          "grow": [
-            0,
-            -0.01,
-            0.26,
-            0.46
-          ]
-        },
-        {
           "id": "event_c5984655db",
           "name": "Видео",
           "x": 6,
@@ -742,6 +686,66 @@
               ],
               "solid": false
             }
+          ]
+        },
+        {
+          "id": "event_fcd85106dd",
+          "name": "Фон",
+          "x": 1,
+          "y": 4,
+          "pages": [
+            {
+              "name": "Основное",
+              "profile": "none",
+              "frame": 0,
+              "direction": 0,
+              "trigger": "action",
+              "condition": {
+                "switch": "",
+                "value": true,
+                "self": "",
+                "self_value": true
+              },
+              "commands": [
+                {
+                  "type": "show_image",
+                  "file": "D:/Фотошопные дела/Мини модельки/Комната/Фонка.png",
+                  "transition": "none",
+                  "duration": 0.5
+                },
+                {
+                  "type": "wait",
+                  "seconds": 1.0
+                },
+                {
+                  "type": "text",
+                  "text": "Пустая студия, как и вся моя жизнь",
+                  "name": "Софка",
+                  "style": {
+                    "speed": 30
+                  },
+                  "voice": {
+                    "ru": "D:/Фотошопные дела/Мини модельки/Комната/Запись ru.mp3",
+                    "en": "D:/Фотошопные дела/Мини модельки/Комната/Запись eng.mp3"
+                  }
+                },
+                {
+                  "type": "and"
+                },
+                {
+                  "type": "hide_image"
+                }
+              ],
+              "solid": false
+            }
+          ],
+          "w": 2,
+          "h": 3,
+          "grow": [
+            0,
+            -0.01,
+            0.26,
+            0.46
           ]
         }
       ],
@@ -1612,8 +1616,16 @@
           "y": 0.517
         },
         "language": {
+          "w": 0.4971,
+          "h": 0.082
+        },
+        "voice_language": {
           "w": 0.4912,
-          "h": 0.096
+          "h": 0.0854
+        },
+        "back": {
+          "x": 0.5,
+          "y": 0.8809
         }
       },
       "audio": {
